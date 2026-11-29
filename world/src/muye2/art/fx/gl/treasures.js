@@ -81,8 +81,18 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   const NEW8 = { knife: 1, bell: 1, fan: 1, lotus: 1, zhaoyao: 1, seal: 1 }, news = [], prints = [];
   function newsDraw(c, V, G) {
     for (let i = 0; i < news.length; i++) { const o = news[i], t = clock - o.at; if (t < 0) continue;
-      const end = o.id === 'seal' ? o.delay + 0.22 : o.id === 'tower' ? o.delay + 0.5 : o.id === 'lotus' ? o.delay + 0.45 : o.id === 'knife' ? o.delay + 0.35 : o.id === 'mirror' ? o.life + 0.2 : o.id === 'zhaoyao' ? 0.9 : o.id === 'fan' ? 1.0 : 0.45;   // over the figures under 0.4 s after the blow if (t > end) { news.splice(i--, 1); continue; }
+      const end = o.id === 'seal' ? o.delay + (SL ? 0.55 : 0.22) : o.id === 'tower' ? o.delay + 0.5 : o.id === 'lotus' ? o.delay + 0.45 : o.id === 'knife' ? o.delay + 0.35 : o.id === 'mirror' ? o.life + 0.2 : o.id === 'zhaoyao' ? 0.9 : o.id === 'fan' ? 1.0 : 0.45;   // over the figures under 0.4 s after the blow if (t > end) { news.splice(i--, 1); continue; }
       const X = V.sx(o.x), Y = V.sy(o.y), z = V.z, fade = Math.min(1, (end - t) / 0.25);
+      if (o.id === 'seal' && SL) { const M = SL.m['seal-seal'], s0 = t - o.delay, wid = (o.ev ? 1.2 : 1.05) * o.r * z, k = Math.min(wid / M.w, (Y - c.canvas.height * 0.12) / M.h);
+        // 番天印 painted (the treasures audit: a grey crate; in the union a tiny dark arch): the bronze seal with its qilin knob falls in the last
+        // 0.16 s, stamps with a squash, stands 0.25 s while the figures in front of it are drawn again over it, lifts and is gone by 0.55 s;
+        // its cinnabar print stays on the ground (sealsGround). The hero is always drawn over it.
+        if (s0 < -0.16) continue; let yo = 0, sq = 1, a = 1;
+        if (s0 < 0) { const u = 1 + s0 / 0.16; yo = (1 - u * u) * 620 * z; }
+        else { if (!o.hit) { o.hit = 1; prints.push({ x: o.x, y: o.y, r: o.r, at: clock, v: o.v, ev: o.ev }); onKick(3 + 0.6 * Math.min(6, o.lv)); }
+          if (s0 < 0.08) sq = 0.88 + 0.12 * (s0 / 0.08); const l = Math.max(0, (s0 - 0.3) / 0.25); yo = l * l * 520 * z; a = 1 - l * l; }
+        if (a <= 0.004) continue; c.setTransform(k, 0, 0, k * sq, X, Y - yo); c.globalAlpha = a; c.drawImage(SL.img['seal-seal'], -M.cx, -M.cy); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
+        if (figs && yo < 30 * z) frontOf(c, o, (M.w * k) / z, (M.h * k) / z); continue; }
       if (o.id === 'seal') { const k = (o.ev ? 0.46 : 0.4) * z, s0 = t - o.delay;      // a figure and a half wide whatever its reach: the print on the ground shows the reach      // 番天印 in brush: it drops in a blink, strikes, is gone; the print stays on the ground
         if (s0 < -0.1) continue; if (s0 < 0) { const u = 1 + s0 / 0.1; W.draw(c, 'wseal', X, Y - (1 - u * u) * 340 * z, 0, k, k, 0.9 * veil(V, X, Y - 60 * z)); continue; }
         if (!o.hit) { o.hit = 1; prints.push({ x: o.x, y: o.y, r: o.r, at: clock, v: o.v, ev: o.ev }); onKick(3 + 0.6 * Math.min(6, o.lv)); }
@@ -250,10 +260,19 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
         rpic(c, 'rope-coil', X, Y, 0, k, k, Math.min(1, ta / 0.08) * out, M.cx, M.h * 0.34);
         if (first) { first = false; const Kn = RP.m['rope-knot'], kk = (wid * 0.42) / Kn.w; rpic(c, 'rope-knot', X + wid * 0.32, Y - 4 * z0, 0, kk, kk, Math.min(1, ta / 0.1) * out); } } }
   }
-  function sealsGround(c, V) { const z = V.z;
+  // 番天覆地 (evolved): the rules' crush zone ('crush', src seal, 4 s) is held by the cinnabar print lying on it with its cracks for as long
+  // as it crushes (round 2: the old field drew grey slabs), strong at the blow and settling to 0.55 so 4 s of red does not shout; the blow's
+  // own print gives way to it
+  function sealPrint(c, V, x, y, r, a) { const Pm = SL.m['seal-print'], kp = (1.45 * r * V.z) / Pm.w; if (a <= 0.004) return; c.setTransform(kp, 0, 0, kp * V.KY, V.sx(x), V.sy(y)); c.globalAlpha = Math.min(1, a); c.drawImage(SL.img['seal-print'], -Pm.cx, -Pm.cy); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
+  const crushes = [];
+  function sealsGround(c, V) { const z = V.z; crushes.length = 0;
+    if (SL && G0 && G0.zones) for (const q of G0.zones) { if (q.dead || q.src !== 'seal' || q.kind !== 'crush') continue; crushes.push(q); const r = q.r || 150, t = q.t || 0, life = q.life || 4, a = (0.55 + 0.3 * Math.max(0, 1 - t / 0.8)) * Math.min(1, t / 0.15) * Math.min(1, (life - t) / 0.5);
+      sealPrint(c, V, q.x, q.y, r, a); for (let j = 0; j < 4; j++) { const b = j * 1.57 + 0.4 + q.id, d = r * 0.8; W.draw(c, `wcut_${j % 2}`, V.sx(q.x + Math.cos(b) * d), V.sy(q.y + Math.sin(b) * d), b, 0.7 * z, 0.4 * z, a); } }
     for (const o of news) { if (o.id !== 'seal') continue; const t = clock - o.at; if (t < 0 || t > o.delay) continue; const u = t / o.delay, k = (o.r / 80) * z * (0.4 + 0.6 * u); W.draw(c, `wscorch_${o.v}`, V.sx(o.x), V.sy(o.y), 0, k, k * 0.7, 0.15 + 0.35 * u * u); }
-    for (let i = 0; i < prints.length; i++) { const o = prints[i], t = clock - o.at; if (t > 1) { prints.splice(i--, 1); continue; } const a = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4, X = V.sx(o.x), Y = V.sy(o.y), k = (o.r / 70) * z * (o.ev ? 1.15 : 1);
-      W.draw(c, `wscorch_${o.v}`, X, Y, 0, k, k * 0.8, a); W.draw(c, `wscorch_${1 - o.v}`, X, Y, 1.3, k * 0.7, k * 0.6, a * 0.8);
+    for (let i = 0; i < prints.length; i++) { const o = prints[i], t = clock - o.at; if (t > (SL ? 1.4 : 1)) { prints.splice(i--, 1); continue; } const a = SL ? Math.max(0, 1 - Math.max(0, t - 0.9) / 0.5) : t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4, X = V.sx(o.x), Y = V.sy(o.y), k = (o.r / 70) * z * (o.ev ? 1.15 : 1);
+      if (SL) { if (crushes.some((q) => Math.hypot(q.x - o.x, q.y - o.y) < 30)) continue;   // the cinnabar print, the reach's width, lying on the ground
+        W.draw(c, `wscorch_${o.v}`, X, Y, 0, k * 0.8, k * 0.6, a * 0.5); sealPrint(c, V, o.x, o.y, o.r, 0.85 * a); }
+      else { W.draw(c, `wscorch_${o.v}`, X, Y, 0, k, k * 0.8, a); W.draw(c, `wscorch_${1 - o.v}`, X, Y, 1.3, k * 0.7, k * 0.6, a * 0.8); }
       for (let j = 0; j < 4; j++) { const b = j * 1.57 + o.v, d = o.r * 0.75; W.draw(c, `wcut_${j % 2}`, V.sx(o.x + Math.cos(b) * d), V.sy(o.y + Math.sin(b) * d), b, 0.6 * z, 0.35 * z, a); } } }
   function lightsGround(c, V) { for (const o of news) { const t = clock - o.at; if (t < 0 || (o.id !== 'mirror' && o.id !== 'zhaoyao')) continue; const z = V.z, end = o.id === 'mirror' ? o.life + 0.2 : 0.9, fade = Math.max(0, Math.min(1, (end - t) / 0.25)), a = Math.min(1, t / 0.06) * fade, X = V.sx(o.x), Y = V.sy(o.y);
       if (o.id === 'mirror') { const dd = o.d + o.sweep * t; W.draw(c, `wray_${o.v}`, X, Y, Math.atan2(Math.sin(dd) * V.KY, Math.cos(dd)) - Math.PI / 2, (o.w / 40) * z, (o.L / 600) * z, a * 0.8); continue; }
@@ -714,6 +733,9 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // ---------------------------------------------------------------- 打神鞭: the lash and the talismans it leaves
   const talismans = [], whipMarks = [];
   // 打神鞭's pictures (gen/whippics.prep.mjs -> baked/whip/: the jointed rod and the burst it leaves, generated in the figures' hand)
+  // 番天印's pictures (baked/seal/, gen/sealpics.prep.mjs): the seal and its cinnabar print, each its own literal URL
+  let SL = null; const SEAL_JSON = new URL('../baked/seal/seal.json', import.meta.url).href, SEAL_JSON_PICS = { 'seal-seal': new URL('../baked/seal/seal-seal.webp', import.meta.url).href, 'seal-print': new URL('../baked/seal/seal-print.webp', import.meta.url).href };
+  fetch(SEAL_JSON).then((r) => r.json()).then(async (m) => { const img = {}; for (const n of Object.keys(m)) { if (!SEAL_JSON_PICS[n]) continue; img[n] = await createImageBitmap(await (await fetch(SEAL_JSON_PICS[n])).blob()); warm(img[n]); } SL = { m, img }; }).catch((e) => console.warn('treasures: the seal did not load', e));
   let WP = null; const WHIP_JSON = new URL('../baked/whip/whip.json', import.meta.url).href, WHIP_JSON_PICS = { 'whip-rod': new URL('../baked/whip/whip-rod.webp', import.meta.url).href, 'whip-mark': new URL('../baked/whip/whip-mark.webp', import.meta.url).href };
   fetch(WHIP_JSON).then((r) => r.json()).then(async (m) => { const img = {}; for (const n of Object.keys(m)) { if (!WHIP_JSON_PICS[n]) continue; img[n] = await createImageBitmap(await (await fetch(WHIP_JSON_PICS[n])).blob()); warm(img[n]); } WP = { m, img }; }).catch((e) => console.warn('treasures: the whip did not load', e));
   // the burst of cracks where it struck, on the ground, fading over 0.7 s

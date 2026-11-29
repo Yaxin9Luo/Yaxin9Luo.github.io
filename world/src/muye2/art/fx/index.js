@@ -997,7 +997,7 @@ export async function loadFx({ ky = 0.62, horizon = 0.52 } = {}) {
     const T0 = globalThis.__fxTime ? performance.now() : 0;
     ctx = c; frame++; clock += dt; hitsThisFrame = 0; if (c.prewarm) for (let i = 0; i < 3; i++) if (IMG[i] && !WARM[i]) { WARM[i] = 1; c.prewarm(IMG[i]); break; }      // the stroke sheets go up to the GPU as they load, one a frame, not on first use mid-fight (fx-big's 950x836 took 29 ms when a boss's emblem first showed) blowsThisFrame = 0; spearLines = 0; frameOf(c, cam);
     const foesN = G && G.foes ? G.foes.length : 0; level = foesN > 220 || live.length > 120 ? 2 : foesN > 110 || live.length > 60 ? 1 : 0;
-    const zs = G && G.zones; if (zs) for (let i = 0; i < zs.length; i++) { const z = zs[i]; if (z.dead) continue; if (z.src === 'fireCover' && z.kind === 'burn') watchDome(z); else if (z.src === 'seal' && z.kind === 'crush') watchField(z); else if (z.src === 'fireSpear' && z.kind === 'burn') watchLane(z); }
+    const zs = G && G.zones; if (zs) for (let i = 0; i < zs.length; i++) { const z = zs[i]; if (z.dead) continue; if (z.src === 'fireCover' && z.kind === 'burn') watchDome(z); else if (z.src === 'seal' && z.kind === 'crush' && !(glfx && glfx.has('seal'))) watchField(z); /* (painted: the seal's print in gl/treasures.js holds the crush field) */ else if (z.src === 'fireSpear' && z.kind === 'burn') watchLane(z); }
     if (CER.q.length && clock >= CER.until) { const [fn, ev, dur] = CER.q.shift(); CER.until = clock + dur; fn(ev); }
     laneRank = 0; step(dt); chargeDust(dt); gatherDanger(); kickT += dt; if (kickT > 0.2) kickA = 0;
     TALLY = globalThis.__fxTally || null; { const g = glReady(c); if (g) { c.save(); g.drawGround(GV, dt); c.restore(); } else if (noGL()) moments().drawGround(c, dt); }
