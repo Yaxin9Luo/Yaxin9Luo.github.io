@@ -77,7 +77,8 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       else if (e.shape === 'arc') blows.push({ tip, kind: id === 'glaive' || id === 'mountainSplitter' ? 'cleave' : id === 'steelWhip' || id === 'ninefold' ? 'lash' : 'sweep', at: clock, x: e.x, y: e.y, d: e.dir || 0, R: e.radius || 130, ang: ((e.angle || 180) * Math.PI) / 180, ev, turn: wturn, v: blows.length % 2 }); }
   }
   let tipFn = null, turn = 1, fireAt = -9, wturn = 1; const thrusts = [], blows = [];
-  const NEW8 = { knife: 1, bell: 1, fan: 1, mirror: 1, lotus: 1, tower: 1, zhaoyao: 1, seal: 1 }, news = [], prints = [];
+  // (the tower is drawn from the rules' own zones now: towerDraw below)
+  const NEW8 = { knife: 1, bell: 1, fan: 1, mirror: 1, lotus: 1, zhaoyao: 1, seal: 1 }, news = [], prints = [];
   function newsDraw(c, V, G) {
     for (let i = 0; i < news.length; i++) { const o = news[i], t = clock - o.at; if (t < 0) continue;
       const end = o.id === 'seal' ? o.delay + 0.22 : o.id === 'tower' ? o.delay + 0.5 : o.id === 'lotus' ? o.delay + 0.45 : o.id === 'knife' ? o.delay + 0.35 : o.id === 'mirror' ? o.life + 0.2 : o.id === 'zhaoyao' ? 0.9 : 0.45;   // over the figures under 0.4 s after the blow if (t > end) { news.splice(i--, 1); continue; }
@@ -90,9 +91,6 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
         if (u < 1) W.draw(c, 'wknife', kx, ky, Math.atan2(Y - sy0, X - sx0) + Math.sin(t * 30) * 0.15, 0.9 * z, 0.9 * z, 1); else W.draw(c, `wcut_${o.v}`, X, Y - 30 * z, 0, (o.ev ? 1.2 : 0.9) * z, (o.ev ? 1.2 : 0.9) * z, fade * Math.min(1, (t - o.delay) / 0.03)); continue; }
       if (o.id === 'lotus') { const u = Math.min(1, t / o.delay), k = (o.r / 60) * 0.7 * z;              // 遁龙桩: the post comes down, three gold rings close round it
         W.draw(c, 'wpost', X, Y - (1 - u * u) * 500 * z, 0, k, k, fade); if (u >= 1) { const q = Math.min(1, (t - o.delay) / 0.15); for (let r = 0; r < 3; r++) { const kr = (o.r / 62) * (1.8 - 1.0 * q) * z * (1 - r * 0.08); W.draw(c, `wringt_${r % 2}`, X, Y - (20 + r * 55) * k, 0, kr, kr * 0.35, fade * Math.max(0, 1 - Math.max(0, t - o.delay - 0.25) / 0.15)); } } continue; }
-      if (o.id === 'tower') { const u = Math.min(1, t / o.delay), k = (o.r / 90) * (o.ev ? 0.85 : 0.65) * z, rise = Math.max(0, (t - o.delay - 0.2) / 0.25);   // 玲珑宝塔: it comes down over them, stands, rises away
-        if (u >= 1 && rise < 1) W.draw(c, 'whalo_gold', X, Y, 0, k * 1.1, k * 1.1 * V.KY, (1 - rise) * 0.8);
-        W.draw(c, 'wtower', X, Y - ((1 - u) ** 2 * 600 + rise * rise * 700) * z, 0, k, k, 1 - rise); continue; }
       if (o.id === 'mirror') { const dd = o.d + o.sweep * t, mx = V.sx(o.x + Math.cos(dd) * 90), my = V.sy(o.y + Math.sin(dd) * 90) - 50 * z, a = Math.min(1, t / 0.06) * Math.max(0, 1 - Math.max(0, t - 0.2) / 0.15);   // 阴阳镜: the mirror held out beside him for a moment (its light runs along the ground: lightsGround)
         if (a > 0) W.draw(c, 'wmirror', mx, my, 0, 0.7 * z, 0.7 * z, a * veil(V, mx, my)); continue; }
       const T = Math.min(1, t / 0.18), a = Math.min(1, t / 0.04) * fade, span = Math.min(Math.PI * 2, o.ang), a0 = o.d - span / 2;
@@ -104,6 +102,55 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
           W.draw(c, `wbird_${b % 2}`, bx, by, Math.atan2(Math.sin(ang) * V.KY, Math.cos(ang)), (Math.cos(ang) < 0 ? -1 : 1) * 0.7 * z, 0.7 * z, a); } continue; }
       if (o.id === 'zhaoyao') { const mx = V.sx(o.x + Math.cos(o.d) * 90), my = V.sy(o.y + Math.sin(o.d) * 90) - 50 * z, am = a * Math.max(0, 1 - Math.max(0, t - 0.2) / 0.15);   // 照妖鉴: the mirror turned on them beside him for a moment; its light a fan along the ground (lightsGround)
         if (am > 0) W.draw(c, 'wmirror', mx, my, 0, 0.65 * z, 0.65 * z, am * veil(V, mx, my)); } } }
+  // ---------------------------------------------------------------- 玲珑宝塔 (round 2; the user: the old one "画得粗糙难看", drawn crudely,
+  // ugly). The pagoda is a painted object (baked/tower/pagoda.webp: bronze and ink, matte gold line, bells under the eaves, a door on each
+  // storey, a lotus plinth, a gold finial; gen/towerpics.prep.mjs), drawn from the rules' own zones so it stands as long as it crushes:
+  //   the fall zone ('fall', src tower, its life the drop's delay): a dry ink ring marks the ground it will crush; in the last 0.26 s the
+  //     pagoda drops, fast, from high above
+  //   the crush zone ('tower', 2.5 s, 3 s from L4): it lands with a squash, ink cracks run out from its plinth and dust is thrown; it stands
+  //     over the held foes for the zone's whole life; in the last 0.35 s it lifts away
+  // Its plinth is 0.9 of the crushed circle's width, so the ring shows who is held. Depth (round 1: a band redrawn above head height put
+  // soldiers standing behind it in front of its lower storeys): it is drawn over the figures, then the units standing in front of its
+  // plinth (south of it, overlapping it on screen) are drawn again over it with the figures' own drawUnitAgain, so the held foes stand at
+  // its foot and everything behind it is hidden by it.
+  let PAG = null, figs = null;
+  fetch(new URL('../baked/tower/tower.json', import.meta.url).href).then((r) => r.json()).then(async (m) => { const bm = await createImageBitmap(await (await fetch(new URL('../baked/tower/pagoda.webp', import.meta.url).href)).blob()); warm(bm); PAG = { m: m.pagoda, bm }; }).catch((e) => console.warn('treasures: the pagoda did not load', e));
+  const T_DROP = 0.26, T_LIFT = 0.35, T_HEAD = 100, landed = new Set();
+  function pagoda(c, X, Y, k, ky, a, cut) { const M = PAG.m; if (a <= 0.004) return; if (cut != null) c.scissor([0, 0, c.canvas.width, Math.max(0, cut)]);
+    c.setTransform(k, 0, 0, k * ky, X, Y); c.globalAlpha = Math.min(1, a); c.drawImage(PAG.bm, -M.cx, -M.cy); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; if (cut != null) c.scissor(null); }
+  function towerRing(c, V, z, a) { if (a <= 0.01) return; const R = z.r || 70; for (let j = 0; j < 2; j++) ribbon(c, `wtoll_${(z.id + j) % 2}`, (s) => { const b = TAU * s + j * 0.4 + z.id; return [V.sx(z.x + Math.cos(b) * R * (1 - 0.04 * j)), V.sy(z.y + Math.sin(b) * R * (1 - 0.04 * j))]; }, (j ? 0.6 : 0.9) * V.z, a * (j ? 0.6 : 1), 0, j ? 0.7 : 1, 24, null); }
+  function towerDraw(c, V, layer) { const zs = G0 && G0.zones; if (!zs || !PAG) return; const list = [];
+    for (const z of zs) if (!z.dead && z.src === 'tower' && (z.kind === 'fall' || z.kind === 'tower')) list.push(z);
+    if (!list.length) { if (landed.size > 64) landed.clear(); return; } list.sort((p, q) => p.y - q.y);
+    // (round 1: two of the evolved three on almost the same spot read as one twin pagoda) towers closer than their width are drawn pushed
+    // apart along x, by at most half a radius each; their rings stay where the rules put them
+    const off = list.map(() => 0); for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const p = list[i], q = list[j], R = Math.max(p.r || 70, q.r || 70), dx = q.x - p.x;
+      if (Math.abs(dx) < R * 1.3 && Math.abs(q.y - p.y) < R * 0.8) { const s = Math.min(R * 0.5, (R * 1.3 - Math.abs(dx)) / 2) * (dx >= 0 ? 1 : -1); off[i] -= s; off[j] += s; } }
+    const H = c.canvas.height, M = PAG.m, Hx = V.hero;
+    for (const [n, z] of list.entries()) { const X = V.sx(z.x + off[n]), Y = V.sy(z.y), R = z.r || 70, kFoot = (0.9 * 2 * R * V.z) / M.foot, k = Math.max(kFoot * 0.6, Math.min(kFoot, (Y - H * 0.14) / M.h)), t = z.t || 0, life = z.life || 1;
+      // with the hero behind it, the part over the figures is thinned a little so he is never lost (round 1: 0.45 read as a grey ghost)
+      const onHero = Hx && Math.abs(Hx[0] - X) < M.foot * k * 0.55 && Hx[1] < Y + 20 * V.z && Hx[1] > Y - M.h * k ? 0.7 : 1;
+      if (z.kind === 'fall') { if (layer === 'ground') towerRing(c, V, z, 0.5 * Math.min(1, t / Math.max(0.1, life - T_DROP)));
+        const u = (t - (life - T_DROP)) / T_DROP; if (u >= 0 && layer === 'over') pagoda(c, X, Y - (1 - u * u) * 900 * V.z, k, 1.04, 1, null); continue; }
+      // the crush zone: landed, standing, lifting
+      if (!landed.has(z.id)) { landed.add(z.id); onKick(5 + Math.min(4, (z.level || 1) * 0.6)); }
+      const lift = Math.max(0, (t - (life - T_LIFT)) / T_LIFT), yo = lift * lift * 760 * V.z, sq = t < 0.12 ? 0.9 + 0.1 * Math.min(1, t / 0.12) : 1, fade = 1 - Math.max(0, (lift - 0.6) / 0.4);
+      if (layer === 'ground') { towerRing(c, V, z, 0.9 * (1 - lift));
+        const q = Math.min(1, t / 0.18), ca = 0.85 * (1 - Math.max(0, (t - life + 0.8) / 0.8));
+        for (let j = 0; j < 6; j++) { const b = j * 1.047 + z.id * 0.7, x0 = z.x + Math.cos(b) * R * 0.45, y0 = z.y + Math.sin(b) * R * 0.45; W.draw(c, `wcrack_${j % 2}`, V.sx(x0), V.sy(y0), Math.atan2(Math.sin(b) * V.KY, Math.cos(b)), (R * 0.75 * q / 260) * V.z, 0.55 * V.z, ca); }
+        if (t < 0.7) { const p = t / 0.7; for (let j = 0; j < 6; j++) { const b = j * 1.047 + 0.5 + z.id; W.draw(c, `wdust_${j % 2}`, V.sx(z.x + Math.cos(b) * R * (0.8 + 0.6 * p)), V.sy(z.y + Math.sin(b) * R * (0.8 + 0.6 * p)), 0, (Math.cos(b) < 0 ? -1 : 1) * (0.7 + 0.6 * p) * (R / 70) * V.z, (0.7 + 0.6 * p) * (R / 70) * V.z, 0.9 * (1 - p)); } }
+        if (lift <= 0 && !figs) pagoda(c, X, Y, k, sq, 1, null); continue; }
+      // over: whole, then the units in front of its plinth again over it (without the figures' drawer: the old band above head height)
+      if (lift > 0) { pagoda(c, X, Y - yo, k, 1, fade * onHero, null); continue; }
+      if (!figs) { pagoda(c, X, Y, k, sq, onHero, Y - T_HEAD * V.z); continue; }
+      pagoda(c, X, Y, k, sq, 1, null); frontOf(c, z, (M.foot * k) / V.z, M.h * k / V.z); }
+  }
+  function frontOf(c, z, footW, tall) { const g = G0, us = [], half = footW / 2 + 40, deep = tall / (0.62) + 40;
+    for (const u of [g.hero, ...(g.foes || []), ...(g.allies || [])]) { if (!u || u.state === 'dead' || u.state === 'away') continue; const dy = u.y - z.y, hero = u === g.hero; if (Math.abs(u.x - z.x) > half + (u.r || 12) || dy > deep || (dy <= 0 && !(hero && dy > -deep))) continue; us.push(u); }
+    // (the hero is drawn over it even from behind: he is never lost under it)
+    if (!us.length) return; us.sort((p, q) => (p === g.hero) - (q === g.hero) || p.y - q.y); const m0 = c.alphaMul; c.alphaMul = 1;
+    try { for (const u of us.slice(0, 48)) figs(c, u); } catch (e) { /* a unit the figures cannot draw again is left as drawn */ } c.alphaMul = m0; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
+  }
   function sealsGround(c, V) { const z = V.z;
     for (const o of news) { if (o.id !== 'seal') continue; const t = clock - o.at; if (t < 0 || t > o.delay) continue; const u = t / o.delay, k = (o.r / 80) * z * (0.4 + 0.6 * u); W.draw(c, `wscorch_${o.v}`, V.sx(o.x), V.sy(o.y), 0, k, k * 0.7, 0.15 + 0.35 * u * u); }
     for (let i = 0; i < prints.length; i++) { const o = prints[i], t = clock - o.at; if (t > 1) { prints.splice(i--, 1); continue; } const a = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4, X = V.sx(o.x), Y = V.sy(o.y), k = (o.r / 70) * z * (o.ev ? 1.15 : 1);
@@ -632,13 +679,13 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     if (layer === 'ground') { W.draw(c, 'whalo_gold', X, Y, 0, k, k * V.KY, 0.75); if (ev) W.draw(c, 'whalo_gold', X, Y, 0, -k * 1.2, k * 1.2 * V.KY, 0.5);
       if (ev) { const sw = Math.sin(clock * 1.4) * 0.03; W.draw(c, 'wflag', V.sx(h.x - 165), V.sy(h.y - 50), sw, 0.46 * V.z, 0.46 * V.z, 0.95); } return; }   // the banner: over the crowd, and on screen when he is high in the view
     if (ev) for (let j = 0; j < 8; j++) { const b = (j / 8) * TAU + clock * 0.25, Xf = V.sx(h.x + Math.cos(b) * r * 1.05), Yf = V.sy(h.y + Math.sin(b) * r * 1.05) - 16 * V.z; W.draw(c, `wlotus_${j % 2}`, Xf, Yf, 0, 0.7 * V.z, 0.7 * V.z, 0.95 * veil(V, Xf, Yf)); } }
-  function drawGround(V, dt, G) { clock += dt; frame++; if (G) G0 = G; watchCovers(G); watchLanes(G); if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; coverGround(c, V); silksDraw(c, V, 'ground'); lanesDraw(c, V); thrustsDraw(c, V); hostsDraw(c, V, 'ground');   /* 火尖枪's thrusts with their lanes, under the figures */ generalsDraw(c, V, G, 'ground'); pearlsDraw(c, V, G, 'ground'); lightsGround(c, V); sealsGround(c, V); ropesDraw(c, V, G0); spoilsDraw(c, V, G0, 'ground'); wearyDraw(c, V, G0, 'ground'); finale.drawGround(c, V, G0, dt); bannerDraw(c, V, G, 'ground'); bannerDraw(c, V, G, 'over'); ringsGround(c, V, G0); lastingDraw(c, V, G0, 'ground'); c.restore(); }
-  function drawOver(V, dt, G) { if (!W.ready) return; const c = ctx, cv = ctx.canvas; covMax = COVER * (cv && cv.width ? cv.width * cv.height : 2880 * 1800); cov = 0; budgetOn = true; c.save(); c.globalCompositeOperation = 'source-over'; silksDraw(c, V, 'over'); blowsDraw(c, V); arrowsDraw(c, V, G); newsDraw(c, V, G); budgetOn = false; sigsDraw(c, V); lastingDraw(c, V, G0, 'over'); statesDraw(c, V, G0); hostsDraw(c, V, 'over'); generalsDraw(c, V, G, 'over'); budgetOn = true; ringsOver(c, V); spoilsDraw(c, V, G0, 'over'); wearyDraw(c, V, G0, 'over'); antidoteDraw(c, V, G0); finale.drawOver(c, V, G0); columnsOver(c, V); budgetOn = false; c.restore(); }
+  function drawGround(V, dt, G) { clock += dt; frame++; if (G) G0 = G; watchCovers(G); watchLanes(G); if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; coverGround(c, V); silksDraw(c, V, 'ground'); lanesDraw(c, V); thrustsDraw(c, V); hostsDraw(c, V, 'ground');   /* 火尖枪's thrusts with their lanes, under the figures */ generalsDraw(c, V, G, 'ground'); pearlsDraw(c, V, G, 'ground'); lightsGround(c, V); sealsGround(c, V); towerDraw(c, V, 'ground'); ropesDraw(c, V, G0); spoilsDraw(c, V, G0, 'ground'); wearyDraw(c, V, G0, 'ground'); finale.drawGround(c, V, G0, dt); bannerDraw(c, V, G, 'ground'); bannerDraw(c, V, G, 'over'); ringsGround(c, V, G0); lastingDraw(c, V, G0, 'ground'); c.restore(); }
+  function drawOver(V, dt, G) { if (!W.ready) return; const c = ctx, cv = ctx.canvas; covMax = COVER * (cv && cv.width ? cv.width * cv.height : 2880 * 1800); cov = 0; budgetOn = true; c.save(); c.globalCompositeOperation = 'source-over'; silksDraw(c, V, 'over'); blowsDraw(c, V); arrowsDraw(c, V, G); newsDraw(c, V, G); towerDraw(c, V, 'over'); budgetOn = false; sigsDraw(c, V); lastingDraw(c, V, G0, 'over'); statesDraw(c, V, G0); hostsDraw(c, V, 'over'); generalsDraw(c, V, G, 'over'); budgetOn = true; ringsOver(c, V); spoilsDraw(c, V, G0, 'over'); wearyDraw(c, V, G0, 'over'); antidoteDraw(c, V, G0); finale.drawOver(c, V, G0); columnsOver(c, V); budgetOn = false; c.restore(); }
   // drawn after every other effect, the impact's and the omen's included: the finale's ward (its cords are the fight's instruction)
   // the duel's boss, drawn after the player's side in each layer (index.js calls it: his warnings over the player's effects)
   function duelDraw(V, layer, dt = 0) { if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; if (layer === 'ground') duel.drawGround(c, V, G0, dt); else duel.drawOver(c, V, G0); c.restore(); }
   function drawLast(V) { if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; finale.drawWard(c, V, G0); c.restore(); }
-  return { useTip: (f) => { tipFn = typeof f === 'function' ? f : null; }, useFigures: (f) => duel.useFigures(f), setSkyFoot: (px) => duel.setSkyFoot(px), onEvent, drawGround, drawOver, drawLast, duelDraw, duck: duel.duck, has, duelOwns: duel.owns, wonders: W, setUnroll: (u) => duel.setUnroll(u),
+  return { useTip: (f) => { tipFn = typeof f === 'function' ? f : null; }, useFigures: (f) => { figs = typeof f === 'function' ? f : null; duel.useFigures(f); }, setSkyFoot: (px) => duel.setSkyFoot(px), onEvent, drawGround, drawOver, drawLast, duelDraw, duck: duel.duck, has, duelOwns: duel.owns, wonders: W, setUnroll: (u) => duel.setUnroll(u),
     /** resolves once the spoils' paintings and the duel sheet have loaded (and are queued for upload) */
     loaded: Promise.all([spoilsIn, duelIn]).catch(() => true), reset() { finale.reset(); duel.reset(); prints.length = 0; covers.clear(); lastAct = breakAt = -9; actStarts.length = 0; columns.length = 0; talismans.length = 0; silks.length = 0; lanes.clear(); thrusts.length = 0; blows.length = 0; news.length = 0; hosts.length = 0; manifests.length = 0; dives.length = 0; sigs.length = 0; tracks.clear(); }, get live() { return covers.size + columns.length + silks.length + lanes.size; } };
 }
