@@ -45,7 +45,7 @@ export const KEY_FIGURES = {
   'zhou:huangfeihu': { file: 'huangfeihu', height: 112, side: 'zhou', mounted: true, shadow: [32, 6, 0.4], attack: { up: [-40, 55], hit: [30, 85], fol: [22, 80] } },
   'zhou:zhenglun': { file: 'zhenglun', height: 112, side: 'zhou', mounted: true, blow: { up: [-90, -30], hit: [15, 60], back: 15, fwd: 15, twice: 0.36 }, shadow: [32, 6, 0.4], attack: { up: [-70, 10], hit: [36, 50], fol: [22, 36] } },
   'zhou:longji': { file: 'longji', height: 112, side: 'zhou', shadow: [28, 5, 0.3], attack: { up: [-50, -20], hit: [24, 10], fol: [14, 6] } },
-  'zhou:huangtianhua': { file: 'huangtianhua', height: 112, side: 'zhou', shadow: [31, 6, 0.4], attack: { up: [-80, 10], hit: [40, 50], fol: [24, 36] } },
+  'zhou:huangtianhua': { file: 'huangtianhua', height: 112, side: 'zhou', mounted: true, blow: { up: [-90, -30], hit: [15, 60], back: 13, fwd: 15, second: 0.14 }, shadow: [31, 6, 0.4], attack: { up: [-80, 10], hit: [40, 50], fol: [24, 36] } },
   // 孔宣: his train is five feathers in the lights' order (train: their ids, top to bottom: malachite, vermilion, orpiment, lead white,
   // azurite); the pose's banner angle turns them all, $fan spreads them (negative closes);
   // the 大刀 replaced the sabre (sabre, sabreLow dropped); headGold is the gold-lit face (the user, 11-29: 可以), the old black
@@ -565,7 +565,7 @@ const ZW_BLOW = { high: yhP({ torso: 12, head: 4, arm: 35, hand: 25, T: 105 }), 
   back: yhP({ torso: 8, head: -2, arm: -25, hand: 0, T: 70 }), cast: yhP({ torso: 4, head: 2, arm: -10, hand: 0, T: -10 }) };
 const ZW_SHAPE = { goldBlade: 'high', bambooWhip: 'high', pillar: 'high', towerThrow: 'high', holdThree: 'lance', snowBlades: 'back', ringOfRiders: 'back',
   unhorsingShout: 'cast', dragonBanners: 'cast', foxBlades: 'cast', wrongedSouls: 'cast', yangQi: 'cast', towerFire: 'cast' };
-// ---- the mounted generals (KEY_FIGURES mounted: 黄飞虎, 邓婵玉, 姜子牙, 郑伦; 黄天化 to follow): the rider alive on the mount's gait (unitPose
+// ---- the mounted generals (KEY_FIGURES mounted: 黄飞虎, 邓婵玉, 姜子牙, 郑伦, 黄天化): the rider alive on the mount's gait (unitPose
 // gives the mount and the old keys). The seat takes the mount's rock and pitch, the body leans into his speed and into a start and
 // sits back on a stop, the head held steadier than the body; the leg in the stirrup gives with each beat; cloth (cloak, banner, plume,
 // the breath) is drawn back with his speed and swings on a start or a stop (o.cloth, the spring drawUnit keeps) and sways at rest. His
@@ -605,6 +605,8 @@ function mountedPose(fig, P, u, now, x, y, o) {
   // the shoulder carries less of the keys' turn; at rest and riding it gives a little after the arm
   if (B.fore) { const f0 = strike ? 0.55 * arm + 18 * Math.min(0, drive) - 10 * Math.max(0, drive) * (s < 0.08 ? 1 : 0) : -2.5 * g * Math.sin(ph + 2) - 1.5 * Math.sin(now * 1.5 + id + 0.7) * rest;
     if (strike) R.arm = 0.55 * arm; R.fore = f0; }
+  // a second weapon in the far fist (黄天化's far hammer): it swings with the near one in the blow, a beat behind, and bobs with the gait
+  if (B.weapon2) R.weapon2 = strike ? (w2 != null ? w2 : 0.8 * wpn) : 3 * g * Math.sin(ph + 2.2) + 2 * Math.sin(now * 1.4 + id + 1.1) * rest;
   if (B.shin) R.shin = 4 * g * Math.sin(ph + 0.2) + (strike ? -4 * drive : 0);
   // cloth: drawn back with speed (o.cloth), the swing on a start or a stop, a sway at rest; it lags the blow
   const sway = (a, f, p0) => a * Math.sin(now * f + id + p0) * (0.4 + 0.6 * rest);
@@ -1086,7 +1088,7 @@ function solveS(pup, base, pose = {}) {
 // ---- skinned joints (where ctx.drawGrid exists, the WebGL context): a jointed part is laid as a small grid whose points near its
 // pivot follow the parent and those past a band follow the part itself, blended smoothly between, so a knee, hock, elbow or neck
 // BENDS instead of hinging with an overlap or a gap. Canvas 2D draws the parts rigid, as before.
-const NOSKIN = /^(w_|weapon$|item2$|banner$|flag$|tail$|cloak$|plume$|breath$|canopy$|ribbon2?$|feather\d+b?$|wing[NF]$|rump$|ling[HARL]$|wheel[NF]$|flame[NF]$|spoke[NF]$|str[FB]$|pend$|rib[HB]$)/;   // the peacock's feathers and wings turn whole
+const NOSKIN = /^(w_|weapon2?$|item2$|banner$|flag$|tail$|cloak$|plume$|breath$|canopy$|ribbon2?$|feather\d+b?$|wing[NF]$|rump$|ling[HARL]$|wheel[NF]$|flame[NF]$|spoke[NF]$|str[FB]$|pend$|rib[HB]$)/;   // the peacock's feathers and wings turn whole
 let UID = 0;
 const RIGID = /[?&]rigid\b/.test((globalThis.location && location.search) || '');   // ?rigid: the old hinged joints, for comparison
 function skinOf(p) {
