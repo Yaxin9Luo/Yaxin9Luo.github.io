@@ -90,7 +90,7 @@ export const KEY_FIGURES = {
   'zhou:yangjian-true': { travel: true, file: 'yangjian-t2', height: 143, side: 'zhou', foot: true, shadow: [46, 8, 0.35], level: ['hound'], roll: { hound: [1.5, 0.25] }, limits: { head: [-3, 3], arm: [-36, 30], cloak: [-3, 4] }, attack: { up: [-32, 0], hit: [24, 0], fol: [10, 0] }, slide: { weapon: [0.95, -0.31, -14, 46] } },
   'zhou:nezha-true': { travel: true, spin: { r: 30 }, hands: { weapon2: [-8, 10, 0.04], ring: [-10, 22, 0.08], sword: [-10, 20, 0.12], brick: [-10, 22, 0.16], bell: [-6, 12, 0.22] }, file: 'nezha-t2', height: 124, side: 'zhou', foot: true, hover: 7, shadow: [26, 6, 0.3], attack: { up: [-14, -8], hit: [12, 10], fol: [6, 5] } },
   'zhou:huangfeihu-true': { travel: true, mounted: true, blow: { up: [-60, -20], hit: [25, 45], back: 14, fwd: 15 }, file: 'huangfeihu-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-30, 20], hit: [20, 10], fol: [12, 6] } },
-  'zhou:leizhenzi-true': { travel: true, file: 'leizhenzi-t2', height: 124, side: 'zhou', foot: true, hover: 19, shadow: [22, 5, 0.25], attack: { up: [-50, 20], hit: [30, 40], fol: [18, 28] } },
+  'zhou:leizhenzi-true': { travel: true, pin: ['cloud'], file: 'leizhenzi-t2', height: 124, side: 'zhou', foot: true, hover: 19, shadow: [22, 5, 0.25], attack: { up: [-50, 20], hit: [30, 40], fol: [18, 28] } },
   'zhou:dengchanyu-true': { travel: true, mounted: true, limits: { arm2: [-6, 6] }, blow: { up: [-70, -30], hit: [30, 60], back: 14, fwd: 15 }, file: 'dengchanyu-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-60, -10], hit: [22, 10], fol: [12, 6] } },
   'zhou:tuxingsun-true': { travel: true, file: 'tuxingsun-t2', height: 125, side: 'zhou', foot: true, shadow: [46, 8, 0.35], gain: { torso: 0.4, thighN: 0.4, thighF: 0.4 }, roll: { crest: [3, 0], surge: [2, 0.5] }, limits: { head: [-3, 3], arm: [-12, 14] }, attack: { up: [-10, 0], hit: [12, 0], fol: [6, 0] }, slide: { weapon: [1, 0, -10, 24] } },
   'zhou:zhenglun-true': { travel: true, mounted: true, blow: { up: [-90, -30], hit: [15, 60], back: 15, fwd: 15, twice: 0.36 }, file: 'zhenglun-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-60, 10], hit: [32, 40], fol: [20, 28] } },
@@ -1040,6 +1040,10 @@ function unitPose(fig, u, now, x, y, o = {}) {
   { // squash and stretch: the wind-up settles and widens him, the blow stretches him out
     const an = st === 'windup' ? Math.min(1, t / 0.4) : 0, sx = st === 'attack' && t < 0.25 ? 1 - t / 0.25 : 0;
     if ((an || sx) && !R.$sq) R.$sq = { torso: [1 + 0.05 * an - 0.04 * sx, 1 - 0.08 * an + 0.07 * sx] }; }
+  // pin: parts held where they stand however the torso leans or squashes, in angle and in place (雷震子's true form keeps his cloud under him through the blow)
+  if (F.pin) { const a = (R.torso || 0) * D2R_, c = Math.cos(a), s = Math.sin(a), q = (R.$sq && R.$sq.torso) || [1, 1];
+    for (const k of F.pin) { const p = fig.rider.byId[k]; if (!p) continue; R[k] = (R[k] || 0) - (R.torso || 0); const [ax, ay] = p.at;
+      R.$off = { ...(R.$off || {}), [k]: [(c * ax + s * ay) / q[0] - ax, (-s * ax + c * ay) / q[1] - ay] }; } }
   // a god's ribbons and aureole are big cut pieces: they sway a little and bend as strips
   { const c = F.glide ? 0.3 : 1; R.cloak = (R.cloak || 0) + (tr.cloak - 6) * c; R.plume = (R.plume || 0) + (tr.plume - 10) * c; }
   R.banner = (R.banner || 0) + tr.banner * (F.bannerSway ?? 1); R.flag = (R.flag || 0) + tr.banner;
