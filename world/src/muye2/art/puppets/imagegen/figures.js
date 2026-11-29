@@ -92,7 +92,7 @@ export const KEY_FIGURES = {
   'zhou:huangfeihu-true': { travel: true, file: 'huangfeihu-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-30, 20], hit: [20, 10], fol: [12, 6] } },
   'zhou:leizhenzi-true': { travel: true, file: 'leizhenzi-t2', height: 124, side: 'zhou', foot: true, hover: 19, shadow: [22, 5, 0.25], attack: { up: [-50, 20], hit: [30, 40], fol: [18, 28] } },
   'zhou:dengchanyu-true': { travel: true, file: 'dengchanyu-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-60, -10], hit: [22, 10], fol: [12, 6] } },
-  'zhou:tuxingsun-true': { travel: true, file: 'tuxingsun-t2', height: 125, side: 'zhou', foot: true, shadow: [46, 8, 0.35], gain: { torso: 0.4, thighN: 0.4, thighF: 0.4 }, roll: { crest: [3, 0], surge: [2, 0.5] }, limits: { head: [-3, 3], arm: [0, 0] }, attack: { up: [0, 0], hit: [0, 0], fol: [0, 0] } },
+  'zhou:tuxingsun-true': { travel: true, file: 'tuxingsun-t2', height: 125, side: 'zhou', foot: true, shadow: [46, 8, 0.35], gain: { torso: 0.4, thighN: 0.4, thighF: 0.4 }, roll: { crest: [3, 0], surge: [2, 0.5] }, limits: { head: [-3, 3], arm: [-12, 14] }, attack: { up: [-10, 0], hit: [12, 0], fol: [6, 0] }, slide: { weapon: [1, 0, -10, 24] } },
   'zhou:zhenglun-true': { travel: true, file: 'zhenglun-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-60, 10], hit: [32, 40], fol: [20, 28] } },
   'zhou:jiangziya-true': { travel: true, file: 'jiangziya-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-50, -20], hit: [14, 22], fol: [8, 12] } },
   'zhou:huangtianhua-true': { travel: true, drop: ['nail'], file: 'huangtianhua-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-70, 10], hit: [36, 45], fol: [22, 32] } },
