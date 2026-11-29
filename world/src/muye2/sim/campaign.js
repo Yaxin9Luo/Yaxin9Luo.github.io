@@ -5,7 +5,7 @@
 import {TAU, DEAD, clamp, rand, setState} from './core.js';
 import {addFoe} from './foes.js';
 import {castOver} from './bosses.js';
-import {WORLD, SCHEDULE, SPAWN, BY, CAMPAIGN, LANDMARKS, HERO} from '../content.js';
+import {WORLD, SCHEDULE, SPAWN, BY, CAMPAIGN, LANDMARKS, HERO, xpNeed} from '../content.js';
 const HERO_R = HERO.r;
 import {mend} from './build.js';
 import * as BUILD from './build.js';
@@ -133,10 +133,16 @@ function duelBeat(g, f) {
   for (const z of g.zones) if (z.side === 'shang') z.dead = true;
   g.events.push({type: 'duelPhase', id: f.id, phase: f.phase, x: f.x, y: f.y, hold: d.beat});
 }
+const QUIET_SHAPES = new Set(['dark', 'guard', 'glare', 'stone', 'summon']);   // blows that wound nobody: they do not fill a duel's gap
 function stepDuel(g, dt) {
   const c = g.campaign, d = c.duel, D = CAMPAIGN.duel, f = g.foes.find(o => o.id === d.id);
   d.t += dt; d.phaseT += dt;
   if (d.clearT > 0 && (d.clearT -= dt) <= 0) for (const o of g.foes) if (o.flee && o.state !== 'dead') { o.state = 'dead'; o.stateT = DEAD; g.alive--; }   // the fled are gone, with no kill
+  if (d.stage === 'beat' && d.beat > D.beat / 2 && d.beat - dt <= D.beat / 2) {
+    // a true form is shown in the middle of the phase's held beat, while he is still (孔宣's peacock): the unit keeps `form` from then on
+    const own = BY.foe[d.kind].duel, form = own && own.forms && own.forms[d.phase], fo = form && g.foes.find(o => o.id === d.id);
+    if (fo) { fo.form = form; fo.r *= own.formSize || 1; fo.formK = own.formSize || 1; g.events.push({type: 'transform', id: d.id, form, time: 0, x: fo.x, y: fo.y, r: fo.r}); }      // the body follows the picture (figures-key: drawn 1.4× larger)
+  }
   if (d.beat > 0 && (d.beat -= dt) <= 0) {
     d.beat = 0;
     if (d.stage === 'fall') { g.events.push({type: 'duelEnd', id: d.id, x: g.hero.x, y: g.hero.y, clock: c.clock}); c.duel = null; startMarch(g, true); return; }
@@ -147,7 +153,7 @@ function stepDuel(g, dt) {
   // a phase cannot be cut short, and the bar does not lie: the health between this line and the next is taken no faster
   // than over the phase's least time (a bucket that fills at that pace and keeps what is not taken; what goes over is lost), so the bar
   // drains steadily, reaches the line when the time is up or later, and he falls the moment it is empty (the tester, round 2)
-  const lines = f.phases || [1], next = lines[d.phase + 1] ?? 0, minT = D.minT[d.phase];
+  const own = BY.foe[f.kind].duel, lines = f.phases || [1], next = lines[d.phase + 1] ?? 0, minT = (own && own.minT || D.minT)[d.phase];      // a boss may keep his own least times (`duel: {minT}`)
   f.paceRate = minT ? (lines[d.phase] - next) * f.maxHp / minT : 0;
   if (d.stage !== 'fall') f.paceB = Math.min(f.paceB + f.paceRate * dt, f.paceRate * minT);      // a build behind the pace may catch up, none runs ahead of it; the held beats count (as the phase's time does)
   // a follow-up: the pattern a pattern names comes right after it (when he is free to begin it)
@@ -166,10 +172,10 @@ function stepDuel(g, dt) {
     const pats = BY.foe[f.kind].patterns, used = f.used || (f.used = pats.map(() => -1e9)), far = Math.hypot(g.hero.x - f.x, g.hero.y - f.y);
     let best = -1;
     for (const reach of [true, false]) {
-      for (let k = 0; k < pats.length; k++) if (!(pats[k].from && f.phase < pats[k].from) && (!reach || pats[k].within >= far) && (best < 0 || used[k] < used[best])) best = k;
+      for (let k = 0; k < pats.length; k++) if (!(pats[k].from && f.phase < pats[k].from) && (!reach || pats[k].within >= far) && !QUIET_SHAPES.has(pats[k].shape) && (best < 0 || used[k] < used[best])) best = k;
       if (best >= 0) break;
     }
-    if (best >= 0) f.pcd[best] = 0;
+    if (best >= 0) { f.pcd[best] = 0; f.forced = best; }      // forced, it begins from wherever he stands in the arena
     d.idle = 0; d.due = true;
   }
   if (d.due && f.act === 'rest') f.actT = 0;                    // a charge's rest is cut short for it
@@ -292,11 +298,46 @@ export function bossDown(g, f) {
   if (c.duel && c.duel.id === f.id) {                           // a duel's end is staged: the fall is held, then the field returns and the march begins
     const d = c.duel; d.stage = 'fall'; d.beat = CAMPAIGN.duel.fall;
     for (const z of g.zones) if (z.side === 'shang') z.dead = true;
-    g.events.push({type: 'duelFall', id: f.id, x: f.x, y: f.y, hold: d.beat});
+    const own = BY.foe[f.kind].duel;
+    g.events.push({type: 'duelFall', id: f.id, x: f.x, y: f.y, hold: d.beat, how: own && own.fall || 'fall'});      // 'taken': 孔宣 is bound and carried off, not killed
     return;
   }
   if (f.kind === CAMPAIGN.final.after) c.finalDue = true;      // the remnant routs; after the march and the rest 纣王 rides out (1.16)
   startMarch(g, true);
+}
+/**
+ * A test entry (the page's ?boss=…&build=…): stage a game so that a stage-final boss comes about 5 s later, with one of the
+ * staged builds (CAMPAIGN.staged). Call on a fresh game (createGame) before its first step. It changes the game only: no
+ * save, no merit (the page keeps the staged run out of both). Returns {kind, build, at}.
+ */
+export function stageBoss(g, kind, build = 'run') {
+  const P = CAMPAIGN.staged[kind], B = P && P[build];
+  if (!B) throw new Error(`no staged ${kind} ${build}`);
+  const c = g.campaign, h = g.hero, S = CAMPAIGN.stretches, final = kind === CAMPAIGN.final.kind;
+  for (const [id, lv, ev] of B.t) BUILD.give(g, 'treasure', id, lv, !!ev);
+  for (const [id, lv] of B.a) BUILD.give(g, 'art', id, lv);
+  for (const [id, lv] of B.tr) BUILD.give(g, 'troop', id, lv);
+  for (const [id, lv, tf] of B.gen) BUILD.give(g, 'general', id, lv, !!tf);
+  if (B.f) BUILD.give(g, 'formation', B.f[0], B.f[1]);
+  h.level = B.level; h.xp = 0; h.xpNext = xpNeed(B.level); h.hp = h.maxHp; g.offer = null; if (g.phase === 'offer') g.phase = 'fight';
+  // the campaign as the rules have it 5 s before he comes: earlier stretches done, their bosses down, his ground laid
+  const idx = final ? S.length - 1 : S.findIndex(x => x.big.kind === kind), T = final ? P.at : S[idx].big.t - 5;
+  g.t = T; c.held = 0; c.clock = T; c.stretch = idx;
+  for (let i = 0; i < (final ? S.length : idx); i++) c.bigDown[S[i].big.kind] = true;
+  c.bi = final ? S.length : idx; c.si = c.small.filter(x => x.t <= T).length;
+  // the spoils a run has by then: one from each small boss and stage-final boss before him (SPEC 2.11)
+  for (const x of c.small.filter(x => x.t <= T)) BUILD.takeSpoil(g, {kind: x.kind, x: h.x, y: h.y});
+  for (let i = 0; i < (final ? S.length : idx); i++) BUILD.takeSpoil(g, {kind: S[i].big.kind, x: h.x, y: h.y});
+  h.hp = h.maxHp;
+  const sp = g.spawn, E = SCHEDULE.elites, R = SCHEDULE.rings;
+  sp.elite = E.findIndex(e => e.t > T); if (sp.elite < 0) sp.elite = E.length;
+  sp.ring = R.findIndex(e => e.t > T); if (sp.ring < 0) sp.ring = R.length;
+  sp.shamanAt = Math.max(sp.shamanAt, SCHEDULE.shamans.until + 1); sp.scoutAt = Math.max(sp.scoutAt, SCHEDULE.scouts.until + 1);
+  const scene = final ? CAMPAIGN.final.index : idx;
+  if (scene !== c.scene) { c.marchTo = scene; c.moved = false; c.finalDue = final; endMarch(g); }
+  c.rest = final ? 5 : 0;                                    // 纣王 rides out of the gate when the rest is over
+  g.events.length = 0;
+  return {kind, build, at: final ? T + 5 : S[idx].big.t};
 }
 /** The run's merit, by B's `meritOf` when it exists (it sets g.stats.merit and meritParts); 0 until then. */
 export function meritNow(g) {
@@ -481,7 +522,11 @@ export function stepCampaign(g, dt, timeline) {
     }
   }
   if (t >= SCHEDULE.late.at && c.rageAt > SCHEDULE.late.at) c.rageAt = SCHEDULE.late.at;
-  for (const el in g.lightTaken) if (g.t >= g.lightTaken[el]) { delete g.lightTaken[el]; g.events.push({type: 'lightReturned', element: el, x: g.hero.x, y: g.hero.y}); }
+  for (const el in g.lightTaken) if (g.t >= g.lightTaken[el]) {
+    delete g.lightTaken[el];
+    const ofEl = e => (BY.treasure[e.id] || {}).element === el;        // what comes back: the treasures of that element, and a 合璧 holding one
+    g.events.push({type: 'lightReturned', element: el, ids: g.build.treasures.filter(t => t.merged ? t.parts.some(ofEl) : ofEl(t)).map(t => t.id), x: g.hero.x, y: g.hero.y});
+  }
   if (g.landmarks.length) stepLandmarks(g);
   if (!timeline) return;
   const S = CAMPAIGN.stretches;

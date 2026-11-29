@@ -30,7 +30,7 @@ for (const S of SHOTS) for (let attempt = 0; attempt < 3; attempt++) { try {
     if (S.scene && G.setStretch) await G.setStretch(S.scene);
     if (S.march != null && G.march) { G.march(S.march, S.to); await new Promise((r) => setTimeout(r, 1500)); G.march(S.march, S.to); await new Promise((r) => setTimeout(r, 800)); } else if (G.march) G.march(null);
     if (G.setScene) G.setScene({ weather: S.weather, hour: S.hour });
-    if (G.setArena) G.setArena(null); if (S.arena && G.setArena) { if (G.preloadDuel) await G.preloadDuel(); G.setArena(S.arena); if (S.beat) { await new Promise((r) => setTimeout(r, 2400)); G.arenaBeat(2.5); } if (S.arenaWait) await new Promise((r) => setTimeout(r, S.arenaWait)); if (S.arenaLeave != null) { G.setArena(null); await new Promise((r) => setTimeout(r, S.arenaLeave)); } }
+    if (G.setArena) G.setArena(null); if (S.arena && G.setArena) { if (G.preloadDuel) await G.preloadDuel(S.arena.kind); G.setArena(S.arena); if (S.beat) { await new Promise((r) => setTimeout(r, 2400)); G.arenaBeat(2.5); } if (S.arenaWait) await new Promise((r) => setTimeout(r, S.arenaWait)); if (S.arenaLeave != null) { G.setArena(null); await new Promise((r) => setTimeout(r, S.arenaLeave)); } }
     if (S.gateOpen != null && G.setGate) for (const q of G.places || []) if (q.kind === 'gate') { if (S.reopen) G.setGate(q.id, !S.gateOpen); G.setGate(q.id, S.gateOpen); }
     if (S.k != null) { art.setTime(S.k); }
     M.cam.zoom = S.zoom || Math.min(1.6, Math.max(0.7, Math.sqrt(innerWidth * innerHeight / (1440 * 900))));

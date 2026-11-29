@@ -129,10 +129,25 @@ bosses.push(
 
   // the big bosses of stretches two and three
   {id: 'kongxuan', element: 'metal', name: T('Kong Xuan', '孔宣'), title: T('of the five-coloured light, on a red horse, with a great blade', '五色神光，红马大刀'), treasure: T('Five-coloured Divine Light', '五色神光'), ch: 69,
-    ai: 'named', tier: 'big', phases: [1, .6, .3], hp: 180000, armour: 50, speed: 100, dmg: 28, r: 31, xp: 0, elite: true, heavy: true, boss: true, named: true,
-    retinue: [{kind: 'wasp', count: 16}, {kind: 'wasp', count: 16, phase: 1}],
-    patterns: [pat('greatBlade', 'rush', {dmg: 38, cd: 7.5}), pat('fiveLights', 'bands', {great: true, dmg: 24, cd: 8, effect: 'light', time: 12}), pat('lightSweep', 'cone', {dmg: 36, cd: 6, effect: 'light', time: 8, from: 1})],
-    text: T('Five lights in five colours: a light that catches you sweeps away your treasures of its element for a while (wood, fire, earth, metal, water in turn). Do not build on one element alone.', '五色神光：被哪一道光刷中，你那一行的法宝便一时失效（木、火、土、金、水依次轮转）。莫只走一系。')},
+    ai: 'named', tier: 'big', duel: {minT: [30, 40, 45], layer: .5, forms: {2: 'peacock'}, formSize: 1.4, fall: 'taken'}, phases: [1, .66, .33], hp: 180000, armour: 50, speed: 100, dmg: 14, r: 31, xp: 0, elite: true, heavy: true, boss: true, named: true,
+    // his duel (1.17; duel-plan-next.md): 金鸡岭, then 五色神光 fills the sky, then his true form, the peacock (ch. 69-71)
+    patterns: [
+      {id: 'greatBlade', then: 'fiveLights', thenAfter: .35, shape: 'lane', warn: 1, length: 780, width: 90, chargeSpeed: 720, rest: .8, dmg: 6, cd: 7, within: 620},
+      {id: 'fiveLights', great: true, shape: 'rings', warn: 1, bands: [[70, 170], [170, 270], [270, 370], [370, 470]], gap: .55, dmg: 6, cd: 8, within: 900, effect: 'light', time: 12},
+      // 红光: a red ring round him; the hero's shots and thrown treasures that enter it are swallowed (69-70)
+      {id: 'redSwallow', shape: 'dark', warn: .8, radius: 260, life: 5, cd: 14, within: 900},
+      // 黄光往下一刷: a broad stroke down the arena; who is in it is held for a second (70)
+      {id: 'yellowSeize', then: 'fiveLights', thenAfter: .3, read: true, from: 1, shape: 'lane', warn: 1.1, length: 1100, width: 220, dmg: 8, cd: 8, within: 2000, effect: 'held', time: 1, how: 'seize'},
+      // 白光一刷: a broad cone that throws the soldiers and generals in it aside (69)
+      {id: 'whiteBrush', read: true, from: 1, great: true, shape: 'cone', warn: 1.3, angle: 50, radius: 460, dmg: 11, cd: 7, within: 460},
+      {id: 'lightSweep', then: 'whiteBrush', thenAfter: .5, from: 1, shape: 'cone', warn: 1.4, angle: 36, radius: 440, dmg: 13, cd: 6, within: 440, effect: 'light', time: 8},
+      // 孔雀现形: the tail a fan of five colours, each lane taking its element (71)
+      {id: 'tailFan', then: 'featherRain', thenAfter: 1, read: true, from: 2, shape: 'sweep', warn: 1.1, count: 5, step: .5, gap: .22, length: 760, width: 110, dmg: 7, cd: 7, within: 2000, effect: 'light', time: 8},
+      {id: 'featherRain', read: true, from: 2, shape: 'circles', warn: 1.2, count: 10, radius: 85, near: 2.4, scatter: 520, dmg: 8, cd: 7, within: 2000},
+      // the wings beat before and behind him, at the hero; then again, at where the hero went
+      {id: 'wingBeat', then: 'wingBeatBack', thenAfter: .9, read: true, from: 2, shape: 'wings', axis: 1, warn: 1.4, angle: 90, radius: 520, dmg: 7, cd: 8, within: 2000},
+      {id: 'wingBeatBack', read: true, from: 2, shape: 'wings', axis: 1, warn: 1.4, angle: 90, radius: 520, dmg: 7, cd: 1e9, within: 2000}],
+    text: T('His duel: three phases. On 金鸡岭 he rides with the great blade, his five lights and a red light that swallows your shots. Then the five lights fill the sky: the yellow seizes, the white throws your soldiers aside. Last he shows his true form, the peacock: a fan of five colours, a rain of feathers, wings that beat at you twice, the second time where you went. A light that catches you takes away your treasures of its element for a while.', '与他单挑，共三段。金鸡岭上他持大刀，放五色神光，红光吞去你的箭矢与法宝。随后五色神光漫天：黄光一刷将人拿住，白光一刷把你的兵马扫开。最后他现出孔雀原形：五色尾屏、漫天翎羽、双翅扇来两次，第二次扇向你躲去之处。被哪一道光刷中，你那一行的法宝便暂时失灵。')},
   {id: 'yuanhong', element: 'metal', name: T('Yuan Hong', '袁洪'), title: T('the White Ape of Plum Mountain, with the iron staff and the Eight-Nine Arts', '梅山白猿，宾铁棍，八九玄功'), treasure: T('Eight-Nine Arts', '八九玄功'), ch: 88,
     ai: 'named', tier: 'big', phases: [1, .66, .33], hp: 600000, weary: 115, armour: 62, speed: 104, dmg: 38, r: 31, xp: 0, elite: true, heavy: true, boss: true, named: true,
     // the finale (SPEC-CAMPAIGN 1.16): the six of 梅山 come with him at once, and while any lives he takes `kin` of every blow

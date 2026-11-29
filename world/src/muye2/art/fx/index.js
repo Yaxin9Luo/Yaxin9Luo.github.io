@@ -983,10 +983,13 @@ export async function loadFx({ ky = 0.62, horizon = 0.52 } = {}) {
   // without GL: the Canvas versions of the great moments (entrance, heavy blow, seal), made on the first frame without GL, so the painted sprites are loaded before the first moment
   let cmo = null; const noGL = () => !!ctx && (!ctx.gl || ctx.lost || glBroken);
   const moments = () => cmo || (cmo = createCanvasMoments({ kick: (a) => { kickA = Math.max(kickA, a); kickT = 0; }, sx, sy, view: () => F }));
-  let glfx = null, glBroken = false; const GV = { sx: (x) => sx(x), sy: (y) => sy(y), z: 1, dpr: 1, KY, hero: [0, 0], cam: [0, 0] };
+  let glfx = null, glBroken = false, glWait = []; const GV = { sx: (x) => sx(x), sy: (y) => sy(y), z: 1, dpr: 1, KY, hero: [0, 0], cam: [0, 0] };
+  const shadersReady = () => (glfx ? glfx.ready() : noGL() ? Promise.resolve(true) : new Promise((r) => glWait.push(r)).then(() => glfx ? glfx.ready() : true)).catch(() => true);
+  // (the render-spike harness times it: ?perf=1 or ?bench=1 only)
+  if (globalThis.location && /[?&](perf|bench)=1/.test(location.search)) globalThis.__fxShadersReady = shadersReady;
   function glReady(c) {
     if (!c.gl || c.lost || glBroken) return null;
-    if (!glfx) { try { glfx = createGLFx(c, { elementOf: (id) => ELEMENT_OF(id), kick: (a) => { kickA = Math.max(kickA, a); kickT = 0; } }); if (G) glfx.onEvent({ type: 'game' }, G); if (pendingWeather) glfx.setWeather(...pendingWeather); if (unitDrawer) glfx.useFigures(unitDrawer); } catch (e) { glBroken = true; console.warn('fx: the WebGL2 effects could not start; the stroke effects stand alone', e); return null; } }
+    if (!glfx) { try { glfx = createGLFx(c, { elementOf: (id) => ELEMENT_OF(id), kick: (a) => { kickA = Math.max(kickA, a); kickT = 0; } }); if (G) glfx.onEvent({ type: 'game' }, G); if (pendingWeather) glfx.setWeather(...pendingWeather); if (unitDrawer) glfx.useFigures(unitDrawer); for (const r of glWait.splice(0)) r(); } catch (e) { glBroken = true; for (const r of glWait.splice(0)) r(); console.warn('fx: the WebGL2 effects could not start; the stroke effects stand alone', e); return null; } }
     const h = G && G.hero; GV.z = F.z; GV.dpr = F.dpr; GV.hero[0] = h ? sx(h.x) : -1e5; GV.hero[1] = h ? sy(h.y) : -1e5; GV.cam[0] = F.cx; GV.cam[1] = F.cy; return glfx;
   }
   function drawGround(c, cam, dt = 1 / 60) {
@@ -1022,5 +1025,8 @@ export async function loadFx({ ky = 0.62, horizon = 0.52 } = {}) {
   const hold = () => (glfx ? glfx.hold() : 0);
   /** the art module's drawer of a unit as it was drawn this frame (art/index.js drawUnitAgain); for the GL effects' redraws */
   let unitDrawer = null; const useFigures = (f) => { unitDrawer = f; if (glfx) glfx.useFigures(f); };
-  return { onEvent, drawGround, drawOver, setTime, reset, kick, setWeather, hold, useFigures, get gl() { return !!glfx; }, shotKinds: SHOT_KINDS, get ready() { return !!(IMG[0] && IMG[1]); } };
+  return { onEvent, drawGround, drawOver, setTime, reset, kick, setWeather, hold, useFigures, get gl() { return !!glfx; }, shotKinds: SHOT_KINDS, get ready() { return !!(IMG[0] && IMG[1]); },
+    /** shadersReady(): resolves once the WebGL effects exist and every shader of theirs is compiled and linked and their start-up sheets uploaded (made on the first
+     *  frame drawn, compiled on the driver's threads); at once without WebGL. For art.warmed, so a staged clock starts after it. */
+    shadersReady };
 }

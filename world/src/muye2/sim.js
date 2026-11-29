@@ -16,4 +16,4 @@ export {addFoe} from './sim/foes.js';
 export {addMan, elementAt} from './sim/squads.js';
 export {addShot, addPickup} from './sim/harm.js';
 export {castShape} from './sim/shapes.js';
-export {spawnPlan} from './sim/campaign.js';
+export {spawnPlan, stageBoss} from './sim/campaign.js';

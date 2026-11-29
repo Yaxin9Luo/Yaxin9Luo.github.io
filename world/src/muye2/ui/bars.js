@@ -30,23 +30,35 @@ function boxOf(art, u, tier) {
     return {top: F.height + (F.hover || 0),      // measured in the page: the table's head top already clears the drawn crown
        width: F.shadow ? F.shadow[0] * 2.6 : GUESS[tier][1]};
   }
-  let b = boxes.get(u.kind);
-  if (b === undefined) {
-    b = null;
-    try {
-      const S = art && art.sprites && art.sprites.get('shang:' + u.kind, ''), F = S && S.frames, f = F && ((F.idle || F.walk || F.run || Object.values(F)[0]) || [])[0];
-      if (f) {
-        const c = document.createElement('canvas'); c.width = f[2]; c.height = f[3];
-        const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(S.img, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
-        const d = x.getImageData(0, 0, f[2], f[3]).data;
-        let top = f[3], left = f[2], right = 0;
-        for (let y = 0; y < f[3]; y++) for (let i = 0; i < f[2]; i++) if (d[(y * f[2] + i) * 4 + 3] > 40) { if (y < top) top = y; if (i < left) left = i; if (i > right) right = i; }
-        if (top < f[3]) b = {top: (f[5] - top) * S.k, width: (right - left) * S.k};
-      }
-    } catch { /* the sheet is not cut yet, or cannot be read */ }
-    boxes.set(u.kind, b);
-  }
+  const b = boxes.get(u.kind);
+  if (b === undefined) measureBox(art, u.kind);      // off the frame: the guess until it is known
   return b || {top: GUESS[tier][0], width: GUESS[tier][1]};
+}
+/** Reads a kind's drawn box from the first frame of its sheet (the first row and the outer columns with ink in them), once,
+    off the frame: the frame is cut with createImageBitmap (async) and scanned in a small worker, so no pixels are read back
+    on the main thread (render-spike measured the old synchronous read at 30-880 ms on a boss's entrance, 2026-11-29). Until
+    it answers, and where a browser has no worker or OffscreenCanvas, the bar stands at the tier's guess. */
+let reader = null, readerFailed = false;
+const waiting = new Map();      // kind -> the sheet's scale and anchor, while the worker reads
+function measureBox(art, kind) {
+  if (boxes.has(kind) || waiting.has(kind)) return;
+  let S, f;
+  try { S = art && art.sprites && art.sprites.get('shang:' + kind, ''); const F = S && S.frames; f = F && ((F.idle || F.walk || F.run || Object.values(F)[0]) || [])[0]; } catch { S = null; }
+  if (!S || !f || !S.img) return;      // the sheet is not cut yet: asked again on a later frame
+  if (readerFailed || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap !== 'function') { boxes.set(kind, null); return; }
+  if (!reader) {
+    try {
+      const src = `onmessage = e => { const {kind, bm} = e.data, w = bm.width, h = bm.height, c = new OffscreenCanvas(w, h), x = c.getContext('2d', {willReadFrequently: true});
+        x.drawImage(bm, 0, 0); bm.close(); const d = x.getImageData(0, 0, w, h).data; let top = h, left = w, right = 0;
+        for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) if (d[(y * w + i) * 4 + 3] > 40) { if (y < top) top = y; if (i < left) left = i; if (i > right) right = i; }
+        postMessage({kind, top, left, right, h}); };`;
+      reader = new Worker(URL.createObjectURL(new Blob([src], {type: 'text/javascript'})));
+      reader.onmessage = e => { const {kind: k, top, left, right, h} = e.data, m = waiting.get(k); waiting.delete(k); if (m) boxes.set(k, top < h ? {top: (m.anchor - top) * m.k, width: (right - left) * m.k} : null); };
+      reader.onerror = () => { readerFailed = true; for (const k of waiting.keys()) boxes.set(k, null); waiting.clear(); };
+    } catch { readerFailed = true; boxes.set(kind, null); return; }
+  }
+  waiting.set(kind, {k: S.k, anchor: f[5]});
+  createImageBitmap(S.img, f[0], f[1], f[2], f[3]).then(bm => reader.postMessage({kind, bm}, [bm])).catch(() => { waiting.delete(kind); boxes.set(kind, null); });
 }
 
 /* ---------- the tally ---------- */
@@ -96,6 +108,8 @@ export function createBars({canvas, top}) {
   const topCanvas = top.querySelector('canvas'), tctx = topCanvas.getContext('2d');
   const api = {
     look: 'c', holdId: 0,
+    /** Measure a kind's box ahead of need (the page warms the next boss's images this way): off the frame, once. */
+    warmBox(art, kind) { if (kind) measureBox(art, kind); },
     resize(w, h, dpr) { W = w; H = h; D = dpr; canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); },
     clear() { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); lags.clear(); barId = 0; top.classList.remove('on', 'enraged', 'faint'); },
     /** One frame of the over-head bars. `view`: {cam, ky, alpha}. Returns how many bars were drawn, for checks. */

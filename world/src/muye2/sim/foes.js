@@ -29,7 +29,7 @@ export function addFoe(g, kind, x, y) {
   f.tier = row.tier || ''; f.retinue = 0; f.phases = row.phases || null; f.phase = 0; f.enraged = false; f.cdK = 1; f.flee = false; f.guardT = 0; f.born = g.t;
   f.expose = 0; f.exposeT = 0; f.pat = ''; f.eyeUntil = 0; f.engagedUntil = 0; f.eyeWardUntil = 0; f.eyeWardNext = 0;     // B's 天眼 (times on g.t)
   f.wardT = 0; f.capB = 0; f.capMax = 0; f.weary = false; f.kinK = 0; f.kinKey = ''; f.host = false; f.lastHost = false; f.gateIn = false;
-  f.touchAt = -1e9; f.duelFoe = false; f.used = null; f.comboT = 0; f.comboK = -1; f.duelHold = 0; f.paceRate = 0; f.paceB = 0; f.poise = 0; f.poiseNeed = 0; f.poiseImmune = 0; f.staggerT = 0; f.stunWould = 0; f.shrugT = 0;      // duels and poise (1.17)      // the finale (1.16)
+  f.touchAt = -1e9; f.form = ''; f.formK = 1; f.forced = -1; f.duelFoe = false; f.used = null; f.comboT = 0; f.comboK = -1; f.duelHold = 0; f.paceRate = 0; f.paceB = 0; f.poise = 0; f.poiseNeed = 0; f.poiseImmune = 0; f.staggerT = 0; f.stunWould = 0; f.shrugT = 0;      // duels and poise (1.17)      // the finale (1.16)
   f.melee = MELEE.has(row.ai) && !row.named && !row.heavy; f.atk = 0; if (f.melee) f.hitCd = Infinity;     // a melee foe swings (below); the squads' contact code never fires for him
   f.under = false; f.gone = false; f.ex = 0; f.ey = 0; f.glareT = 0; f.cutDmg = 0; f.summonN = 0; f.hookCd = 0; f.trailT = 0; f.wob = rand(g) * 6.283;      // B's (照妖鉴, 钉头七箭书): every field a pooled foe can carry is reset here, or a replay parts
   g.foes.push(f); g.alive++;
@@ -63,6 +63,7 @@ function stepPoise(g, f, dt) {
     if (f.state === 'windup' || f.state === 'charge' || f.state === 'rest') setState(f, 'walk');
     setState(f, 'stun');
     g.events.push({type: 'stagger', id: f.id, time: P.stagger, x: f.x, y: f.y});
+    if (BY.foe[f.kind].patterns.some(A => A.effect === 'light')) for (const el in g.lightTaken) g.lightTaken[el] = g.t;   // staggered, his light breaks: what it took comes back (it returns the next step)
   }
 }
 
@@ -74,7 +75,7 @@ function duelBack(g, f, dx, dy, d, dt, step = true) {
   if (D) { const cx = D.x - f.x, cy = D.y - f.y, q = Math.hypot(cx, cy) || 1, w = Math.max(0, (q - (D.r - 160)) / 160); ux += cx / q * w * 1.5; uy += cy / q * w * 1.5; }
   const u = Math.hypot(ux, uy) || 1;
   f.x += ux / u * sp * dt; f.y += uy / u * sp * dt;
-  const ex = f.x - h.x, ey = f.y - h.y, e = Math.hypot(ex, ey) || 1, apart = Math.max(CAMPAIGN.duel.apart, f.r + HERO.r + 30);
+  const ex = f.x - h.x, ey = f.y - h.y, e = Math.hypot(ex, ey) || 1, apart = Math.max(CAMPAIGN.duel.apart * (f.formK || 1), f.r + HERO.r + 30);
   if (e < apart) { const vx = ex / e + ux / u, vy = ey / e + uy / u, v = Math.hypot(vx, vy) || 1; f.x = h.x + vx / v * apart; f.y = h.y + vy / v * apart; }
 }
 
@@ -84,8 +85,8 @@ export function startLane(g, f, A) {
   f.rest = A.rest; f.clen = A.length;
   const dir = Math.atan2(f.ay, f.ax);
   const z = addZone(g, 'lane', 'shang', f.kind, f.x, f.y, 0, A.warn);
-  z.shape = 'lane'; z.dir = dir; z.len = A.length; z.w = A.width; z.pattern = f.pat = A.ai ? 'lane' : A.id;
-  g.events.push({type: 'warn', kind: z.pattern, shape: 'lane', by: f.kind, x: f.x, y: f.y, dir, length: A.length, width: A.width, time: A.warn, id: f.id});
+  z.shape = 'lane'; z.dir = dir; z.len = A.length; z.w = f.duelFoe ? Math.max(A.width, 2 * f.r) : A.width; z.pattern = f.pat = A.ai ? 'lane' : A.id;      // in a duel the lane is never narrower than his body
+  g.events.push({type: 'warn', kind: z.pattern, shape: 'lane', by: f.kind, x: f.x, y: f.y, dir, length: A.length, width: z.w, time: A.warn, id: f.id});
   setState(f, 'windup');
 }
 

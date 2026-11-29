@@ -92,3 +92,70 @@ test('a duel card keeps its own clock: it waits for a still field, plays over an
   const big = startCard(newCard()); stepCard(big, {dt: 5, moved: true, offer: false, playing: true, held: false});
   assert.ok(big.t <= 100, 'one long frame does not skip the card');
 });
+
+// The developer's test entry (the user, 2026-11-29: straight to a stage-final boss): every way of naming a boss in the URL
+// is read, and each boss with each build reaches his fight within 10 s of game time (闻仲 and 孔宣 their duels, 袁洪 his
+// landing with the six, 纣王 his sortie). The page's half (no page error) is checked in a muted browser run.
+test('?boss= reads every name and each staged boss reaches his fight within 10 s', async () => {
+  const {testRunFrom} = await import('../src/muye2/ui/testrun.js');
+  const read = q => testRunFrom(new URLSearchParams(q));
+  for (const [q, boss] of [['boss=wenzhong', 'wenzhong'], ['boss=闻仲', 'wenzhong'], ['boss=1', 'wenzhong'], ['boss=KongXuan', 'kongxuan'], ['boss=孔宣', 'kongxuan'], ['boss=2', 'kongxuan'], ['boss=袁洪', 'yuanhong'], ['boss=3', 'yuanhong'], ['boss=zhouwang', 'zhouwang'], ['boss=纣王', 'zhouwang'], ['boss=4', 'zhouwang']])
+    assert.equal(read(q).boss, boss, q);
+  assert.equal(read('x=1'), null); assert.equal(read('boss=nobody'), null); assert.equal(read('boss=5'), null);
+  assert.deepEqual(read('boss=1'), {boss: 'wenzhong', build: 'run', god: false});
+  assert.deepEqual(read('boss=2&build=top&god=1'), {boss: 'kongxuan', build: 'top', god: true});
+  assert.equal(read('boss=3&build=odd').build, 'run');
+  assert.ok(typeof sim.stageBoss === 'function', 'the rules stage the fight');
+  const FIGHT = {wenzhong: e => e.type === 'duelBegin', kongxuan: e => e.type === 'duelBegin', yuanhong: e => e.type === 'meishan', zhouwang: e => e.type === 'sortie'};
+  for (const boss of Object.keys(FIGHT)) for (const build of ['run', 'top', 'weak']) {
+    const g = sim.createGame(7, {}); sim.stageBoss(g, boss, build);
+    let at = -1; const t0 = g.t;
+    for (let i = 0; i < 60 * 10 && at < 0; i++) { sim.step(g, {dx: 0, dy: 0}, 1 / 60); if (g.events.some(FIGHT[boss])) at = g.t - t0; g.events.length = 0; if (g.phase === 'offer') { g.phase = 'fight'; g.offer = null; } }
+    assert.ok(at >= 0 && at <= 10, `${boss} ${build}: his fight began ${at < 0 ? 'not at all' : `after ${at.toFixed(1)} s`}`);
+  }
+});
+
+// The bars never read pixels back inside a frame (render-spike's trace, 2026-11-29: boxOf drew a boss's sheet into a canvas
+// and called getImageData on his first bar, 30-880 ms as he entered). A frame of bars.draw over a small boss and a great one,
+// with sheets the bars must measure themselves, makes no getImageData call; the measure goes to a worker or is not made.
+test('bars.draw makes no getImageData call', async () => {
+  const reads = [];
+  const ctx2d = () => new Proxy({}, {get: (o, k) => k === 'getImageData' ? (...a) => { reads.push(a); return {data: new Uint8ClampedArray(4 * a[2] * a[3])}; } : k === 'measureText' ? () => ({width: 10}) : k === 'createLinearGradient' ? () => ({addColorStop() {}}) : k in o ? o[k] : () => {}, set: (o, k, v) => { o[k] = v; return true; }});
+  const canvas = () => { const c = {width: 300, height: 30, getContext: () => c.ctx || (c.ctx = ctx2d()), getBoundingClientRect: () => ({left: 400, top: 100, right: 1040, bottom: 140, width: 640, height: 28})}; return c; };
+  const had = globalThis.document; globalThis.document = {createElement: () => canvas()};
+  try {
+    const {createBars} = await import('../src/muye2/ui/bars.js');
+    const topCanvas = canvas(), top = {querySelector: () => topCanvas, classList: {add() {}, remove() {}, toggle() {}, contains: () => false}, getBoundingClientRect: () => topCanvas.getBoundingClientRect()};
+    const bars = createBars({canvas: canvas(), top});
+    bars.resize(1440, 900, 1);
+    const sheet = {img: {}, k: 1, frames: {idle: [[0, 0, 120, 174, 0, 170]]}};
+    const art = {sprites: {get: () => sheet}, live: new Set()};
+    const foe = (id, kind, tier) => ({id, kind, tier, named: true, boss: true, hp: 50, maxHp: 100, x: 0, y: 0, px: 0, py: 0, state: 'walk'});
+    const game = {foes: [foe(1, 'zhangguifang', 'small'), foe(2, 'wenzhong', 'big')], zones: []};
+    for (let i = 0; i < 3; i++) bars.draw(game, art, {cam: {x: 0, y: 0, zoom: 1}, ky: .62, alpha: 1}, 1 / 60, 2);
+    bars.topOverWarning(game, {cam: {x: 0, y: 0, zoom: 1}, ky: .62, alpha: 1, art});
+    if (bars.warmBox) bars.warmBox(art, 'kongxuan');
+    assert.equal(reads.length, 0, `getImageData was called ${reads.length} times inside the frame`);
+  } finally { globalThis.document = had; }
+});
+
+// A staged start's clock waits for its art (the scenes' art.warmed(game), 2026-11-29: under load his arena's images were
+// uploaded just after he landed): the wait ends when the art says so, cannot hang on a load that never ends, and is no wait at
+// all for an art without warmed().
+test('a staged run waits for its art, never forever', async () => {
+  const {prepare, PREPARE_MS} = await import('../src/muye2/ui/testrun.js');
+  assert.equal(PREPARE_MS, 10000, 'a loaded machine has ten seconds before the clock goes on without the art');
+  let asked = null; const g = {t: 595};
+  const ready = {warmed: game => { asked = game; return new Promise(r => setTimeout(r, 30)); }};
+  const t0 = Date.now(); assert.equal(await prepare(ready, g, 2000), 'warmed'); assert.equal(asked, g, 'asked of this run'); assert.ok(Date.now() - t0 < 1000);
+  const never = {warmed: () => new Promise(() => {})}, t1 = Date.now();
+  assert.equal(await prepare(never, g, 120), 'timeout'); assert.ok(Date.now() - t1 >= 100, 'it waited its time');
+  assert.equal(await prepare({warmed: () => Promise.reject(new Error('failed load'))}, g, 2000), 'warmed', 'a failed load lets the run go on');
+  assert.equal(await prepare({warmed: () => { throw new Error('x'); }}, g), 'none');
+  assert.equal(await prepare({}, g), 'none'); assert.equal(await prepare(null, g), 'none');
+  // the sound's graph too (audio.ready): both are waited for, under the same time-out
+  let soundIn = false; const sound = {ready: new Promise(r => setTimeout(() => { soundIn = true; r(true); }, 80))};
+  assert.equal(await prepare(ready, g, 2000, sound), 'warmed'); assert.ok(soundIn, 'it waited for the sound as well');
+  assert.equal(await prepare(ready, g, 120, {ready: new Promise(() => {})}), 'timeout', 'a sound that never builds cannot hang it');
+  assert.equal(await prepare(null, g, 2000, {ready: Promise.resolve(false)}), 'warmed', 'no Web Audio: ready says false, the run goes on');
+});

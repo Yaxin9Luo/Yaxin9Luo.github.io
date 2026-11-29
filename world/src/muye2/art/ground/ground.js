@@ -66,8 +66,18 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
 
   const G = { skip: new Set() }, gates = new Map(), upQ = [], upDone = new WeakSet(); let L = null, B = null, cur = null, scene = firstScene, seedNow = seed, time = 0.5, light = 0.5, weather = WEATHER.clear, now = 0, spent = new Set();
   let marchT = -1, marchTo = null, marchFrom = null;
+  let laid = null;   /* the scene whose layout, files and upload queue are all in (G.warmed) */
+  // a new field is laid only once its pictures are on the GPU, one a frame (the old field keeps drawing meanwhile, under a march's
+  // mist or a staged start's held clock): laid at once, its land and every visible tile went up in the same frame (23-79 ms)
+  const drains = []; const drained = (ims) => new Promise((ok) => drains.push([ims, performance.now() + 4000, ok]));
   async function relayout() {
-    L = layoutOf(seedNow, scene); G.layout = L; B = await bundle(scene);
+    const want = scene, seedW = seedNow; laid = null;
+    const L2 = layoutOf(seedW, want), B2 = await bundle(want), cur2 = await course(B2, L2.course);
+    const ims = [cur2.land, ...cur2.tiles.map((t) => t.img), B2.far, ...B2.paints.map((a) => a.img)].filter((im) => im && !upDone.has(im));
+    for (const im of ims) { upDone.add(im); upQ.push(im); }   /* to the GPU one a frame, not on first sight in the fight; its painted atlases too (a landmark first seen in a duel cost 440 ms) */
+    if (L && ims.length) await drained(ims);
+    if (scene !== want || seedNow !== seedW) return;   /* a newer field was asked for meanwhile: it lays itself */
+    L = L2; G.layout = L; B = B2;
     // pieces that lie, pieces that stand (with what index.js reads: stem, cell, x, y, flip, r, type)
     G.patches = L.patches.map((p) => ({ ...p }));
     G.props = L.props.map((p) => ({ ...p, stem: p.cell.replace(/\d+$/, ''), type: 'prop', r: p.r ?? ((findCell(p.cell, true) || [])[7] || 16) }));
@@ -75,81 +85,138 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
     for (const p of L.places) if (!LANDMARKS[p.kind]) LANDMARKS[p.kind] = [p.x, p.y];
     if (L.waters[0] && L.waters[0].fords[0]) LANDMARKS.ford = L.waters[0].fords[0];
     weather = WEATHER[L.weather] || WEATHER.clear; setLight(); spent = new Set(); gates.clear();
-    cur = await course(B, L.course);
-    for (const im of [cur.land, ...cur.tiles.map((t) => t.img)]) if (im && !upDone.has(im)) { upDone.add(im); upQ.push(im); }   /* to the GPU one a frame while the scene is laid (under a march's mist), not on first sight in the fight */
+    cur = cur2; laid = want;
   }
   G.setSeed = async (s) => { if (L && seedNow === s) return; seedNow = s; await relayout(); };
   /** change scene ('xiqi' | 'passes' | 'mengjin'): the field of this seed in that scene */
   /** a gate of the passes or of Zhaoge opening (rules: g.gates, event gateOpen): setGate(id, open); the doors cross over in 0.9 s */
-  // ---- the duel arena (闻仲 first; rules: duel-events.md). setArena({x, y, r, phase 0..2}) on the rules' `arena` event (scene
-  // 'wenzhong:<phase>'), arenaBeat(hold) on `duelPhase`, setArena(null) on `duelEnd`; The field turns into it as an ink wash spreading from where he landed (1.6 s), and drains back.
-  // Value (agreed with the effects, 绀纸金泥): a deep indigo disc in phases 0-1, so lead white and gold are the brightest things; a
-  // fire-lit warm dark in phase 2 (绝龙岭). Pieces: paint-duel atlas (imagegen/raw/w1-*.png), loaded by preloadDuel(), not with the scene.
-  const ARENA = [
-    { disc: [104, 110, 142], ink: [40, 44, 66], sky: 'wz-sky0', top: [70, 76, 104], pool: [150, 160, 196], seal: 0.3 },
-    { disc: [88, 94, 132], ink: [26, 28, 48], sky: 'wz-sky0', top: [46, 50, 84], pool: [140, 152, 200], seal: 0.7, storm: true },
-    { disc: [150, 104, 86], ink: [60, 30, 26], sky: 'wz-sky30', top: [110, 56, 40], pool: [200, 140, 96], seal: 0.25 }];
-  let arena = null, duelAtlas = null; const arenaSprites = {};
-  // the seal's gold lines keyed out once (the painting's dusty ground dropped): drawn as lit lines on the dark disc
-  let sealLines = null; const keySeal = (A) => { const q = A.cells['wz-seal0']; if (!q) return; const c = document.createElement('canvas'); c.width = q[2]; c.height = q[3]; const x = c.getContext('2d'); x.drawImage(A.img, q[0], q[1], q[2], q[3], 0, 0, q[2], q[3]);
-    const im = x.getImageData(0, 0, q[2], q[3]), d = im.data; for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2], gold = Math.max(0, Math.min(1, ((r + g) / 2 - b - 18) / 40)) * (d[i + 3] / 255); d[i] = 244; d[i + 1] = 226; d[i + 2] = 170; d[i + 3] = Math.round(gold * 255); }
-    x.putImageData(im, 0, 0); sealLines = c; };
-  // warm the arena ahead, one step a frame (drawBase), once its atlas has decoded: each phase's sprites built, and every image the
+  // ---- the duel arenas (rules: duel-events.md). setArena({x, y, r, phase 0..2, kind}) on the rules' `arena` event (scene
+  // '<kind>:<phase>'), arenaBeat(hold) on `duelPhase`, setArena(null) on `duelEnd`. The field turns into it as an ink wash spreading from
+  // where he landed (1.6 s), and drains back; the field's own things fade with it. Value (agreed with the effects, 绀纸金泥): a deep
+  // disc, so lead white, gold and the patterns' colours are the brightest things. One row per boss: its atlas (loaded by preloadDuel(kind),
+  // not with the scene), its seal, its rim pieces, and per phase the disc, the ink outside, the sky band and its flags.
+  const ARENAS = {
+    wenzhong: { atlas: 'paint-duel', seal: 'wz-seal0', gold: true, rims: { std: { pre: 'wz-std', n: 5, every: 1, rr: 1.06, r: 16 }, pil: { pre: 'wz-pil', n: 4, every: 2, rr: 1.02, r: 40 } },
+      phases: [{ disc: [104, 110, 142], ink: [40, 44, 66], sky: 'wz-sky0', top: [70, 76, 104], pool: [150, 160, 196], seal: 0.3, rim: 'std' },
+        { disc: [88, 94, 132], ink: [26, 28, 48], sky: 'wz-sky0', top: [46, 50, 84], pool: [140, 152, 200], seal: 0.7, storm: true, rim: 'std' },
+        { disc: [150, 104, 86], ink: [60, 30, 26], sky: 'wz-sky30', top: [110, 56, 40], pool: [200, 140, 96], seal: 0.25, rim: 'pil', low: false }] },
+    // 孔宣 (69-71): 金鸡岭 at dusk; the five-coloured divine light fills the sky; his true form, the peacock. The ground stays a neutral
+    // dark (umber, violet-slate, black-teal) so none of the five lights (青黄赤白黑) is lost against it
+    kongxuan: { atlas: 'paint-duel-kx', seal: 'kx-seal0', gold: false, rims: { camp: { pre: 'kx-camp', n: 5, every: 1, rr: 1.06, r: 16 }, fea: { pre: 'kx-fea', n: 5, every: 1, rr: 1.05, r: 16 } },
+      phases: [{ disc: [128, 108, 96], ink: [52, 38, 40], sky: 'kx-sky00', top: [112, 74, 70], pool: [214, 170, 140], seal: 0.1, rim: 'camp' },
+        { disc: [100, 96, 116], ink: [34, 30, 44], sky: 'kx-cloud0', wide: true, top: [60, 52, 74], pool: [200, 196, 220], seal: 0.22, rim: 'camp', columns: true, breathe: true, glow: [[96, 168, 150], [214, 178, 84], [206, 84, 60], [236, 232, 220], [70, 70, 80]] },
+        { disc: [84, 104, 104], ink: [22, 34, 36], sky: 'kx-cloud0', wide: true, fan: 'kx-tail0', top: [36, 60, 64], pool: [150, 200, 190], seal: 0.16, rim: 'fea', breathe: true }] } };
+  const KIND = (a) => ARENAS[(a && a.kind) || 'wenzhong'] || ARENAS.wenzhong;
+  // the five colours of 孔宣's light, one palette with the effects' lights and the bird (render-spike's fx.gen.mjs PAINT, first tone): wood, fire, earth, metal, water
+  const FIVE = ['#4C9A4A', '#E24A2C', '#EDB83C', '#F8F3E6', '#2F64C0'].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  // a column of light in one colour: brightest at its root, feathering out upward and at its sides; and a mote of the same light
+  const columns = {}; const columnOf = (col) => { const key = col.join(); if (columns[key]) return columns[key]; const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'), im = x.createImageData(64, 256);
+    for (let j = 0; j < 256; j++) for (let i = 0; i < 64; i++) { const u = (i + 0.5) / 64 * 2 - 1, v = j / 255, sw2 = 0.5 + 0.5 * v, side = Math.exp(-u * u * 3.2 / (sw2 * sw2)), up = (0.42 + 0.58 * Math.pow(v, 0.8)) * Math.min(1, (1 - v) / 0.14), o = (j * 64 + i) * 4; im.data[o] = col[0]; im.data[o + 1] = col[1]; im.data[o + 2] = col[2]; im.data[o + 3] = Math.round(255 * side * up * (0.85 + 0.15 * Math.sin(j * 0.21 + i * 0.05))); }
+    x.putImageData(im, 0, 0); return (columns[key] = c); };
+
+  let arena = null; const arenaSprites = {}, duelAtlases = {}, sealLines = {}, duelWant = {};
+  // the seal's gold lines keyed out once (the painting's dusty ground dropped): drawn as lit lines on the dark disc (闻仲's thunder seal)
+  // a seal in colours (孔宣's five rings) is kept mostly grey, so a lit light of the same colour is always the brightest of its colour on screen
+  // the seal's lines: 闻仲's gold keyed out of the painting's dusty ground; 孔宣's five colours kept mostly grey (a lit light of the same
+  // colour is then always the brightest of its colour on screen). Built in warm-up steps of 160 rows (1-3 ms each), not in one
+  const sealSteps = (kind, A) => { const K = ARENAS[kind], q = A.cells[K.seal]; if (!q || sealLines[kind]) return []; const ROWS = 160; let c, x, im;
+    const steps = [() => { c = document.createElement('canvas'); c.width = q[2]; c.height = q[3]; x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(A.img, q[0], q[1], q[2], q[3], 0, 0, q[2], q[3]); im = x.getImageData(0, 0, q[2], q[3]); }];
+    for (let r0 = 0; r0 < q[3]; r0 += ROWS) steps.push(() => { const d = im.data, i1 = Math.min(d.length, (r0 + ROWS) * q[2] * 4);
+      if (K.gold) for (let i = r0 * q[2] * 4; i < i1; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2], gold = Math.max(0, Math.min(1, ((r + g) / 2 - b - 18) / 40)) * (d[i + 3] / 255); d[i] = 244; d[i + 1] = 226; d[i + 2] = 170; d[i + 3] = Math.round(gold * 255); }
+      else for (let i = r0 * q[2] * 4; i < i1; i += 4) { const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; for (let j = 0; j < 3; j++) d[i + j] = l + (d[i + j] - l) * 0.22; } });
+    steps.push(() => { x.putImageData(im, 0, 0); sealLines[kind] = c; im = null; }); return steps; };
+  // warm an arena ahead, one step a frame (drawBase), once its atlas has decoded: each phase's sprites built, and every image the
   // arena draws used once at 1 px off-screen, so neither the building nor the first upload falls on the duel's first frames
-  let warm = []; G.warmDuel = () => { if (!duelAtlas || warm.length) return; for (let ph = 0; ph < 3; ph++) for (const kind of ['disc', 'ink', 'pool']) warm.push(() => arenaSprite(ph, kind));
-    warm.push((ctx) => ctx.drawImage(duelAtlas.img, 0, 0, 2, 2, -4, -4, 2, 2)); for (let ph = 0; ph < 3; ph++) for (const kind of ['disc', 'ink', 'pool']) warm.push((ctx) => ctx.drawImage(arenaSprite(ph, kind), 0, 0, 2, 2, -4, -4, 2, 2));
-    warm.push((ctx) => { if (sealLines) ctx.drawImage(sealLines, 0, 0, 2, 2, -4, -4, 2, 2); ctx.drawImage(bolt, 0, 0, 2, 2, -4, -4, 2, 2); }); };
-  let duelWant = null; G.preloadDuel = () => duelWant || (duelWant = atlas('paint-duel').then((a) => { duelAtlas = a; if (a) { keySeal(a); G.warmDuel(); } }));
-  G.setArena = (a) => { if (!a) { if (arena && arena.leave == null) arena.leave = now; return; } G.preloadDuel();
-    if (!arena || arena.leave != null) { arena = { ...a, phase: a.phase || 0, t0: now, pt: now, from: a.phase || 0, beat: -9, hold: 0 }; G.props = G.props.filter((p) => !p.arena).concat(arenaProps(a)); G.props.sort((p, q) => p.y - q.y); }
-    else { if ((a.phase || 0) !== arena.phase) { arena.from = arena.phase; arena.pt = now; } Object.assign(arena, a, { phase: a.phase || 0 }); } };
+  let lastBase = 0; let warm = []; G.warmDuel = (kind = 'wenzhong') => { const A = duelAtlases[kind]; if (!A) return; const push = (f) => warm.push([kind, f]); for (const f of sealSteps(kind, A)) push(f); for (let ph = 0; ph < 3; ph++) for (const t of ['disc', 'ink', 'pool']) push(() => arenaSprite(kind, ph, t));
+    push((ctx) => { if (ctx.prewarm) ctx.prewarm(A.img); else ctx.drawImage(A.img, 0, 0, 2, 2, -4, -4, 2, 2); });   /* the renderer takes a big atlas up in 512-row strips, one a frame */ for (let ph = 0; ph < 3; ph++) for (const t of ['disc', 'ink', 'pool']) push((ctx) => ctx.drawImage(arenaSprite(kind, ph, t), 0, 0, 2, 2, -4, -4, 2, 2));
+    push((ctx) => { if (sealLines[kind]) ctx.drawImage(sealLines[kind], 0, 0, 2, 2, -4, -4, 2, 2); ctx.drawImage(bolt, 0, 0, 2, 2, -4, -4, 2, 2); ctx.drawImage(doom, 0, 0, 1, 2, -4, -4, 1, 2); });
+    const K = ARENAS[kind]; if (K.phases.some((ph) => ph.columns || ph.glow)) for (const col of FIVE) push((ctx) => { ctx.drawImage(columnOf(col), 0, 0, 2, 2, -4, -4, 2, 2); ctx.drawImage(glowOf(col), 0, 0, 2, 2, -4, -4, 2, 2); });
+    for (const ph of K.phases) for (const col of ph.glow || []) push((ctx) => ctx.drawImage(glowOf(col), 0, 0, 2, 2, -4, -4, 2, 2));   /* the rim's own glow colours */
+    for (const ph of K.phases) if (ph.fan) push((ctx) => { const F = fanOf(ph.fan, kind); if (F) ctx.drawImage(F, 0, 0, 2, 2, -4, -4, 2, 2); }); };
+  // nothing is loaded or warmed for another boss or scene while a duel is on (an atlas upload is 250-850 ms in the game's busy GL
+  // context at dpr 2): the callers ask every frame, so a request in a duel just comes again after it
+  // G.warmed(kind): resolves once the boss's arena is wholly warm (atlas in, every warm-up step drawn) and the scene he fights in
+  // is laid with its uploads done: a staged start (?boss=) holds the clock on it, so nothing of the ground is first drawn as he lands
+  const waiters = []; G.warmed = (kind = 'wenzhong', where = null) => { if (!ARENAS[kind]) kind = 'wenzhong'; G.preloadDuel(kind); return new Promise((ok) => waiters.push([kind, ok, where])); };
+  const ready = (kind, where) => !!duelAtlases[kind] && !warm.some((e) => e[0] === kind) && laid === scene && (!where || scene === where) && !upQ.length;
+  G.warmLeft = (kind) => (kind && !duelAtlases[kind] ? 1 : 0) + warm.filter((e) => !kind || e[0] === kind).length;   /* 0 once a boss's atlas is in and every step drawn (tests, the ?boss= entry) */
+  const inDuel = () => !!arena && arena.leave == null;   /* G.holdWarm (art/index.js): the run's first seconds with foes on the field */
+  G.prefetchDuel = (kind = 'wenzhong') => { const K = ARENAS[kind]; return K ? atlas(K.atlas) : Promise.resolve(null); };   /* fetched and decoded only (loadArt, under the loading bar): its upload and warm-up start on the title's first frames */
+  G.preloadDuel = (kind = 'wenzhong') => { if (!ARENAS[kind]) kind = 'wenzhong'; const K = ARENAS[kind];   /* a boss with no arena of his own uses 闻仲's (setArena) */ if (!duelWant[kind] && inDuel() && arena.kind !== kind) return Promise.resolve(); return duelWant[kind] || (duelWant[kind] = atlas(K.atlas).then((a) => { if (!a) return; duelAtlases[kind] = a; G.warmDuel(kind); })); };
+  G.setArena = (a) => { if (!a) { if (arena && arena.leave == null) arena.leave = now; return; } const kind = ARENAS[a.kind] ? a.kind : 'wenzhong'; G.preloadDuel(kind);
+    if (!arena || arena.leave != null) { arena = { ...a, kind, phase: a.phase || 0, t0: now, pt: now, from: a.phase || 0, beat: -9, hold: 0 }; G.props = G.props.filter((p) => !p.arena).concat(arenaProps(arena)); G.props.sort((p, q) => p.y - q.y); }
+    else { if ((a.phase || 0) !== arena.phase) { arena.from = arena.phase; arena.pt = now; } Object.assign(arena, a, { kind, phase: a.phase || 0 }); } };
+  let occ = []; G.setOccluders = (list) => { occ = list || []; };   /* [x, y] of figures and warnings each frame of a duel (art/index.js): a rim piece fades while any stands behind it */
   G.arenaBeat = (hold = 2.5) => { if (arena) { arena.beat = now; arena.hold = hold; } };
-  G.arenaState = () => (arena ? { x: arena.x, y: arena.y, r: arena.r, phase: arena.phase, k: arenaK() } : null);
+  G.arenaState = () => (arena ? { x: arena.x, y: arena.y, r: arena.r, phase: arena.phase, kind: arena.kind, k: arenaK() } : null);
   const arenaK = () => (!arena ? 0 : arena.leave != null ? 1 - smooth(0, 1.6, now - arena.leave) : smooth(0, 1.6, now - arena.t0));
   const beatK = () => (!arena || !arena.hold ? 0 : Math.max(0, Math.sin(Math.PI * clamp((now - arena.beat) / arena.hold))));
-  function arenaProps(a) { const out = [], n = 16; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * Math.PI * 2, x = a.x + Math.cos(t) * a.r * 1.06, y = a.y + Math.sin(t) * a.r * 1.06;
-      out.push({ cell: 'wz-std' + (i % 5), x: Math.round(x), y: Math.round(y), flip: Math.cos(t) < 0 ? -1 : 1, r: 16, arena: 'std' }); if (i % 2 === 0) out.push({ cell: 'wz-pil' + ((i / 2) % 4), x: Math.round(a.x + Math.cos(t) * a.r * 1.02), y: Math.round(a.y + Math.sin(t) * a.r * 1.02), flip: 1, r: 40, arena: 'pil' }); } return out; }
-  // drawn once per phase: the disc (multiplied) with a brushed ink line at its front, its negative (ink outside), a light pool
-  function arenaSprite(ph, kind) { const key = ph + kind; if (arenaSprites[key]) return arenaSprites[key]; const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), im = x.createImageData(N, N), A = ARENA[ph], col = kind === 'disc' ? A.disc : kind === 'ink' ? A.ink : A.pool;
+  // the rim: each group of the boss's pieces stands round the bound (every `every`-th of 16 places); a phase shows the group it names
+  function arenaProps(a) { const K = KIND(a), out = [], n = 16; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * Math.PI * 2;
+      for (const [grp, R] of Object.entries(K.rims)) { if (i % R.every) continue; const j = Math.floor(i / R.every) % R.n; out.push({ cell: R.pre + j, x: Math.round(a.x + Math.cos(t) * a.r * R.rr), y: Math.round(a.y + Math.sin(t) * a.r * R.rr), flip: R.every > 1 ? 1 : Math.cos(t) < 0 ? -1 : 1, r: R.r, arena: grp }); } } return out; }
+  // drawn once per boss and phase: the disc (multiplied) with a brushed ink line at its front, its negative (ink outside), a light pool
+  function arenaSprite(kind, ph, t) { const key = kind + ph + t; if (arenaSprites[key]) return arenaSprites[key]; const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), im = x.createImageData(N, N), A = ARENAS[kind].phases[ph], col = t === 'disc' ? A.disc : t === 'ink' ? A.ink : A.pool;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const dx = (i + 0.5) / N * 2 - 1, dy = (j + 0.5) / N * 2 - 1, d = Math.hypot(dx, dy), th = Math.atan2(dy, dx), e = 0.92 + 0.025 * Math.sin(th * 7 + 1.3) + 0.018 * Math.sin(th * 13 + 0.4) + 0.012 * Math.sin(th * 29 + 2.2) + 0.008 * Math.sin(th * 61 + 0.7), dry = 0.5 + 0.5 * Math.sin(th * 173 + d * 40);
       let a, r = col[0], g = col[1], b = col[2];
-      if (kind === 'disc') { a = d < e ? 1 : d < e + 0.02 ? 1 - (d - e) / 0.02 : 0; const dk = 1 - 0.28 * smooth(0.35, e, d); r *= dk; g *= dk; b *= dk; if (d > e - 0.025 && d < e + 0.01) { const m = 0.45 + 0.25 * dry; r *= m; g *= m; b *= m; } }   /* deeper toward the bound; a thin dark brushed line at the front */
-      else if (kind === 'ink') a = d < e ? 0 : Math.min(1, (d - e) / 0.03 * (0.75 + 0.25 * dry));
+      if (t === 'disc') { a = d < e ? 1 : d < e + 0.02 ? 1 - (d - e) / 0.02 : 0; const dk = 1 - 0.28 * smooth(0.35, e, d); r *= dk; g *= dk; b *= dk; if (d > e - 0.025 && d < e + 0.01) { const m = 0.45 + 0.25 * dry; r *= m; g *= m; b *= m; } }   /* deeper toward the bound; a thin dark brushed line at the front */
+      else if (t === 'ink') a = d < e ? 0 : Math.min(1, (d - e) / 0.03 * (0.75 + 0.25 * dry));
       else { a = Math.pow(Math.max(0, 1 - d), 1.6); }
       const o = (j * N + i) * 4; im.data[o] = r; im.data[o + 1] = g; im.data[o + 2] = b; im.data[o + 3] = Math.round(a * 255); }
     x.putImageData(im, 0, 0); return (arenaSprites[key] = c); }
-  // standing lightning for phase 1: a jagged lead-white bolt with a gold edge, drawn once
+  // a small soft glow in a given colour (the five lights on 孔宣's rim), drawn once per colour
+  const glows = {}; const glowOf = (col) => { const key = col.join(); if (glows[key]) return glows[key]; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, `rgba(${col},0.95)`); g.addColorStop(0.5, `rgba(${col},0.4)`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return (glows[key] = c); };
+  // a painting drawn whole across the sky (孔宣's tail), its left and right thirds faded into the night, baked once from its cell
+  const fans = {}; const fanOf = (name, kind = arena && arena.kind) => { if (fans[name]) return fans[name]; const DA = duelAtlases[kind], q = DA && DA.cells[name]; if (!q) return null; const c = document.createElement('canvas'); c.width = q[2]; c.height = q[3]; const x = c.getContext('2d'); x.drawImage(DA.img, q[0], q[1], q[2], q[3], 0, 0, q[2], q[3]);
+    x.globalCompositeOperation = 'destination-in'; const g = x.createLinearGradient(0, 0, q[2], 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.3, 'rgba(0,0,0,1)'); g.addColorStop(0.7, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, q[2], q[3]); return (fans[name] = c); };
+  // standing lightning for 闻仲's phase 1: a jagged lead-white bolt with a gold edge, drawn once
   const bolt = document.createElement('canvas'); bolt.width = 48; bolt.height = 512; { const c = bolt.getContext('2d'); let x = 24; const P = [[x, 0]]; for (let y = 24; y <= 512; y += 24 + (y * 7 % 17)) { x = 24 + ((y * 37) % 29) - 14; P.push([x, Math.min(512, y)]); }
     const line = (w, col) => { c.strokeStyle = col; c.lineWidth = w; c.lineJoin = 'round'; c.beginPath(); P.forEach(([a, b], i) => (i ? c.lineTo(a, b) : c.moveTo(a, b))); c.stroke(); }; line(10, 'rgba(214,186,96,0.35)'); line(5, 'rgba(236,226,190,0.8)'); line(2, 'rgba(252,250,242,1)'); }
   function drawArena(ctx, V) { const k = arenaK(); if (k <= 0.001) { if (arena && arena.leave != null) { arena = null; G.props = G.props.filter((p) => !p.arena); } return; }
-    if (!duelAtlas) return; const a = arena, D = V.dpr, z = V.z, ph = a.phase, u = smooth(0, 1.2, now - a.pt), cx = V.sx(a.x), cy = V.sy(a.y), bk = beatK(), leaving = a.leave != null;
+    const K = KIND(arena), DA = duelAtlases[arena.kind]; if (!DA) return; const a = arena, D = V.dpr, z = V.z, ph = a.phase, u = smooth(0, 1.2, now - a.pt), cx = V.sx(a.x), cy = V.sy(a.y), bk = beatK(), leaving = a.leave != null;
     const lay = (fn) => { if (u < 1 && a.from !== ph) { fn(a.from, 1 - u); fn(ph, u); } else fn(ph, 1); };
-    const [SA, SI] = [duelAtlas, duelAtlas.img], cell = (n) => SA.cells[n];
+    const [SA, SI] = [DA, DA.img], cell = (n) => SA.cells[n], P = (p) => K.phases[p];
     // the arena's ground: the disc grows from where he landed to the bound
     const grow = leaving ? 1 : Math.min(1, k * 1.3), rx = a.r * z * grow * 1.04, ry = rx * KY; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply';
-    lay((p2, w) => { ctx.globalAlpha = w; ctx.drawImage(arenaSprite(p2, 'disc'), cx - rx, cy - ry, rx * 2, ry * 2); }); ctx.globalCompositeOperation = 'source-over';
+    lay((p2, w) => { ctx.globalAlpha = w; ctx.drawImage(arenaSprite(a.kind, p2, 'disc'), cx - rx, cy - ry, rx * 2, ry * 2); }); ctx.globalCompositeOperation = 'source-over';
     // the thunder seal: its gold lines screened onto the dark (lit lead white and gold in phase 1, flaring on a beat)
-    const q = cell('wz-seal0'); if (q) { const sw = a.r * 1.6 * z * grow, sh = sw * KY; ctx.globalAlpha = 0.5 * k; ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(SI, q[0], q[1], q[2], q[3], cx - sw / 2, cy - sh / 2, sw, sh); ctx.globalCompositeOperation = 'source-over';   /* the seal's carving, darkened into the ground */
-      if (sealLines) lay((p2, w) => { const lit = ARENA[p2].seal * (p2 === 1 ? 0.8 + 0.2 * Math.sin(now * 3) : 1) + 0.6 * bk; ctx.globalAlpha = Math.min(1, k * w * lit); ctx.drawImage(sealLines, cx - sw / 2, cy - sh / 2, sw, sh);
-        if (p2 === 1 || bk > 0.01) { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, k * w * (p2 === 1 ? 0.22 : 0) + bk * 0.6); ctx.drawImage(sealLines, cx - sw / 2, cy - sh / 2, sw, sh); ctx.globalCompositeOperation = 'source-over'; } }); }
+    const q = cell(K.seal), SL = K.gold ? sealLines[a.kind] : null, SG = K.gold ? null : sealLines[a.kind]; if (q) { const sw = a.r * 1.6 * z * grow, sh = sw * KY; ctx.globalAlpha = 0.5 * k; ctx.globalCompositeOperation = 'multiply'; if (SG) ctx.drawImage(SG, cx - sw / 2, cy - sh / 2, sw, sh); else ctx.drawImage(SI, q[0], q[1], q[2], q[3], cx - sw / 2, cy - sh / 2, sw, sh); ctx.globalCompositeOperation = 'source-over';   /* the seal's carving, darkened into the ground */
+      if (SL) lay((p2, w) => { const st = P(p2).storm, lit = P(p2).seal * (st ? 0.8 + 0.2 * Math.sin(now * 3) : 1) + 0.6 * bk; ctx.globalAlpha = Math.min(1, k * w * lit); ctx.drawImage(SL, cx - sw / 2, cy - sh / 2, sw, sh);
+        if (st || bk > 0.01) { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, k * w * (st ? 0.22 : 0) + bk * 0.6); ctx.drawImage(SL, cx - sw / 2, cy - sh / 2, sw, sh); ctx.globalCompositeOperation = 'source-over'; } });
+      else lay((p2, w) => { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, k * w * (P(p2).seal * (P(p2).breathe ? 0.8 + 0.2 * Math.sin(now * 1.3) : 1) + 0.5 * bk)); if (SG) ctx.drawImage(SG, cx - sw / 2, cy - sh / 2, sw, sh); else ctx.drawImage(SI, q[0], q[1], q[2], q[3], cx - sw / 2, cy - sh / 2, sw, sh); ctx.globalCompositeOperation = 'source-over'; }); }   /* a seal in colours: screened up out of the dark, mostly grey (the lights own the colours) */
     /* figure lights are the effects' (render-spike: pale under the hero and generals, gold under the boss); the ground draws none */
     // ink outside the bound, once the wash has reached it
-    const ko = leaving ? k : smooth(0.7, 1, k), Rx = a.r * z * 1.04, Ry = Rx * KY; if (ko > 0.01) { ctx.globalCompositeOperation = 'multiply'; lay((p2, w) => { const img = arenaSprite(p2, 'ink'), col = ARENA[p2].ink; ctx.globalAlpha = ko * w; ctx.drawImage(img, cx - Rx, cy - Ry, Rx * 2, Ry * 2);
+    const ko = leaving ? k : smooth(0.7, 1, k), Rx = a.r * z * 1.04, Ry = Rx * KY; if (ko > 0.01) { ctx.globalCompositeOperation = 'multiply'; lay((p2, w) => { const img = arenaSprite(a.kind, p2, 'ink'), col = P(p2).ink; ctx.globalAlpha = ko * w; ctx.drawImage(img, cx - Rx, cy - Ry, Rx * 2, Ry * 2);
         ctx.fillStyle = `rgb(${col})`; ctx.fillRect(0, 0, V.W, Math.max(0, cy - Ry)); ctx.fillRect(0, cy + Ry, V.W, V.H); ctx.fillRect(0, cy - Ry, Math.max(0, cx - Rx), Ry * 2); ctx.fillRect(cx + Rx, cy - Ry, V.W, Ry * 2); }); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
     // his sky: it rolls in over the rim (top bank down, a lower bank up from the bottom edge), drifts, hangs lower in the storm, lights from inside on a beat
     const ks = leaving ? k : smooth(0.2, 1, k), roll = 1 - ks;
-    lay((p2, w) => { const A = ARENA[p2], low = A.storm ? 1.35 : 1, fh = Math.max((G.foot || V.H * 0.2) * 1.3, 220 * D) * low; ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = ks * w; ctx.drawImage(doom, 0, 0, 1, 256, 0, 0, V.W, fh); ctx.fillStyle = `rgb(${A.top})`; ctx.globalAlpha = ks * w * 0.55; ctx.fillRect(0, 0, V.W, fh * 0.5); ctx.globalCompositeOperation = 'source-over';
+    lay((p2, w) => { const A = P(p2), low = A.storm ? 1.35 : 1, fh = Math.max((G.foot || V.H * 0.2) * 1.3, 220 * D) * low; ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = ks * w; ctx.drawImage(doom, 0, 0, 1, 256, 0, 0, V.W, fh); ctx.fillStyle = `rgb(${A.top})`; ctx.globalAlpha = ks * w * 0.55; ctx.fillRect(0, 0, V.W, fh * 0.5); ctx.globalCompositeOperation = 'source-over';
       const q2 = cell(A.sky); if (!q2) return; const h = fh * 0.95, wd = h * q2[2] / q2[3], drift = (now * 9 * D + a.x * 0.2) % (wd * 0.85), y0 = -0.1 * h - roll * h;
-      const bank = (Y, flipY, al, comp) => { ctx.globalCompositeOperation = comp; ctx.globalAlpha = al; for (let i = 0, X = -drift - wd * 0.85; X < V.W; X += wd * 0.85, i++) { const f = i % 2 ? -1 : 1; ctx.setTransform(f, 0, 0, flipY, f < 0 ? X + wd : X, Y); ctx.drawImage(SI, q2[0], q2[1], q2[2], q2[3], 0, 0, wd, h); } ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; };
-      bank(y0, 1, ks * w, 'source-over'); if (bk > 0.01) bank(y0, 1, 0.5 * bk * w, 'screen');
-      const lowA = Math.max(leaving ? 0 : Math.sin(Math.PI * ks), bk) * w * 0.8; if (lowA > 0.01 && p2 !== 2) bank(V.H + 0.3 * h + (1 - lowA) * h * 0.8, -1, lowA, 'source-over');   /* a lower bank rolls in over the rim at the bottom on the entrance and on a beat, then draws back */
+      const bank = (Y, flipY, al, comp) => { ctx.globalCompositeOperation = comp; ctx.globalAlpha = al; if (A.wide) { const Ww = V.W * 1.14, Xs = -0.07 * V.W + Math.sin(now * 0.05 + a.x) * 0.05 * V.W; ctx.setTransform(1, 0, 0, flipY, Xs, Y); ctx.drawImage(SI, q2[0], q2[1], q2[2], q2[3], 0, 0, Ww, h); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; return; }   /* one painting across the view, swaying (no tile seams) */
+        for (let i = 0, X = -drift - wd * 0.85; X < V.W; X += wd * 0.85, i++) { const f = i % 2 ? -1 : 1; ctx.setTransform(f, 0, 0, flipY, f < 0 ? X + wd : X, Y); ctx.drawImage(SI, q2[0], q2[1], q2[2], q2[3], 0, 0, wd, h); } ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; };
+      bank(y0, 1, ks * w, 'source-over'); if (A.shade) { ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = ks * w; ctx.fillStyle = `rgb(${A.shade})`; ctx.fillRect(0, 0, V.W, Math.max(0, y0 + h * 0.98)); ctx.globalCompositeOperation = 'source-over'; }   /* a bright painted sky taken down to the night's value */
+      // 五色神光: soft columns of the five colours rise through the cloud bank, brightest at the root (its lower edge), breathing and swaying, motes drifting up them
+      if (A.columns) { const root = y0 + h * 1.25, sp = V.W / 5; for (let i = 0; i < 5; i++) { const col = FIVE[i], br = 0.8 + 0.2 * Math.sin(now * 1.1 + i * 1.7), X = (i + 0.5) * sp + Math.sin(now * 0.4 + i) * 10 * D, cw = (120 + 20 * Math.sin(i * 2.3)) * D;
+          ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, ks * w * 0.95 * br); ctx.drawImage(columnOf(col), X - cw, 0, cw * 2, root);   /* the pigment, to the top of the view */
+          ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, ks * w * 0.85 * br); ctx.drawImage(columnOf(col), X - cw * 0.55, 0, cw * 1.1, root);   /* its light */
+          const gw = cw * 2.6; ctx.globalAlpha = Math.min(1, ks * w * 0.7 * br); ctx.drawImage(glowOf(col), X - gw / 2, y0 + h * 0.35, gw, h * 0.9);   /* the cloud bank lit in its colour where it passes */
+          for (let m = 0; m < 7; m++) { const f = (now * (0.05 + 0.02 * ((i + m) % 3)) + m * 0.17 + i * 0.13) % 1, my = root - f * root, mx = X + Math.sin(now * 0.9 + m * 2 + i) * cw * 0.5, r = (2.5 + (m % 3)) * D; ctx.globalAlpha = ks * w * (1 - f); ctx.drawImage(glowOf(col), mx - r * 3, my - r * 3, r * 6, r * 6); } }
+        ctx.globalCompositeOperation = 'source-over'; }
+      // 孔雀现形: his tail fans up from just behind where he stands (north of the arena's centre), past the top of the screen: one painting with its
+      // sides faded into the night (baked once), in front of the cloud bank and behind the rim's feathers
+      if (A.fan) { const F = fanOf(A.fan); if (F) { const rootX = V.sx(a.x), rootY = V.sy(a.y - a.r * 0.12), fw = V.W * 0.88, fhh = fw * F.height / F.width,   /* the sky: most of the view's width, rising past the top edge */ rise = 0.85 + 0.15 * smooth(0, 1.2, now - a.pt);
+        ctx.globalAlpha = ks * w * 0.78; ctx.drawImage(F, rootX - fw / 2, rootY - fhh * rise, fw, fhh * rise);
+        const fl = Math.max(bk, 0.12 * (0.5 + 0.5 * Math.sin(now * 1.1))); if (fl > 0.01) { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.35 * fl * w; ctx.drawImage(F, rootX - fw / 2, rootY - fhh * rise, fw, fhh * rise); ctx.globalCompositeOperation = 'source-over'; } } }
+      const lit = Math.max(bk, A.breathe ? 0.18 * (0.5 + 0.5 * Math.sin(now * 1.1)) : 0); if (lit > 0.01) bank(y0, 1, 0.5 * lit * w, 'screen');   /* lights from inside on a beat; the five lights and the peacock's tail breathe */
+      const lowA = Math.max(leaving ? 0 : Math.sin(Math.PI * ks), bk) * w * 0.8; if (lowA > 0.01 && A.low !== false) bank(V.H + 0.3 * h + (1 - lowA) * h * 0.8, -1, lowA, 'source-over');   /* a lower bank rolls in over the rim at the bottom on the entrance and on a beat, then draws back */
       // the storm: standing lightning splitting the bank down to the rim, and the standards alight
       if (A.storm) { ctx.globalCompositeOperation = 'screen'; for (let i = 0; i < 6; i++) { const ang = [0.9, 1.04, 1.18, -0.18, -0.04, 0.1][i] * Math.PI, bx = cx + Math.cos(ang) * Rx * 0.98, by = cy + Math.sin(ang) * Ry * 0.98, fl = 0.55 + 0.45 * Math.sin(now * (7 + i) + i * 1.7) * Math.sin(now * 3.1 + i);
           if (by < 0) continue; ctx.globalAlpha = 0.55 * ks * w * u * Math.max(0.25, fl); const bw = 30 * D, f = i % 2 ? -1 : 1; ctx.setTransform(f, 0, 0, 1, bx, 0); ctx.drawImage(bolt, -bw / 2, 0, bw, by); }
-        ctx.setTransform(1, 0, 0, 1, 0, 0); for (const p of G.props) if (p.arena === 'std') { const gl = 0.6 + 0.4 * Math.sin(now * 5 + p.x); ctx.globalAlpha = 0.55 * ks * w * u * gl; const X = V.sx(p.x), Y = V.sy(p.y) - 120 * z, R = 46 * z; ctx.drawImage(arenaSprite(1, 'pool'), X - R, Y - R, R * 2, R * 2); }
-        ctx.globalCompositeOperation = 'source-over'; } });
+        ctx.setTransform(1, 0, 0, 1, 0, 0); for (const p of G.props) if (p.arena === A.rim) { const gl = 0.6 + 0.4 * Math.sin(now * 5 + p.x); ctx.globalAlpha = 0.55 * ks * w * u * gl; const X = V.sx(p.x), Y = V.sy(p.y) - 120 * z, R = 46 * z; ctx.drawImage(arenaSprite(a.kind, p2, 'pool'), X - R, Y - R, R * 2, R * 2); }
+        ctx.globalCompositeOperation = 'source-over'; }
+      // the five lights on the rim: each piece glows in one of the five colours, the colours walking round the ring
+      if (A.glow) { ctx.globalCompositeOperation = 'screen'; let i = 0; for (const p of G.props) if (p.arena === A.rim) { const col = A.glow[(i++ + Math.floor(now * 0.8)) % A.glow.length], gl = 0.6 + 0.4 * Math.sin(now * 2.2 + p.x * 0.01); ctx.globalAlpha = 0.6 * ks * w * u * gl; const X = V.sx(p.x), Y = V.sy(p.y) - 110 * z, R = 70 * z; ctx.drawImage(glowOf(col), X - R, Y - R, R * 2, R * 2); } ctx.globalCompositeOperation = 'source-over'; } });
     // the storm's breath: now and then the night goes white
-    if (ARENA[ph].storm) { const f = (now * 0.37) % 1, fl = f < 0.035 ? 1 - f / 0.035 : 0; if (fl > 0) { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.2 * fl * k * u; ctx.fillStyle = 'rgb(214,222,255)'; ctx.fillRect(0, 0, V.W, V.H); ctx.globalCompositeOperation = 'source-over'; } }
+    if (K.phases[ph].storm) { const f = (now * 0.37) % 1, fl = f < 0.035 ? 1 - f / 0.035 : 0; if (fl > 0) { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.2 * fl * k * u; ctx.fillStyle = 'rgb(214,222,255)'; ctx.fillRect(0, 0, V.W, V.H); ctx.globalCompositeOperation = 'source-over'; } }
     ctx.globalAlpha = 1; }
   G.setGate = (id, open) => { const g = gates.get(id); if (g ? g.open !== open : open) gates.set(id, { open, t: now }); };
   /** how far open a gate is now, 0 shut .. 1 open (the city gate swings over CITYGATE.open s, the passes' doors cross over 0.9 s) */
@@ -160,10 +227,10 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
     return { id: gp.id, wall: L.wall, inY: L.wall - 45, passY: L.wall + 20, open: openness(gp.id, CITYGATE.open), mouths: CITYGATE.holes.map((h) => { const [x, y, w, hh] = cgRect(h); return { x0: Math.round(gp.x + x), x1: Math.round(gp.x + x + w), height: Math.round(-y), lintelY: Math.round(-y) }; }) }; };
   G.setStretch = async (name) => { if (!SCENES.includes(name) || (L && scene === name)) return; scene = name; await relayout(); };
   /** start loading a scene's files (call some seconds before its march) */
-  const pre = new Map(); G.preload = (name) => { const k = name + ':' + seedNow; if (!pre.has(k)) pre.set(k, bundle(name).then((b) => course(b, layoutOf(seedNow, name).course))); return pre.get(k); };
+  const pre = new Map(); G.preload = (name) => { const k = name + ':' + seedNow; if (!pre.has(k) && inDuel()) return Promise.resolve(null); if (!pre.has(k)) pre.set(k, bundle(name).then((b) => course(b, layoutOf(seedNow, name).course))); return pre.get(k); };
   /** the march between stretches, t 0..1 over its 3-5 seconds (null to end): mist closes by 0.3, the far band crosses over
    *  from 0.35 to 0.65, the next scene is laid at 0.5 (under full mist; the rules move the riders then), the mist opens from 0.7 */
-  G.march = (t, to) => { if (t == null) { marchT = -1; marchTo = marchFrom = null; return; } marchT = clamp(t); if (to && to !== marchTo) { marchTo = to; marchFrom = scene; G.preload(to); }
+  G.march = (t, to) => { if (t == null) { marchT = -1; marchTo = marchFrom = null; return; } marchT = clamp(t); if (to && to !== marchTo) { marchTo = to; marchFrom = scene; G.preload(to).then((c) => { const Bt = bundles[to] && done[to]; if (!c || !Bt || marchTo !== to) return; for (const im of [c.land, ...c.tiles.map((t) => t.img), Bt.far, ...Bt.paints.map((a) => a.img)]) if (im && !upDone.has(im)) { upDone.add(im); upQ.push(im); } }); }   /* its pictures start up one a frame from the march's start, under the mist */
     if (marchT >= 0.5 && marchTo && scene !== marchTo && bundles[marchTo]) { bundles[marchTo].then(() => G.setStretch(marchTo)); } };
   G.marchVeil = () => (marchT < 0 ? 0 : 0.95 * smooth(0, 0.3, marchT) * (1 - smooth(0.7, 1, marchT)));
   function findCell(name, stand) { for (const a of (B && B.paints) || []) if (a.cells[name]) return a.cells[name]; return (stand ? CODE_P : CODE_G).cells[name]; }
@@ -193,7 +260,7 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
   function sheetOfPaper(w, h, dpr) { const key = `${w},${h},${dpr}`; if (key === paperKey) return; paperKey = key; paper.width = w; paper.height = h;
     pctx.fillStyle = `rgb(${DAY.map((v) => Math.min(255, Math.round(v / 0.94)))})`; pctx.fillRect(0, 0, w, h); const t = grain.width * dpr; for (let y = 0; y < h; y += t) for (let x = 0; x < w; x += t) pctx.drawImage(grain, x, y, t, t); }
   // a piece by name: the painted atlas (imagegen/cut.mjs) first, then the code-painted ones
-  const pick = (name, code) => { for (const a of B.paints) if (a.cells[name]) return [a, a.img]; if (duelAtlas && duelAtlas.cells[name]) return [duelAtlas, duelAtlas.img]; return [code, code.img]; }, lying = (name) => pick(name, CODE_G), standing = (name) => pick(name, CODE_P);
+  const pick = (name, code) => { for (const a of B.paints) if (a.cells[name]) return [a, a.img]; for (const k in duelAtlases) { const d = duelAtlases[k]; if (d.cells[name]) return [d, d.img]; } return [code, code.img]; }, lying = (name) => pick(name, CODE_G), standing = (name) => pick(name, CODE_P);
   const piece = (ctx, atlas, image, name, X, Y, z, flip = 1, k = 1) => { const q = atlas.cells[name]; if (!q) return; ctx.setTransform(flip * z * k, 0, 0, z * k, X, Y); ctx.drawImage(image, q[0], q[1], q[2], q[3], -q[4], -q[5], q[2] / q[6], q[3] / q[6]); };
 
   /* live getters (Object.assign below would read a getter once and copy the value) */
@@ -250,8 +317,11 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
         ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(bell, 0, 0, 1, 256, 0, (foot - 60 * bs - 20) * D, V.W, (110 * bs + 110) * D); ctx.globalAlpha = 1;
         G.foot = foot * D; }
       if (arena) drawArena(ctx, V);
-      if (upQ.length) { if (ctx.prewarm) ctx.prewarm(upQ.shift()); else upQ.length = 0; }   /* the renderer's own upload (GL); Canvas 2D needs none */
-      if (warm.length) { const step = warm.shift(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; step(ctx); }
+      if (upQ.length && !inDuel()) { if (ctx.prewarm) ctx.prewarm(upQ.shift()); else upQ.length = 0; }   /* the renderer's own upload (GL); Canvas 2D needs none */
+      { const t0 = performance.now(), busy = t0 - lastBase > 20; lastBase = t0;   /* steps up to about 3 ms a frame, none on a frame that is already late */
+        while (!busy && performance.now() - t0 < 3) { const i = inDuel() ? warm.findIndex((e) => e[0] === arena.kind) : warm.length && !G.holdWarm ? 0 : -1; if (i < 0) break; const step = warm.splice(i, 1)[0][1]; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; step(ctx); } }
+      for (let w = drains.length - 1; w >= 0; w--) if (!drains[w][0].some((im) => upQ.includes(im)) || performance.now() > drains[w][1]) drains.splice(w, 1)[0][2]();
+      for (let w = waiters.length - 1; w >= 0; w--) if (ready(waiters[w][0], waiters[w][2])) waiters.splice(w, 1)[0][1](true);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     },
     /** the hour and the weather, laid over the ground: a few fills */
@@ -294,8 +364,10 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
       // a thing whose foot is up in the far band's mist is lost in it (it would otherwise stand on the distant range)
       /* Zhaoge's wall, gate, palace and standards come out of the band's mist together, as the wall's own line clears the band */
       if (arena && !p.arena) { ctx.globalAlpha *= 1 - arenaK(); if (ctx.globalAlpha < 0.01) return; }   /* the field's own things go with the ink wash while an arena is up, and come back with the drain */
-      if (p.arena) { const k = arenaK(), ph = arena ? arena.phase || 0 : 0, u = arena ? smooth(0, 1.2, now - arena.pt) : 1, want = (pp) => (p.arena === 'pil' ? (pp === 2 ? 1 : 0) : (pp === 2 ? 0 : 1)), w = arena && arena.from !== ph ? want(arena.from) * (1 - u) + want(ph) * u : want(ph);
-        const kp = arena && arena.leave != null ? k : smooth(0.6, 1, k); if (kp * w <= 0.01) return; ctx.globalAlpha *= kp * w; const [A, I] = standing(p.cell); piece(ctx, A, I, p.cell, X, Y, z, p.flip, 1); return; }
+      if (p.arena) { const k = arenaK(), ph = arena ? arena.phase || 0 : 0, u = arena ? smooth(0, 1.2, now - arena.pt) : 1, want = (pp) => (KIND(arena).phases[pp].rim === p.arena ? 1 : 0), w = arena && arena.from !== ph ? want(arena.from) * (1 - u) + want(ph) * u : want(ph);
+        const [A, I] = standing(p.cell), q = A.cells[p.cell]; let hid = false; if (q) { const wq = q[2] / q[6], left = p.flip < 0 ? p.x - (wq - q[4]) : p.x - q[4]; for (const [ox, oy] of occ) if (oy < p.y + 10 && (p.y - oy) * KY < q[5] && ox > left - 24 && ox < left + wq + 24) { hid = true; break; } }
+        p.oa = (p.oa ?? 1) + ((hid ? 0.25 : 1) - (p.oa ?? 1)) * 0.2;   /* eased to a quarter while a figure or a warning is behind it */
+        const kp = arena && arena.leave != null ? k : smooth(0.6, 1, k); if (kp * w <= 0.01) return; ctx.globalAlpha *= kp * w * p.oa; piece(ctx, A, I, p.cell, X, Y, z, p.flip, 1); return; }
       const north = L.wall != null && p.y < L.wall + 700, Yf = north ? Y + (L.wall - p.y) * KY * z : Y;
       const f = (G.foot ? (north ? smooth(G.foot - 10 * z, G.foot + 50 * z, Yf) : smooth(G.foot - 60 * z, G.foot + 10 * z, Y)) : 1) * (1 - G.marchVeil()); if (f <= 0.01) return; if (f < 1) ctx.globalAlpha *= f;      /* lost in the band's mist, or in the march's */
       if (p.cell === 'incense' && spent.size && L.places.some((q) => spent.has(q.id) && Math.hypot(q.x - p.x, q.y - 150 - p.y) < 20)) return; const [A, I] = standing(p.cell); piece(ctx, A, I, p.cell, X, Y, z, p.flip, 1);

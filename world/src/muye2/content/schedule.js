@@ -17,11 +17,12 @@ export const SCHEDULE = {
     {t: 150, alive: 60, rate: 3.7, hp: 1.2, armour: 0, mix: {spear: 5, axe: 2, shield: 1, archer: 1, drummer: .15}},
     {t: 180, alive: 75, rate: 4.2, hp: 1.35, armour: 0, mix: {spear: 5, axe: 3, shield: 2, archer: 1, drummer: .2}},
     {t: 240, alive: 110, rate: 5.2, hp: 1.7, armour: 0, mix: {spear: 5, axe: 3, shield: 2, archer: 2, drummer: .25, cavalry: .5}},
-    {t: 300, alive: 150, rate: 6.5, hp: 2.4, armour: 4, mix: {spear: 4, axe: 4, shield: 2, archer: 2, drummer: .3, cavalry: 1}},
-    {t: 360, alive: 195, rate: 8, hp: 3, armour: 8, mix: {spear: 4, axe: 4, shield: 3, archer: 2, drummer: .3, cavalry: 1.2}},
-    {t: 420, alive: 240, rate: 10, hp: 7.8, armour: 12, mix: {spear: 4, axe: 4, shield: 3, archer: 2, drummer: .35, cavalry: 1}},
-    {t: 480, alive: 270, rate: 12, hp: 12.5, armour: 21, mix: {spear: 3, axe: 5, shield: 3, archer: 2, drummer: .35, cavalry: 1}},
-    {t: 540, alive: 290, rate: 14, hp: 18, armour: 27, mix: {spear: 3, axe: 5, shield: 4, archer: 2, drummer: .4, cavalry: 1}},
+    // 5:00 to 9:00: health ×1.15 (2026-11-29, the lead): a careless build no longer wins stretch one as often; the planner keeps its band
+    {t: 300, alive: 150, rate: 6.5, hp: 2.76, armour: 4, mix: {spear: 4, axe: 4, shield: 2, archer: 2, drummer: .3, cavalry: 1}},
+    {t: 360, alive: 195, rate: 8, hp: 3.45, armour: 8, mix: {spear: 4, axe: 4, shield: 3, archer: 2, drummer: .3, cavalry: 1.2}},
+    {t: 420, alive: 240, rate: 10, hp: 8.97, armour: 12, mix: {spear: 4, axe: 4, shield: 3, archer: 2, drummer: .35, cavalry: 1}},
+    {t: 480, alive: 270, rate: 12, hp: 14.4, armour: 21, mix: {spear: 3, axe: 5, shield: 3, archer: 2, drummer: .35, cavalry: 1}},
+    {t: 540, alive: 290, rate: 14, hp: 20.7, armour: 27, mix: {spear: 3, axe: 5, shield: 4, archer: 2, drummer: .4, cavalry: 1}},
     // stretch two (PLACEHOLDER numbers: the mass keeps growing as before, and its new kinds join the old)
     {t: 600, alive: 300, rate: 17, hp: 25.5, armour: 31, mix: {spear: 2, axe: 4, shield: 3, archer: 2, drummer: .3, cavalry: 1, fireCrow: 1, wasp: 1}},
     {t: 720, alive: 360, rate: 18, hp: 32, armour: 34, mix: {spear: 1, axe: 3, shield: 3, archer: 2, cavalry: 1, fireCrow: 2, wasp: 1, flyingTiger: 2, fireDragon: 1, plague: .3, bladeCart: .1}},
@@ -88,6 +89,31 @@ export const CAMPAIGN = {
   // a named foe's body (small, great and final bosses, officers; 1.17): on a charge it strikes in full; any other touch is a
   // brush that costs `brush` of his blow, and then his body does no harm for `grace` s (the mass is not changed)
   touch: {brush: .25, grace: 1.5},
+  // 孔宣's five lights take the treasures of one element for a time each; never more than `most` elements at once (the oldest comes
+  // back when another is taken), and all come back when he is staggered (the lead, 2026-11-27)
+  light: {most: 2},
+  // A test entry (the page's ?boss=…&build=…, 2026-11-29): each stage-final boss with three builds as the rules' staged
+  // measurements use them at his time. `level` is the hero's level; `t` [id, level, evolved] treasures; `a` arts [id, level];
+  // `tr` troops [id, level]; `gen` generals [id, level, true form]; `f` a formation [id, level]. Health is what the build gives.
+  // 'top' is the measurements' "user's kind of build"; 'run' a typical rider's build at that time; 'weak' a careless one.
+  staged: {
+    // (from the tester's rider at each boss's time, 8 seeds, 2026-11-29: generals in true form carry a real run by 20:00)
+    wenzhong: {at: 600,
+      top: {level: 30, t: [['ring', 6, 1], ['whip', 6, 1], ['fireSpear', 6, 1], ['seal', 6, 1]], a: [['wuyi', 5], ['houtu', 5], ['sanmei', 5]], tr: [], gen: [['yangjian', 5, 1], ['nezha', 5, 1], ['tuxingsun', 5, 1], ['longji', 5, 1]]},
+      run: {level: 29, t: [['ring', 6, 1], ['seal', 4]], a: [['wuyi', 5], ['houtu', 5]], tr: [], gen: [['jiangziya', 5, 1], ['longji', 5, 1], ['leizhenzi', 2]]},
+      weak: {level: 24, t: [['fireSpear', 4], ['knife', 3]], a: [['wuyi', 3]], tr: [], gen: [['huangtianhua', 2]]}},
+    kongxuan: {at: 1200,
+      top: {level: 51, t: [['ring', 6, 1], ['whip', 6, 1], ['seal', 6, 1], ['pearls', 6, 1], ['fireSpear', 6, 1], ['bell', 6, 1]], a: [['wuyi', 5], ['houtu', 5], ['sanmei', 5], ['lingtai', 5]], tr: [['chariots', 8], ['spears', 8]], gen: [['yangjian', 5, 1], ['nezha', 5, 1], ['tuxingsun', 5, 1], ['leizhenzi', 5, 1], ['longji', 5, 1]], f: ['circle', 3]},
+      run: {level: 48, t: [['ring', 6, 1], ['whip', 6, 1], ['lotus', 4]], a: [['wuyi', 5], ['houtu', 5], ['sanmei', 5]], tr: [['chariots', 8], ['spears', 5]], gen: [['yangjian', 5, 1], ['tuxingsun', 5, 1], ['leizhenzi', 5, 1], ['nezha', 2]], f: ['circle', 3]},
+      weak: {level: 42, t: [['fireSpear', 6, 1], ['mirror', 4], ['rope', 3]], a: [['wuyi', 4], ['ganlu', 3]], tr: [['spears', 3]], gen: [['longji', 5, 1], ['nezha', 2]]}},
+    yuanhong: {at: 1800,
+      top: {level: 64, t: [['ring', 6, 1], ['whip', 6, 1], ['seal', 6, 1], ['pearls', 6, 1], ['fireSpear', 6, 1], ['bell', 6, 1]], a: [['wuyi', 5], ['houtu', 5], ['sanmei', 5], ['lingtai', 5], ['jinguang', 5]], tr: [['chariots', 8], ['spears', 8], ['ironRiders', 8]], gen: [['yangjian', 5, 1], ['nezha', 5, 1], ['tuxingsun', 5, 1], ['leizhenzi', 5, 1], ['longji', 5, 1]], f: ['circle', 3]},
+      run: {level: 60, t: [['ring', 6, 1], ['whip', 6, 1], ['lotus', 6, 1], ['seal', 4]], a: [['wuyi', 5], ['houtu', 5], ['sanmei', 5], ['lingtai', 3]], tr: [['chariots', 8], ['spears', 8]], gen: [['yangjian', 5, 1], ['tuxingsun', 5, 1], ['leizhenzi', 5, 1], ['nezha', 5, 1]], f: ['circle', 3]},
+      weak: {level: 52, t: [['fireSpear', 6, 1], ['mirror', 6], ['rope', 4]], a: [['wuyi', 5], ['ganlu', 4]], tr: [['spears', 5]], gen: [['longji', 5, 1], ['nezha', 3]]}},
+    zhouwang: {at: 2000,
+      top: {level: 70, t: [['ring', 6, 1], ['whip', 6, 1], ['seal', 6, 1], ['pearls', 6, 1], ['fireSpear', 6, 1], ['bell', 6, 1]], a: [['wuyi', 5], ['houtu', 5], ['sanmei', 5], ['lingtai', 5], ['jinguang', 5]], tr: [['chariots', 8], ['spears', 8], ['ironRiders', 8]], gen: [['yangjian', 5, 1], ['nezha', 5, 1], ['tuxingsun', 5, 1], ['leizhenzi', 5, 1], ['longji', 5, 1]], f: ['circle', 3]},
+      run: {level: 66, t: [['ring', 6, 1], ['whip', 6, 1], ['lotus', 6, 1], ['seal', 6, 1]], a: [['wuyi', 5], ['houtu', 5], ['sanmei', 5], ['lingtai', 4]], tr: [['chariots', 8], ['spears', 8]], gen: [['yangjian', 5, 1], ['tuxingsun', 5, 1], ['leizhenzi', 5, 1], ['nezha', 5, 1]], f: ['circle', 3]},
+      weak: {level: 56, t: [['fireSpear', 6, 1], ['mirror', 6], ['rope', 5]], a: [['wuyi', 5], ['ganlu', 5]], tr: [['spears', 6]], gen: [['longji', 5, 1], ['nezha', 4]]}}},
   // the duels of the stage-final bosses (SPEC-CAMPAIGN 1.17; duel-events.md): the arena's radius, the held beats (`enter` as he
   // lands, `beat` at a phase line, `fall` when he falls), the longest he may stand idle (`gap`), each phase's least time
   // (`minT`: each phase's health is taken no faster than over it: never ahead of that pace, though a build behind it may catch up), how long the fled

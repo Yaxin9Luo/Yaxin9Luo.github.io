@@ -84,7 +84,8 @@ export function createGods(ctx, W = createWonders(), { ink = null, kick = () => 
   const warm = [];
   // each warmed image drawn whole, shrunk to 2 px, nearly clear: its first real draw then costs no upload and no mip level (the
   // first 天眼 cast cost a 100 to 300 ms frame when only a 4 px corner had been drawn)
-  function warmUp() { for (const im of warm.splice(0)) { ctx.globalAlpha = 0.004; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(im, 0, 0, im.width, im.height, 0, 0, 2, 2); ctx.globalAlpha = 1; } }
+  // (with glctx's prewarm: the same upload and mip levels without a draw, and a large sheet then goes up in strips, a strip a frame)
+  function warmUp() { for (const im of warm.splice(0)) { if (ctx.prewarm) { ctx.prewarm(im); continue; } ctx.globalAlpha = 0.004; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(im, 0, 0, im.width, im.height, 0, 0, 2, 2); ctx.globalAlpha = 1; } }
   GW.loaded.then(() => warm.push(GW.image));
   function prebake(g) { const idle = globalThis.requestIdleCallback || ((f) => setTimeout(f, 200)); const go = () => { if (!faxiang(g)) { if (FXload) FXload.then(() => idle(go)); return; } const b = bake(g, tallOf(g)); if (b) warm.push(b.cv); }; idle(go); }
   function onEvent(e, game) {

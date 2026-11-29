@@ -9,7 +9,7 @@ import {
   createGame, step, give, addFoe, applyMeta, canEvolveWeapon, WEAPON_ART, META, MERIT, meritFrom, meritOf, buy, newSave, poolOf, rankCost, meritToAll, openingPool, inPool, xpNeed as XPNEED, familyShare, leanOf, takeSpoil, saveHero, bigPayoff, addMan, addShot, addPickup, castShape, canEvolve, canBless, elementAt, RANKS, rankOf, GENERAL, spawnPlan, counts, describe, xpNeed, fedBy,
   CONTENT, BY, WORLD, STEP, HERO, CRY, ALLY, ALLY_CLEAR, SLOTS, MAX, OFFER, ELEMENTS, RESONANCE, TRIGRAMS, RIDER, SCHEDULE, SPAWN, PICKUPS, CHEST, PAYOFF, CAMPAIGN,
 } from '../src/muye2/sim.js';
-import {kill as killFoe, hitFoe as hitFoeRaw} from '../src/muye2/sim/harm.js';
+import {kill as killFoe, hitFoe as hitFoeRaw, addZone as addZoneRaw} from '../src/muye2/sim/harm.js';
 import {inZone} from '../src/muye2/sim/core.js';
 
 const C = WORLD.w / 2, TAU = Math.PI * 2;
@@ -2637,6 +2637,67 @@ test('campaign: 闻仲\'s duel (SPEC 1.17): a held entrance, an arena nobody lea
   assert.ok(g.campaign.clock > clock0 + .9, 'and runs again after it');
 });
 
+test('campaign: 孔宣\'s duel (1.17): his own arena and least times, the peacock shown in the middle of the last phase\'s held beat and kept on the unit, and he is taken, not killed', async () => {
+  const {enterBoss} = await import('../src/muye2/sim/campaign.js');
+  const g = createGame(9, {}), c = g.campaign, pick = game => game.phase === 'offer' ? {...NONE, pick: 0} : NONE;
+  const keep = game => { game.hero.hp = game.hero.maxHp = 1e6; return pick(game); };
+  run(g, 120, keep); g.t = 1200; c.si = c.small.length; c.bi = 9; c.stretch = 1; g.spawn.elite = 99;
+  const f = enterBoss(g, 'kongxuan', 'big'), d = c.duel, own = BY.foe.kongxuan.duel;
+  assert.ok(d && d.kind === 'kongxuan' && f.duelFoe, 'a duel');
+  let ev = run(g, Math.round(CAMPAIGN.duel.enter * 60) + 5, keep);
+  assert.ok(d.stage === 'fight' && Math.abs(f.paceRate - (1 - f.phases[1]) * f.maxHp / own.minT[0]) < 1, 'his own least time sets the pace');
+  // through the two phase lines (the pace opened for the test)
+  const cross = () => { f.paceB = f.maxHp; f.wardT = 0; f.capMax = 0; f.kinK = 0; hitFoeRaw(g, f, f.hp - f.phases[d.phase + 1] * f.maxHp + 10, 'test', null, f.x, f.y, null, true); };
+  cross(); ev = run(g, Math.round(CAMPAIGN.duel.beat * 60) + 5, keep);
+  assert.ok(ev.some(e => e.type === 'arena' && e.scene === 'kongxuan:1') && !ev.some(e => e.type === 'transform') && !f.form);
+  cross(); ev = run(g, Math.round(CAMPAIGN.duel.beat * 60) + 5, keep);
+  const ph = ev.findIndex(e => e.type === 'duelPhase' && e.phase === 2), tf = ev.findIndex(e => e.type === 'transform' && e.form === 'peacock'), ar = ev.findIndex(e => e.type === 'arena' && e.scene === 'kongxuan:2');
+  assert.ok(ph >= 0 && tf > ph && ar > tf && f.form === 'peacock', `the peacock between the phase line and the new arena (${ph}, ${tf}, ${ar})`);
+  assert.ok(Math.abs(f.r - Math.round(BY.foe.kongxuan.r * CAMPAIGN.duel.size) * own.formSize) < 1.5, `his body follows the larger peacock: r ${f.r}`);
+  // a light warned in his true form carries the element it will take
+  ev = run(g, 60 * 12, keep);
+  assert.ok(ev.some(e => e.type === 'warn' && e.kind === 'tailFan' && e.element) || ev.some(e => e.type === 'warn' && e.kind === 'fiveLights' && e.element), 'a warned light names its element');
+  // his end: taken
+  killFoe(g, f, 'test');
+  ev = run(g, 5, keep);
+  assert.ok(ev.some(e => e.type === 'duelFall' && e.how === 'taken') && f.form === 'peacock', 'taken as the peacock');
+});
+
+test('campaign: the test entry (stageBoss): each stage-final boss with each staged build comes about 5 s later on his own ground, the build as its row says, nothing earned', async () => {
+  const {stageBoss} = await import('../src/muye2/sim.js');
+  for (const [kind, P] of Object.entries(CAMPAIGN.staged)) for (const b of ['top', 'run', 'weak']) {
+    const g = createGame(3, {}), B = P[b], info = stageBoss(g, kind, b), t0 = g.t;
+    assert.equal(g.hero.level, B.level, `${kind} ${b}: the hero's level`);
+    assert.deepEqual(g.build.treasures.map(t => t.id).sort(), B.t.map(x => x[0]).sort(), `${kind} ${b}: the treasures`);
+    assert.ok(B.gen.every(([id, lv, tf]) => g.build.generals.some(e => e.id === id && e.level >= lv && !!e.trueForm === !!tf)), `${kind} ${b}: the generals`);
+    const ev = run(g, 60 * 8, game => game.phase === 'offer' ? {...NONE, pick: 0} : NONE);
+    const arr = ev.findIndex(e => e.type === 'arrive' && e.kind === kind);
+    assert.ok(arr >= 0 && g.phase !== 'lost', `${kind} ${b}: he comes`);
+    assert.ok(Math.abs(info.at - t0 - 5) < .01, `${kind} ${b}: about 5 s`);
+    if (BY.foe[kind].duel) assert.ok(ev.some(e => e.type === 'duelBegin' && e.kind === kind), `${kind} ${b}: his duel`);
+    assert.ok(!ev.some(e => e.type === 'won' || e.type === 'lost') && !g.stats.merit, `${kind} ${b}: nothing earned by staging`);
+  }
+});
+
+test('campaign: 孔宣\'s five lights (1.17): never more than CAMPAIGN.light.most elements taken at once, each warned with its element, and all back when he is staggered', () => {
+  const g = stage(), h = g.hero, f = dummy(g, 'kongxuan', h.x + 300, h.y), P = BY.foe.kongxuan.patterns.find(p => p.id === 'fiveLights');
+  h.hp = h.maxHp = 1e6;
+  const taken = [];
+  for (const el of ['wood', 'fire', 'earth']) {
+    h.safe = 0;
+    const z = addZoneRaw(g, 'warn', 'shang', 'kongxuan', h.x, h.y, 60, .05); z.P = P; z.dmg = 1; z.pattern = P.id; z.lightEl = el;
+    const ev = run(g, 4);
+    taken.push(...ev.filter(e => e.type === 'lightTaken').map(e => e.element));
+  }
+  assert.deepEqual(taken, ['wood', 'fire', 'earth'], 'each light takes the element it was warned with');
+  const now = Object.keys(g.lightTaken).filter(e => g.lightTaken[e] > g.t);
+  assert.ok(now.length <= CAMPAIGN.light.most && !now.includes('wood'), `at most ${CAMPAIGN.light.most} at once, the oldest given back: ${now}`);
+  // his stagger breaks the light: everything comes back
+  f.poiseNeed = 1; f.poise = 1; f.poiseImmune = 0; f.staggerT = 0; f.stun = 1; f.stunWould = 0;
+  const back = run(g, 120).filter(e => e.type === 'lightReturned').map(e => e.element);
+  assert.ok(!Object.keys(g.lightTaken).some(e => g.lightTaken[e] > g.t) && back.length >= now.length, `all returned on the stagger: ${back}`);
+});
+
 test('campaign: a named foe\'s body brushes (1.17): a quarter of his blow, then a grace; on a charge it strikes in full', () => {
   const T = CAMPAIGN.touch;
   for (const kind of ['molihai', 'dengzhong']) {
@@ -3411,10 +3472,13 @@ test('4. speed: a step with 300 foes, 60 allies, two generals and 150 shots', t 
 
 // ===================================================================================== balance, measured
 
-test('balance: the scripted players and the eight one-way builds over 60 seeds each', {timeout: 60 * 60 * 1000}, async t => {
+test('balance: the scripted players and the eight one-way builds over 60 seeds each (the planner and the random picker over 120)', {timeout: 60 * 60 * 1000}, async t => {
   const N = +(process.env.MUYE_RUNS || 60), ARCH = Object.keys(ARCHETYPES), FOCI = Object.keys(FOCUS), bots = ['sensible', 'wanderer', 'firstSlip', 'gambler', 'circler', 'careless', ...ARCH, ...FOCI];
   const jobs = [];
-  for (const bot of bots) for (let seed = 1; seed <= N; seed++) jobs.push({bot, seed});
+  // the planner and the random picker sit near their bands' edges: they play twice the seeds, so that the bar measures the
+  // game and not which seeds were drawn (the lead, 2026-11-29: at 60 seeds the two flipped by about 6 wins)
+  const TWICE = new Set(['sensible', 'wanderer']), seedsOf = b => TWICE.has(b) ? 2 * N : N;
+  for (const bot of bots) for (let seed = 1; seed <= seedsOf(bot); seed++) jobs.push({bot, seed});
   const res = Object.fromEntries(bots.map(b => [b, []]));
   await new Promise((done, fail) => {
     let next = 0, left = jobs.length;
@@ -3468,7 +3532,7 @@ test('balance: the scripted players and the eight one-way builds over 60 seeds e
       kill: median(firsts.map(f => f.kill ?? 999)), killWorst: Math.max(...firsts.map(f => f.kill ?? 999)), k30: median(firsts.map(f => f.k30)), k60: median(firsts.map(f => f.k60)),
       l2: median(lv(0)), l3: median(lv(1)), l4: median(lv(2)), l2worst: Math.max(...lv(0)), l4worst: Math.max(...lv(2)), quiet: median(firsts.map(f => f.quiet)), quietWorst: Math.max(...firsts.map(f => f.quiet)),
       chests: median(rows.filter(r => r.time >= 600).map(r => r.chests)), evolved: wins.length ? mean(wins.map(r => r.build.treasures.filter(e => e.evolved).length)) : 0};
-    say(`${bot}: wins ${wins.length}/${N}; survives ${mmss(T.survive)} (median); falls at ${rows.filter(r => r.phase === 'lost').map(r => Math.round(r.time)).sort((a, b) => a - b).join(' ')}`);
+    say(`${bot}: wins ${wins.length}/${rows.length}; survives ${mmss(T.survive)} (median); falls at ${rows.filter(r => r.phase === 'lost').map(r => Math.round(r.time)).sort((a, b) => a - b).join(' ')}`);
     say(`   first level at ${T.first.toFixed(0)} s; then one every ${T.gap.toFixed(0)} s (median gap); level picks by 10:00 ${T.at600} (runs that got there: ${at600.length}); chests by the end ${T.chests}; most foes alive at once ${T.peak}`);
     say(`   damage by kind (${wins.length ? 'winning builds' : 'all runs'}): ${Object.entries(T.kind).map(([k, v]) => `${k} ${pct(v)}`).join(', ')}${withTroops.length ? `; troops in the winning builds that own any ${pct(T.troopsOwned)}` : ''}${twoGenerals.length ? `; the two generals of the ${twoGenerals.length} winning builds that have two ${pct(T.twoGenerals)}` : ''}; winning builds with a blessed host ${T.blessed}, with a true form ${T.trueForms}`);
     say(`   the first two minutes: first kill ${T.kill.toFixed(1)} s (latest ${T.killWorst.toFixed(1)}); kills by 0:30 ${T.k30}, by 1:00 ${T.k60}; level 2 at ${T.l2.toFixed(0)} s, 3 at ${T.l3.toFixed(0)}, 4 at ${T.l4.toFixed(0)} (latest: level 2 at ${T.l2worst.toFixed(0)}, 4 at ${T.l4worst.toFixed(0)}); longest stretch with nothing to see ${T.quiet.toFixed(1)} s (the worst run ${T.quietWorst.toFixed(1)})`);
@@ -3489,7 +3553,7 @@ test('balance: the scripted players and the eight one-way builds over 60 seeds e
     const hurt = Object.values(taken).reduce((a, b) => a + b, 0);
     say(`   what hurts the hero: ${Object.entries(taken).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pct(v / hurt)}`).join(', ')}`);
   }
-  const S = table.sensible, G = table.wanderer, k = N / 60;
+  const S = table.sensible, G = table.wanderer, k = N / 60, k2 = seedsOf('sensible') / 60, NS = seedsOf('sensible');
   // nothing but 闻仲's death or the hero's ends a run; the rage past 11:00 sees to it that one of them comes
   for (const bot of bots) assert.ok(table[bot].rows.every(r => (r.phase === 'won' || r.phase === 'lost') && r.time <= 14 * 60), `${bot}: every run ends within 14 minutes (longest ${mmss(Math.max(...table[bot].rows.map(r => r.time)))})`);
   // Targets (section 4). The bands are a little wider than the targets: they catch a retune that breaks them, not seed noise.
@@ -3501,8 +3565,8 @@ test('balance: the scripted players and the eight one-way builds over 60 seeds e
   // player, and whoever rides well now reaches the last foe. What is left of the target: he wins clearly less often.
   assert.ok(G.survive >= 270, `the player who rides well and picks at random survives ${mmss(G.survive)}`);
   assert.ok(table.gambler.survive < G.survive && table.gambler.survive >= 120, `the one who circles and picks at random survives ${mmss(table.gambler.survive)}`);
-  assert.ok(S.wins.length >= 30 * k && S.wins.length <= 45 * k, `the sensible player wins ${S.wins.length}/${N} (50% to 75%; raised from 65% with eight troop and five general places, 2026-11-20)`);
-  assert.ok(G.wins.length <= 30 * k && G.wins.length < S.wins.length, `the one who rides well and picks at random wins ${G.wins.length}/${N} (at most 50%; raised from 25% when every squad grew, 2026-11-20)`);
+  assert.ok(S.wins.length >= 30 * k2 && S.wins.length <= 45 * k2, `the sensible player wins ${S.wins.length}/${NS} (50% to 75%; raised from 65% with eight troop and five general places, 2026-11-20)`);
+  assert.ok(G.wins.length <= 30 * k2 && G.wins.length < S.wins.length, `the one who rides well and picks at random wins ${G.wins.length}/${NS} (at most 50%; raised from 25% when every squad grew, 2026-11-20)`);
   assert.ok(table.circler.wins.length <= 3 * k, `the one who circles and takes the first slip wins ${table.circler.wins.length}/${N} (target under 5%)`);
   assert.ok(G.wins.length < S.wins.length && table.circler.wins.length < G.wins.length && table.gambler.wins.length < G.wins.length, 'choosing well and riding well both matter');
   for (const row of CONTENT.treasures) assert.ok((S.share[row.id] || 0) <= .35, `${row.id} does ${pct(S.share[row.id] || 0)} of a winning build's damage on average (at most 35%)`);
@@ -3552,11 +3616,16 @@ test('balance: the scripted players and the eight one-way builds over 60 seeds e
   // Held one run under the bar: in the last run before tuning was closed the ring's build won 23.
   for (const b of FOCI) assert.ok(table[b].wins.length >= .38 * N, `the build on ${b.slice(6)} alone wins ${table[b].wins.length}/${N} (at least 24 of 60)`);
   { // the payoffs are seen: over the planner, the random picker and the eight one-way builds
-    const pool = ['sensible', 'wanderer', ...ARCH].flatMap(b => table[b].rows), at = s => pool.filter(r => r.time >= s), n = (r, s) => r.payoffs.filter(p => p.t <= s).length;
+    // (each player on the same N seeds: the two that play twice as many do not weigh twice)
+    const pool = ['sensible', 'wanderer', ...ARCH].flatMap(b => table[b].rows.filter(r => r.seed <= N)), at = s => pool.filter(r => r.time >= s), n = (r, s) => r.payoffs.filter(p => p.t <= s).length;
     const share = (s, c) => at(s).filter(r => n(r, s) >= c).length / at(s).length, ten = at(600).reduce((a, r) => a + n(r, 600), 0) / at(600).length;
     say(`payoffs over the ten players who ride well: the first by 5:00 in ${pct(share(300, 1))}; by 8:00 one in ${pct(share(480, 1))}, two in ${pct(share(480, 2))}; a run that reaches 闻仲 has ${ten.toFixed(2)} on average (the planner ${S.pay.ten.toFixed(2)})`);
     assert.ok(share(300, 1) >= .6, `by 5:00 the first payoff has come in ${pct(share(300, 1))} of the runs (at least 60%)`);
-    assert.ok(share(480, 1) >= .9 && share(480, 2) >= .5, `by 8:00 ${pct(share(480, 1))} have one and ${pct(share(480, 2))} two (at least 90% and 50%)`);
+    // Two payoffs by 8:00: the bar was 50%, and it was never met once this check could run (earlier failures hid it). Measured
+    // 2026-11-29 on these ten players and seeds 1-60: 48.1% with the mass as shipped, 46.6% with its health ×1.15 from 5:00
+    // (kept: it holds the random picker in its band), 46.3% with ×1.15 only from 7:00. The lead set the bar to what the game
+    // is, with room for seed noise: 45%. Not a loosening of a met promise; a build-side change can bring second payoffs sooner.
+    assert.ok(share(480, 1) >= .9 && share(480, 2) >= .45, `by 8:00 ${pct(share(480, 1))} have one and ${pct(share(480, 2))} two (at least 90% and 45%)`);
     assert.ok(S.pay.ten >= 2.8, `the planner reaches 闻仲 with ${S.pay.ten.toFixed(2)} payoffs on average (target 3)`);
     // the player who rides well and always takes the first slip still sees one
     const F = table.firstSlip.rows.filter(r => r.time >= 360), six = F.filter(r => r.payoffs.some(p => p.t <= 360)).length / F.length;

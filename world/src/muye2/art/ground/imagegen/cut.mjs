@@ -6,6 +6,8 @@
 //     place: the whole picture becomes a lying piece `<name>.g` (drawn under the figures, its anchor at `foot`), and each
 //            polygon a standing piece (sorted with the figures by its own foot). Coordinates in source pixels.
 //     groundBelow (place): the lying part keeps only source rows below this y (a gate whose side walls must not lie flat);
+//     fadeSides (polys): fade a cut's left and right edges over this many source px (a sky strip laid as overlapping tiles)
+//     fadeTop (polys): fade a cut's top edge over this many source px (a crop out of a cloud bank)
 //     holes (stand): source rects [x0, y0, x1, y1] cut out of a standing piece (a gate's mouths, drawn open behind it)
 //   {"src": "raw/x1-pines.png", "scale": 0.5, "kind": "set", "name": "ppine", "minArea": 4000}
 //     set:   every separate island of the picture becomes a standing piece <name>0, <name>1 ... (left to right), its foot
@@ -39,6 +41,8 @@ function dropPale(c, frac = 0.3) { const { buf, w, h } = c, y0 = Math.floor(h * 
   for (let y = y0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; if (!buf[o + 3]) continue; const r = buf[o], g = buf[o + 1], b = buf[o + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, sat = mx ? (mx - mn) / mx : 0;
     const pale = Math.min(1, Math.max(0, (l - 170) / 30)) * Math.min(1, Math.max(0, (0.3 - sat) / 0.12)); if (pale > 0) buf[o + 3] = Math.round(buf[o + 3] * (1 - pale)); } }
 // soften the bottom edge of a polygon crop (a cut through grass reads as a ruled line otherwise)
+function fadeSides(c, px) { const { buf, w, h } = c; for (let x = 0; x < Math.min(w, px); x++) { const k = x / px; for (let y = 0; y < h; y++) { buf[(y * w + x) * 4 + 3] *= k; buf[(y * w + (w - 1 - x)) * 4 + 3] *= k; } } }
+function fadeTop(c, px) { const { buf, w, h } = c; for (let y = 0; y < Math.min(h, px); y++) { const k = y / px; for (let x = 0; x < w; x++) buf[(y * w + x) * 4 + 3] *= k; } }
 function fadeBottom(c, px) { const { buf, w, h } = c; for (let y = Math.max(0, h - px); y < h; y++) { const k = (h - 1 - y) / px; for (let x = 0; x < w; x++) buf[(y * w + x) * 4 + 3] *= k; } }
 // islands of opaque pixels (4-connected), at a coarse step for speed
 function islands(px, w, h, minArea) { const lab = new Int32Array(w * h).fill(-1), out = []; let n = 0;
@@ -65,7 +69,7 @@ for (const R of RIGS) {
     const c = crop(px, W, H, () => true), f = [R.foot[0] * k, R.foot[1] * k]; if (R.dropPale) dropPale(c, R.dropPale);
     pieces.push({ name: R.name, ...c, px: f[0] - c.x0, py: f[1] - c.y0, r: R.r ?? 200, s: res, rig: R.atlas || 'paint' });
   } else if (R.kind === 'polys') {   // several standing pieces cut by polygon from one picture
-    R.stand.forEach((st, i) => { const P = S(st.poly), c = crop(px, W, H, (x, y) => inPoly(x + 0.5, y + 0.5, P)); if (!c) return; const sf = S([st.foot])[0]; if (R.dropPale) dropPale(c, R.dropPale); if (R.fade) fadeBottom(c, Math.round(R.fade * k));
+    R.stand.forEach((st, i) => { const P = S(st.poly), c = crop(px, W, H, (x, y) => inPoly(x + 0.5, y + 0.5, P)); if (!c) return; const sf = S([st.foot])[0]; if (R.dropPale) dropPale(c, R.dropPale); if (R.fade) fadeBottom(c, Math.round(R.fade * k)); if (R.fadeTop) fadeTop(c, Math.round(R.fadeTop * k)); if (R.fadeSides) fadeSides(c, Math.round(R.fadeSides * k));
       pieces.push({ name: R.name + i, ...c, px: sf[0] - c.x0, py: sf[1] - c.y0, r: st.r ?? R.r ?? 30, s: res, rig: R.atlas || 'paint' }); });
   } else {
     const { lab, list } = islands(px, W, H, (R.minArea ?? 3000) * k * k);

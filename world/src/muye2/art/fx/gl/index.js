@@ -40,12 +40,14 @@ const LIGHT_OF = { metal: 'gold', fire: 'cinnabar', water: 'azurite', wood: 'mal
 const MEISHAN_SIX = { wulong: 1, changhao: 1, daili: 1, jindasheng: 1, zhuzizhen: 1, yangxian: 1 };
 // the finale's two bosses and the duellists get a short entrance kept off the hero (finaleEntrance); a duel's arena-wide
 // entrance is drawn by fx/gl/duel.js
-const FINALE_BOSS = { yuanhong: 1, zhouwang: 1, wenzhong: 1 };
+const FINALE_BOSS = { yuanhong: 1, zhouwang: 1, wenzhong: 1, kongxuan: 1 };
 const BOSS_ELEMENT = { wenzhong: 'metal', zhangguifang: 'metal', moliqing: 'wood', molihong: 'water', molihai: 'metal', molishou: 'earth', kongxuan: 'fire', yuanhong: 'earth', zhouwang: 'fire' };
 
 export function createGLFx(ctx, { elementOf = () => 'ink', kick = () => {} } = {}) {
   const post = createPost(ctx), ink = createInk(post), blow = createBlow(post), weather = createWeather(post), voice = createVoice(post);
-  const Q = createQuality(ctx), impact = createImpact(post, Q), omen = createOmen(post, Q), wonders = createWonders(), _warm = wonders.loaded.then(() => ctx.prewarm && ctx.prewarm(wonders.image)), godsSheet = createWonders('gods'), _warmG = godsSheet.loaded.then(() => ctx.prewarm && ctx.prewarm(godsSheet.image)), seal = createSeal(ctx, impact, omen, wonders), treasures = createTreasures(ctx, ink, wonders, (a) => kick(a), godsSheet, (s) => hard(0, s));
+  // uploads ahead of need, one image a frame from drawGround, so pictures that load together do not all go up in one frame
+  const warmQ = [], warm = (im) => { if (im) warmQ.push(im); };
+  const Q = createQuality(ctx), impact = createImpact(post, Q), omen = createOmen(post, Q), wonders = createWonders(), _warm = wonders.loaded.then(() => warm(wonders.image)), godsSheet = createWonders('gods'), _warmG = godsSheet.loaded.then(() => warm(godsSheet.image)), seal = createSeal(ctx, impact, omen, wonders), treasures = createTreasures(ctx, ink, wonders, (a) => kick(a), godsSheet, (s) => hard(0, s), warm);
   const gods = createGods(ctx, wonders, { ink, kick: (a) => kick(a), hold: (s) => hard(0, s), gw: godsSheet });
   ink.quality = Q;
   let zNow = 1, G = null, wx = null, wAmt = 1, wWind = 0, lastBoss = { t: -9, x: 0, y: 0 }, clock = 0, blowsAt = -9, holdUntil = 0;
@@ -72,14 +74,29 @@ export function createGLFx(ctx, { elementOf = () => 'ink', kick = () => {} } = {
   // ways in the ground pass, under the figures, so only its edge shows round him; at most 12, nearest the hero; each appears as
   // the eye's gaze sweeps across him (gods.eyeReveal)
   const RIM_GOLD = [232, 192, 96], RIM_INK = [38, 28, 20], RIM8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]];
+  // (figures-key, 孔宣's duel: a marked boss, a skinned key figure of ~190 quads at ×1.5, redrawn sixteen times a frame was half the
+  // frame's quads and 917 of 2492 ms of CPU) a boss or named foe is drawn once, as a white silhouette, into an offscreen target the
+  // size of the canvas; then only the patch round him is laid eight ways in ink and in gold: sixteen quads, the same look
+  let rimRT = null;
+  function rimTarget() { if (!ctx.renderTarget) return null; const cw = ctx.canvas.width, ch = ctx.canvas.height;
+    if (!rimRT || rimRT.gen !== ctx.generation || rimRT.w !== cw || rimRT.h !== ch) { if (rimRT && rimRT.gen === ctx.generation) rimRT.dispose(); rimRT = ctx.renderTarget(cw, ch); } return rimRT; }
   function eyeRims(V) { if (!drawAgain || !G || !G.foes) return; const now = G.t || 0, h = G.hero, ms = [];
     for (const f of G.foes) if (f.state !== 'dead' && f.eyeUntil > now) ms.push(f);
     if (!ms.length) return; if (h) ms.sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y));
-    // a clean gold edge on black-and-white foes: an ink outline 9 px out, then bright gold 6 px out, the figure drawn over both
+    const few = ms.slice(0, 12), big = few.filter((f) => f.tier || f.named), small = few.filter((f) => !(f.tier || f.named)), a0 = (f) => Math.min(1, (f.eyeUntil - now) / 0.3) * (gods.eyeReveal ? gods.eyeReveal(f) : 1);
     ctx.save(); ctx.globalCompositeOperation = 'source-over';
+    // a clean gold edge on black-and-white foes: an ink outline 9 px out, then bright gold 6 px out, the figure drawn over both
     for (const [rgb, px] of [[RIM_INK, 9], [RIM_GOLD, 6]]) { ctx.silhouette = rgb; const o = px / V.z;
-      for (let i = 0; i < Math.min(12, ms.length); i++) { const f = ms[i], rv = gods.eyeReveal ? gods.eyeReveal(f) : 1; if (rv <= 0) continue; ctx.globalAlpha = Math.min(1, (f.eyeUntil - now) / 0.3) * rv;
-        for (const [dx, dy] of RIM8) drawAgain(ctx, { ...f, x: f.x + dx * o, y: f.y + dy * o }); } }
+      for (const f of small) { const rv = a0(f); if (rv <= 0) continue; ctx.globalAlpha = rv; for (const [dx, dy] of RIM8) drawAgain(ctx, { ...f, x: f.x + dx * o, y: f.y + dy * o }); } }
+    const rt = big.length && !OFF.has('rimrt') ? rimTarget() : null;      // (?fxoff=rimrt: the old sixteen redraws, to measure against)
+    for (const f of big) { const rv = a0(f); if (rv <= 0) continue;
+      if (!rt) { for (const [rgb, px] of [[RIM_INK, 9], [RIM_GOLD, 6]]) { ctx.silhouette = rgb; ctx.globalAlpha = rv; const o = px / V.z; for (const [dx, dy] of RIM8) drawAgain(ctx, { ...f, x: f.x + dx * o, y: f.y + dy * o }); } continue; }
+      // his silhouette once, into the target
+      ctx.target(rt.fb, rt.w, rt.h); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, rt.w, rt.h); ctx.silhouette = [255, 255, 255]; drawAgain(ctx, f); ctx.silhouette = null; ctx.target(null);
+      // the patch round him (generous: a duel boss is drawn ×1.5), laid eight ways in each colour
+      const X = V.sx(f.x), Y = V.sy(f.y), g = (f.tier ? 1.6 : 1.2) * V.z, x0 = Math.max(0, X - 260 * g), y0 = Math.max(0, Y - 420 * g), x1 = Math.min(rt.w, X + 260 * g), y1 = Math.min(rt.h, Y + 90 * g);
+      if (x1 <= x0 || y1 <= y0) continue; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = rv;
+      for (const [rgb, px] of [[RIM_INK, 9], [RIM_GOLD, 6]]) { ctx.silhouette = rgb; for (const [dx, dy] of RIM8) ctx.drawImage(rt.img, x0, y0, x1 - x0, y1 - y0, x0 + dx * px, y0 + dy * px, x1 - x0, y1 - y0); } }
     ctx.silhouette = null; ctx.globalAlpha = 1; ctx.restore(); }
   const OFF = new Set((q.get('fxoff') || '').split(','));      // for profiling: ?fxoff=omen,ink,fissure,rings,over,debris,blow
   impact.off = OFF;
@@ -158,7 +175,7 @@ export function createGLFx(ctx, { elementOf = () => 'ink', kick = () => {} } = {
   function dirOf(e, boss) { const from = boss || (G && G.hero); if (!from) return 0.4; return Math.atan2((e.y - from.y) * 0.62, e.x - from.x); }
   return {
     onEvent,
-    drawGround(V, dt) { clock += dt; zNow = V.z / V.dpr; Q.frame(omen.live + impact.live + seal.live > 0); for (let i = 0; i < plan.length; i++) if (plan[i][0] <= clock) { const f = plan[i][1]; plan.splice(i--, 1); f(); }
+    drawGround(V, dt) { clock += dt; post.poll(); if (warmQ.length && ctx.prewarm) ctx.prewarm(warmQ.shift()); zNow = V.z / V.dpr; Q.frame(omen.live + impact.live + seal.live > 0); for (let i = 0; i < plan.length; i++) if (plan[i][0] <= clock) { const f = plan[i][1]; plan.splice(i--, 1); f(); }
       if (ink.live && !OFF.has('ink')) ink.draw(); if (impact.live) impact.drawGround(V, dt); if (seal.live) seal.drawGround(V, dt); if (blow.live) blow.drawGround(V, dt); ctx.alphaMul = treasures.duck(); treasures.drawGround(V, dt, G); gods.drawGround(V, dt, G); eyeRims(V); ctx.alphaMul = 1; },
     /** the duel's boss in the ground pass: called by fx/index.js after its own strokes, so his warnings lie over the player's */
     drawDuel(V, dt) { if (!OFF.has('duel')) treasures.duelDraw(V, 'ground', dt); },
@@ -177,6 +194,8 @@ export function createGLFx(ctx, { elementOf = () => 'ink', kick = () => {} } = {
     has: (kind) => treasures.has(kind),
     /** whether a duel's boss (by kind) has his zones and blows drawn here (the stroke effects then leave them out) */
     duelOwns: (kind) => treasures.duelOwns(kind),
+    /** resolves once every shader here is compiled and linked (post.js) and the sheets and paintings loaded at the start are uploaded: a staged start waits on it through fx.ready() */
+    ready: () => Promise.all([post.ready(), _warm, _warmG, treasures.loaded]).then(() => new Promise((res) => { const t = () => (warmQ.length ? setTimeout(t, 16) : res(true)); t(); })),
     get quality() { return { tier: Q.tier, why: Q.why }; },
     get live() { return ink.live + blow.live + impact.live + omen.live + seal.live; },
   };

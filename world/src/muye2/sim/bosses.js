@@ -10,6 +10,7 @@ function ringClose(f, h) {
   const C = CAMPAIGN.ringClose, d = Math.hypot(h.x - f.x, h.y - f.y);
   return C.add * Math.min(1, Math.max(0, (C.none - d) / (C.none - C.full)));
 }
+const LIGHT_ELS = ['wood', 'fire', 'earth', 'metal', 'water'];      // as sim/field.js's ELS
 /** The ground a pattern covers: the duel's arena, or a circle of the duel's size round the hero outside one. */
 function arenaOf(g) { const d = g.campaign && g.campaign.duel; return d ? d : {x: g.hero.x, y: g.hero.y, r: CAMPAIGN.duel.r}; }
 /** A named foe begins one of his patterns: the ground is marked for `warn` seconds, then it strikes. */
@@ -17,7 +18,10 @@ export function startPattern(g, f, A) {
   if (A.then && f.duelFoe) { f.comboK = BY.foe[f.kind].patterns.findIndex(p => p.id === A.then); f.comboT = A.thenAfter || .5; }      // a follow-up where the dodge lands
   if (A.shape === 'lane' && A.chargeSpeed) { startLane(g, f, A); return; }
   const h = g.hero, k = f.dmg / BY.foe[f.kind].dmg, dir = Math.atan2(h.y - f.y, h.x - f.x);
-  const warn = (z, more) => { z.pattern = A.id; z.dmg = (A.dmg || 0) * k; z.P = A; z.great = !!A.great; g.events.push({type: 'warn', kind: A.id, shape: z.shape, by: f.kind, id: f.id, time: z.life, x: z.x, y: z.y, hidden: f.glareT > 0 && !(f.eyeUntil > g.t), ...more}); return z; };
+  // a light that takes an element shows which before it strikes: each lane or band its own, in the order the lights go (孔宣's duel)
+  let lightI = 0;
+  const lightEl = () => f.duelFoe && A.effect === 'light' ? LIGHT_ELS[(g.lightN + lightI++) % LIGHT_ELS.length] : null;
+  const warn = (z, more) => { z.lightEl = lightEl(); if (z.lightEl) more = {...more, element: z.lightEl}; z.pattern = A.id; z.dmg = (A.dmg || 0) * k; z.P = A; z.great = !!A.great; g.events.push({type: 'warn', kind: A.id, shape: z.shape, by: f.kind, id: f.id, time: z.life, x: z.x, y: z.y, hidden: f.glareT > 0 && !(f.eyeUntil > g.t), ...more}); return z; };
   // 张奎 goes under the earth and comes up where the blow falls; 袁洪 goes on the wind and comes back beside the hero
   if (A.burrow) { f.under = true; f.ex = h.x; f.ey = h.y; setState(f, 'under'); g.events.push({type: 'burrow', id: f.id, x: f.x, y: f.y}); }
   if (A.vanish) { f.gone = true; setState(f, 'gone'); g.events.push({type: 'transform', id: f.id, form: 'wind', time: A.warn, x: f.x, y: f.y}); }
@@ -55,6 +59,14 @@ export function startPattern(g, f, A) {
         const z = addZone(g, 'warn', 'shang', f.kind, x, y, 0, A.warn + i * A.gap);
         z.shape = 'lane'; z.dir = dir; z.len = 2 * C.r; z.w = A.width;
         warn(z, {dir, length: 2 * C.r, width: A.width, order: i, who: A.who ? A.who[i % A.who.length] : ''});
+      }
+      break;
+    }
+    case 'wings': {                                         // 孔宣 as the peacock: two wide cones beat out from him, on either side (`axis` 0) or before and behind (1)
+      for (const side of A.axis ? [0, Math.PI] : [Math.PI / 2, -Math.PI / 2]) {
+        const z = addZone(g, 'warn', 'shang', f.kind, f.x, f.y, A.radius, A.warn);
+        z.shape = 'cone'; z.dir = dir + side; z.angle = A.angle;
+        warn(z, {dir: z.dir, angle: A.angle, radius: A.radius});
       }
       break;
     }
@@ -133,7 +145,8 @@ export function startPattern(g, f, A) {
       break;
     }
   }
-  f.act = 'slam'; f.actT = f.duelFoe ? Math.min(A.warn, CAMPAIGN.duel.layer) : A.warn;      // in a duel he stands only so long: his next warning may begin under this one (1.17)
+  const own = BY.foe[f.kind].duel;
+  f.act = 'slam'; f.actT = f.duelFoe ? Math.min(A.warn, own && own.layer || CAMPAIGN.duel.layer) : A.warn;      // in a duel he stands only so long: his next warning may begin under this one (1.17)
   setState(f, 'windup');
 }
 /** A duel's follow-up laid while he is still on a charge: the ground is warned, and his charge runs on (1.17). */
@@ -150,8 +163,8 @@ export function stepNamed(g, f, row, d, dt) {
   for (let k = 0; k < pats.length; k++) f.pcd[k] -= dt;
   for (let k = pats.length - 1; k >= 0; k--) {
     const A = pats[k];
-    if (f.pcd[k] > 0 || d > A.within || (A.from && f.phase < A.from) || (A.shape === 'summon' && !A.count && g.foes.some(o => o.kind === A.kind && o.state !== 'dead'))) continue;
-    f.pcd[k] = A.cd * f.cdK; if (f.used) f.used[k] = g.t; else if (f.duelFoe) { f.used = pats.map(() => -1e9); f.used[k] = g.t; } startPattern(g, f, A);
+    if (f.pcd[k] > 0 || (d > A.within && f.forced !== k) || (A.from && f.phase < A.from) || (A.shape === 'summon' && !A.count && g.foes.some(o => o.kind === A.kind && o.state !== 'dead'))) continue;
+    f.forced = -1; f.pcd[k] = A.cd * f.cdK; if (f.used) f.used[k] = g.t; else if (f.duelFoe) { f.used = pats.map(() => -1e9); f.used[k] = g.t; } startPattern(g, f, A);
     return true;
   }
   return false;

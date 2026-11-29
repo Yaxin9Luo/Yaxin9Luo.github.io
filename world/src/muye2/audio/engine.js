@@ -41,36 +41,77 @@ export function createSound({context = null, bank: shared = null} = {}) {
   const now = () => collect ? fakeT : ctx.currentTime;
   const alive = () => !!(ctx || collect);
 
-  function ensure() {
-    if (ctx) { if (ctx.state === 'suspended' && ctx.resume && !offline) ctx.resume(); return true; }
-    if (offline) ctx = context;
-    else {
-      const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext); if (!AC) return false;
-      try { ctx = new AC({latencyHint: 'interactive', sampleRate: RATE}); } catch { ctx = new AC(); }
+  /* ---------- the context and the graph, built ahead ----------
+     Making the first AudioContext of a page costs about 200 ms on its thread (the browser starts its audio), and the
+     graph 20 ms more, mostly the halls' convolvers. So after the page has loaded, in idle time, the graph is built in
+     steps (warm): the context, then the mixer, then the halls, one task each. A gesture's ensure() only resumes it (and
+     finishes any step left, if the gesture came first). An ensure() with no gesture (the staged start) does not block:
+     it starts the steps, and `ready` resolves when they are done. */
+  let ac = null, stepI = 0, warming = false, readyDone = null;
+  const ready = new Promise(r => { readyDone = r; });
+  const g = {};      // the graph's nodes between steps
+  const STEPS = [
+    () => {      // 1. the context (the cost is here, once)
+      if (offline) { ac = context; return; }
+      const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext); if (!AC) throw new Error('no Web Audio');
+      try { ac = new AC({latencyHint: 'interactive', sampleRate: RATE}); } catch { ac = new AC(); }
+    },
+    () => {      // 2. the mixer: out, glue, limiter, the buses and their sends, the notches, the halls' convolvers (empty)
+      out = ac.createGain(); out.gain.value = level();
+      // glue: a gentle compressor that holds the whole together; then a fast limiter that only stops overs
+      const glue = ac.createDynamicsCompressor(); glue.threshold.value = -18; glue.knee.value = 12; glue.ratio.value = 2.5; glue.attack.value = .01; glue.release.value = .25;
+      const lim = ac.createDynamicsCompressor(); lim.threshold.value = -1.5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .08;
+      const pre = ac.createGain(); pre.gain.value = .45;
+      pre.connect(glue); glue.connect(lim); lim.connect(out); out.connect(ac.destination);
+      room = ac.createConvolver(); room.normalize = false;
+      const roomOut = ac.createGain(); roomOut.gain.value = 1.6; room.connect(roomOut); roomOut.connect(pre);
+      // the duel's own hall, larger: only the boss themes send to it
+      roomBig = ac.createConvolver(); roomBig.normalize = false;
+      const bigOut = ac.createGain(); bigOut.gain.value = HALL_GAIN; roomBig.connect(bigOut); bigOut.connect(pre);
+      trim = ac.createGain(); trim.gain.value = paused ? Math.pow(10, PAUSED_DB / 20) : 1; trim.connect(pre);
+      const bus = (gn, send, to = pre) => { const b = ac.createGain(); b.gain.value = gn; b.connect(to); const s = ac.createGain(); s.gain.value = send; b.connect(s); s.connect(room); return b; };
+      // the duel's music keeps a notch at the warning's knock (1.4 kHz) so a warning cuts through the fullest theme
+      const notch = ac.createBiquadFilter(); notch.type = 'peaking'; notch.frequency.value = 1400; notch.Q.value = 1.1; notch.gain.value = -6; notch.connect(trim);
+      // a boss's attacks: their own bus, with the same notch at the warning's knock, and a short dip under each warning
+      const notchB = ac.createBiquadFilter(); notchB.type = 'peaking'; notchB.frequency.value = 1400; notchB.Q.value = 1.1; notchB.gain.value = -8; notchB.connect(pre);
+      g.buses = {cast: bus(CAST_GAIN, .18), sfx: bus(.8, .12), alert: bus(1.4, .06), music: bus(MUSIC_GAIN, .35, trim), moment: bus(.6, .3), duel: bus(DUEL_GAIN, .08, notch), blows: bus(BLOWS_GAIN, .22, notchB)};
+      { const sd = ac.createGain(); sd.gain.value = .35; g.buses.duel.connect(sd); sd.connect(roomBig); } g.buses.duelHall = bigOut;
+    },
+    () => {      // 3. the halls' impulse responses (from the bank's worker; if they have not come yet, they go in when they do)
+      const ir = ([L, R]) => { const b = ac.createBuffer(2, L.length, RATE); b.copyToChannel(L, 0); b.copyToChannel(R, 1); return b; };
+      const hallIn = () => { if (!room.buffer && bank.room) room.buffer = ir(bank.room); if (!roomBig.buffer && bank.roomBig && bank.roomBig.length) roomBig.buffer = ir(bank.roomBig); };
+      if (bank.room) hallIn(); else bank.onReady = () => hallIn();
+    },
+  ];
+  const USABLE = 2;      // after the context and the mixer the graph can play; the halls (step 3) join when they come
+  function step() {
+    if (stepI >= STEPS.length) return;
+    try { STEPS[stepI++](); } catch { stepI = STEPS.length; warming = false; readyDone(false); return; }      // no Web Audio: the game goes on silent
+    if (stepI === USABLE && !ctx) {      // usable: the engine may play
+      ctx = ac; buses = g.buses;
+      if (wanted) { const w = wanted; wanted = null; music.play(w.cue); if (w.boss) music.boss(w.boss); }
+      readyDone(true);
     }
-    out = ctx.createGain(); out.gain.value = level();
-    // glue: a gentle compressor that holds the whole together; then a fast limiter that only stops overs
-    const glue = ctx.createDynamicsCompressor(); glue.threshold.value = -18; glue.knee.value = 12; glue.ratio.value = 2.5; glue.attack.value = .01; glue.release.value = .25;
-    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -1.5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .08;
-    const pre = ctx.createGain(); pre.gain.value = .45;
-    pre.connect(glue); glue.connect(lim); lim.connect(out); out.connect(ctx.destination);
-    room = ctx.createConvolver(); room.normalize = false;
-    const roomOut = ctx.createGain(); roomOut.gain.value = 1.6; room.connect(roomOut); roomOut.connect(pre);
-    // the duel's own hall, larger: only the boss themes send to it
-    roomBig = ctx.createConvolver(); roomBig.normalize = false;
-    const bigOut = ctx.createGain(); bigOut.gain.value = HALL_GAIN; roomBig.connect(bigOut); bigOut.connect(pre);
-    const ir = ([L, R]) => { const b = ctx.createBuffer(2, L.length, RATE); b.copyToChannel(L, 0); b.copyToChannel(R, 1); return b; };
-    const hallIn = () => { room.buffer = ir(bank.room); if (bank.roomBig && bank.roomBig.length) roomBig.buffer = ir(bank.roomBig); };
-    if (bank.room) hallIn(); else bank.onReady = () => { if (!room.buffer && bank.room) hallIn(); };
-    trim = ctx.createGain(); trim.gain.value = paused ? Math.pow(10, PAUSED_DB / 20) : 1; trim.connect(pre);
-    const bus = (g, send, to = pre) => { const b = ctx.createGain(); b.gain.value = g; b.connect(to); const s = ctx.createGain(); s.gain.value = send; b.connect(s); s.connect(room); return b; };
-    // the duel's music keeps a notch at the warning's knock (1.4 kHz) so a warning cuts through the fullest theme
-    const notch = ctx.createBiquadFilter(); notch.type = 'peaking'; notch.frequency.value = 1400; notch.Q.value = 1.1; notch.gain.value = -6; notch.connect(trim);
-    // a boss's attacks: their own bus, with the same notch at the warning's knock, and a short dip under each warning
-    const notchB = ctx.createBiquadFilter(); notchB.type = 'peaking'; notchB.frequency.value = 1400; notchB.Q.value = 1.1; notchB.gain.value = -8; notchB.connect(pre);
-    buses = {cast: bus(CAST_GAIN, .18), sfx: bus(.8, .12), alert: bus(1.4, .06), music: bus(MUSIC_GAIN, .35, trim), moment: bus(.6, .3), duel: bus(DUEL_GAIN, .08, notch), blows: bus(BLOWS_GAIN, .22, notchB)};
-    { const s = ctx.createGain(); s.gain.value = .35; buses.duel.connect(s); s.connect(roomBig); } buses.duelHall = bigOut;
-    if (wanted) { const w = wanted; wanted = null; music.play(w.cue); if (w.boss) music.boss(w.boss); }
+    if (stepI === STEPS.length) warming = false;
+  }
+  /** The next step in idle time, but never later than STEP_MS: a page whose frames are all busy (a staged start warming
+      its art) still gets its sound ready. Whichever comes first runs it, once. */
+  const STEP_MS = 300;
+  const idle = f => { let done = false; const once = () => { if (!done) { done = true; f(); } }; if (typeof requestIdleCallback === 'function') requestIdleCallback(once, {timeout: STEP_MS - 50}); setTimeout(once, STEP_MS); };
+  /** Builds the graph ahead, one step per idle task. Safe to call more than once. */
+  function warm() {
+    if (warming || offline || stepI >= STEPS.length) return ready; warming = true;
+    const next = () => { if (!warming) return; step(); if (warming && stepI < STEPS.length) idle(next); };
+    idle(next); return ready;
+  }
+  const gestureNow = () => typeof navigator !== 'undefined' && navigator.userActivation ? navigator.userActivation.isActive : true;
+  function ensure() {
+    if (!ctx || stepI < STEPS.length) {
+      if (offline || gestureNow()) { while (stepI < STEPS.length) step(); }      // a gesture: finish here (it can resume the context only if it exists)
+      else if (!ctx) { warm(); return false; }      // no gesture (a staged start): build in steps; ready says when
+      if (!ctx) return false;
+    }
+    if (ctx.state === 'suspended' && ctx.resume && !offline) ctx.resume();
     return true;
   }
   let wanted = null;      // a cue asked for before the first gesture made the context: it starts on ensure()
@@ -179,9 +220,9 @@ export function createSound({context = null, bank: shared = null} = {}) {
 
   /** 闻仲's attacks, voiced as they land (the warning has already knocked). Each is short and placed in stereo; the
       repeated ones are rate-limited so a sweep of lanes or a storm of nine strikes is a pattern, not a wall. */
-  const blowAt = new Map(), riders = [];
+  const blowAt = new Map(), riders = []; let fiveBand = 0;
   const once = (key, gap) => { const t = now(), last = blowAt.get(key) ?? -9; if (t - last < gap) return false; blowAt.set(key, t); return true; };
-  const BLOWS = {
+  const BLOWS_WZ = {
     // 雷部: the rows land in two waves (two claps); the last storm's nine strikes crack one after another
     thunderRows: pan => { if (once('rows', .25)) { play('clap', undefined, {bus: 'blows', gain: .55, pan: pan * .5}); duckDuel(4, .5, .8); } },
     thunderStorm: pan => { if (once('storm', .12)) play('clap', undefined, {bus: 'blows', gain: .38, rate: vary(1, .12), pan}); },
@@ -190,8 +231,7 @@ export function createSound({context = null, bank: shared = null} = {}) {
     threeWhips: pan => { if (once('whip', .07)) play('whip', undefined, {bus: 'blows', gain: .85, rate: vary(1, .06), pan}); },
     goldWall: (pan, e) => { if (e.shape === 'wall' || e.shape === 'ring') { play('bellDark', pent(1), {bus: 'blows', gain: .3, pan}); play('rumble', undefined, {bus: 'blows', gain: .2, pan}); } else if (once('wallSlam', .3)) { play('whip', undefined, {bus: 'blows', gain: .5, rate: .8, pan}); play('drum', 52, {bus: 'blows', gain: .45, pan}); } },
     // 墨麒麟: the charge down the lane, and back
-    qilinRush: pan => { if (once('qilin', .5)) play('gallop', undefined, {bus: 'blows', gain: .8, pan}); },
-    qilinReturn: pan => { if (once('qilin', .5)) play('gallop', undefined, {bus: 'blows', gain: .8, rate: 1.05, pan}); },
+    // (墨麒麟's charge is voiced from its warning: see CHARGES)
     // his four generals ride across, one after another, each with his own weapon
     fourGenerals: pan => {
       const who = riders.shift() || '';
@@ -206,6 +246,48 @@ export function createSound({context = null, bank: shared = null} = {}) {
     // his third eye's light, lane by lane
     thirdEye: pan => { if (once('eye', .2)) { play('harm', pent(13), {bus: 'blows', gain: .12, pan}); play('shing', undefined, {bus: 'blows', gain: .1, rate: .7, pan}); } },
   };
+  /** 孔宣's lights and his true form, voiced as they land. Each light its own sound; the fan's five lanes climb the
+      five-lights motif of his theme (D E G A B). */
+  const mf = m => 440 * Math.pow(2, (m - 69) / 12), FAN5 = [74, 76, 79, 81, 83];      // below the warning's knock: chimes up at 1.2–2 kHz masked it
+  const BLOWS_KX = {
+    // the great blade on the red horse: a gallop down the lane, the blade's arc at its end
+    // (the great blade's charge is voiced from its warning: see CHARGES)
+    // the five lights roll out in banded rings: five chimes climbing over a low rush
+    // the first band: five chimes climbing over a low rush; each later band of the same cast: one chime, a step higher
+    fiveLights: pan => {
+      const t = now(), fresh = t - (blowAt.get('kxFiveCast') ?? -9) > 2; blowAt.set('kxFiveCast', t);
+      if (fresh) { fiveBand = 0; FAN5.forEach((m, i) => play('chime', mf(m), {bus: 'blows', gain: .13, at: i * .06, pan})); play('whoosh', undefined, {bus: 'blows', gain: .2, rate: .6, pan}); }
+      else if (once('kxFive', .15)) play('chime', mf(FAN5[Math.min(4, ++fiveBand)]), {bus: 'blows', gain: .12, pan});
+    },
+    // the red light swallows: a low bronze bending down under a drawn-in breath (each shot it takes: see 'taken')
+    redSwallow: pan => { if (once('kxRed', .5)) { play('bellDark', pent(-3), {bus: 'blows', gain: .32, pan, bend: -3}); play('whoosh', undefined, {bus: 'blows', gain: .22, rate: .4, pan}); } },
+    // the yellow light brushes down: a broad, heavy stroke from above
+    yellowSeize: pan => { if (once('kxYellow', .4)) { play('wind', undefined, {bus: 'blows', gain: .35, rate: .6, pan}); play('drum', 52, {bus: 'blows', gain: .42, pan}); play('harm', mf(79), {bus: 'blows', gain: .14, pan}); } },
+    // the white light sweeps the army aside: a bright sweep and the ground shaking under the thrown
+    whiteBrush: pan => { if (once('kxWhite', .4)) { play('shing', undefined, {bus: 'blows', gain: .32, rate: .6, pan}); play('wind', undefined, {bus: 'blows', gain: .25, rate: 1.2, pan}); play('rumble', undefined, {bus: 'blows', gain: .25, pan}); } },
+    // one light swept at the hero
+    lightSweep: pan => { if (once('kxBeam', .3)) { play('harm', mf(83), {bus: 'blows', gain: .18, pan, bend: -2}); play('shing', undefined, {bus: 'blows', gain: .2, rate: .8, pan}); } },
+    // the peacock's tail: five lanes, each a step up the motif
+    tailFan: (pan, e) => { if (once('kxFan' + (e.order ?? 0), .3)) { play('chime', mf(FAN5[Math.min(4, e.order ?? 0)]), {bus: 'blows', gain: .2, pan}); play('whoosh', undefined, {bus: 'blows', gain: .14, rate: 1.1, pan}); } },
+    // a rain of feathers: thin blades falling, one after another
+    // a rain of feathers (all land at once): a flurry of four thin blades across the field
+    featherRain: () => { if (once('kxFeather', .5)) [[0, -.6], [.07, .4], [.15, -.2], [.24, .7]].forEach(([at, p]) => play('shing', undefined, {bus: 'blows', gain: .22, rate: vary(1.4, .1), at, pan: p})); },
+    // the wings beat, and beat again: a great push of air with a thud in it
+    wingBeat: pan => { if (once('kxWing', .3)) { play('wind', undefined, {bus: 'blows', gain: .4, rate: .5, pan}); play('whoosh', undefined, {bus: 'blows', gain: .3, rate: .4, pan}); play('drumSoft', 70, {bus: 'blows', gain: .35, pan}); } },
+    wingBeatBack: pan => { if (once('kxWing', .3)) { play('wind', undefined, {bus: 'blows', gain: .4, rate: .55, pan}); play('whoosh', undefined, {bus: 'blows', gain: .3, rate: .45, pan}); play('drumSoft', 70, {bus: 'blows', gain: .35, pan}); } },
+  };
+  /** A boss's charge down a lane sends no event when it starts, only its warning, which gives the wind-up (`time`):
+      the charge is voiced from the warning, that long ahead. */
+  const CHARGES = {
+    qilinRush: (pan, at) => { if (once('qilin', .5)) play('gallop', undefined, {bus: 'blows', gain: .8, pan, at}); },
+    qilinReturn: (pan, at) => { if (once('qilin', .5)) play('gallop', undefined, {bus: 'blows', gain: .8, rate: 1.05, pan, at}); },
+    greatBlade: (pan, at) => { if (once('kxBlade', .5)) { play('gallop', undefined, {bus: 'blows', gain: .6, rate: 1.1, pan, at}); play('shing', undefined, {bus: 'blows', gain: .3, rate: .55, at: at + .5, pan}); play('clash', 700, {bus: 'blows', gain: .3, at: at + .55, pan}); } },
+  };
+  const CHARGE_OF = {qilinRush: 'wenzhong', qilinReturn: 'wenzhong', greatBlade: 'kongxuan'};
+  /** Whose attacks are whose: each duel's memory set carries only its own boss's. */
+  const BLOWS_BY = {wenzhong: BLOWS_WZ, kongxuan: BLOWS_KX}, BLOWS = Object.assign({}, ...Object.values(BLOWS_BY));
+  /** A shot swallowed (孔宣's red light, or 混元伞): a small dark gulp, at most eight a second. */
+  const gulp = pan => { if (once('gulp', .12)) { play('drop', 180, {bus: 'blows', gain: .2, rate: vary(1, .1), pan}); play('thup', undefined, {gain: .1, rate: .6, pan}); } };
 
   let streak = 0, streakAt = -9, pickAt = -9, killAt = -9, warnAt = -9, trampleAt = -9, blockAt = -9, namedAt = -9, wardAt = -9, sortieAt = -9, stride = 0;
   let downBig = new Set(), stretchNo = 0;
@@ -215,6 +297,10 @@ export function createSound({context = null, bank: shared = null} = {}) {
 
   const api = {
     ensure,
+    /** Builds the context and graph ahead (in idle time); the page may call it, it is also started after load. */
+    warm,
+    /** Resolves (true; false if there is no Web Audio) when the graph is built: a staged start may wait on it. */
+    get ready() { return ready; },
     get ctx() { return ctx; }, get buses() { return buses; }, get bank() { return bank; }, play, duck, pent,
     get on() { return on; },
     get started() { return !!ctx; },
@@ -242,9 +328,13 @@ export function createSound({context = null, bank: shared = null} = {}) {
       const list = []; collect = list; fakeT = 100; const step = () => { fakeT += 10; };
       const field = part === 'all' || part === 'field', duel = part === 'all' || !!DUELS[part];
       try {
-        if (duel) { for (const id in BLOWS) for (const shape of ['wall', 'circle']) { step(); riders.length = 0; riders.push('dengzhong'); blowAt.clear(); BLOWS[id](0, {shape}); }
-          for (const w of ['xinhuan', 'zhangjie', 'taorong']) { step(); riders.length = 0; riders.push(w); BLOWS.fourGenerals(0, {}); }
-          step(); api.fallPillars(); }
+        if (duel) {
+          const mine = part === 'all' ? BLOWS : BLOWS_BY[part] || {};
+          for (const id in mine) for (const shape of ['wall', 'circle']) for (const order of [0, 1, 2, 3, 4]) { step(); riders.length = 0; riders.push('dengzhong'); blowAt.clear(); mine[id](0, {shape, order}); }
+          for (const id in CHARGES) if (part === 'all' || CHARGE_OF[id] === part) { step(); blowAt.clear(); CHARGES[id](0, 0); }
+          if (mine.fourGenerals) for (const w of ['xinhuan', 'zhangjie', 'taorong']) { step(); riders.length = 0; riders.push(w); mine.fourGenerals(0, {}); }
+          if (part === 'all' || part === 'wenzhong') { step(); api.fallPillars(); }
+        }
         music.wanted(part === 'all' ? 'all' : field ? 'field' : part);
         if (!field) return list;
         for (const el of ELEMENTS) for (let d = 0; d < 8; d++) for (const big of [false, true]) VOICE[el](1, d, big, {});
@@ -256,7 +346,7 @@ export function createSound({context = null, bank: shared = null} = {}) {
           () => api.encircle(true), () => api.warn(), () => api.hurt(), () => api.block(), () => api.dash(), () => api.cry(true), () => api.cry(false), () => api.trample(), () => api.kill(true), () => api.kill(false),
           () => api.fall(), () => api.hooves(400, 300, .1), () => api.bossPhase(), () => api.enrage(), () => api.gateOpen(false), () => api.gateOpen(true), () => api.merge('fire'),
           () => api.guards(), () => api.landmark(), () => api.rear(), () => api.unhorsed(), () => api.remount(), () => api.transform('wind'), () => api.transform('stone'), () => api.transform('back'), () => api.burrow(), () => api.emerge(),
-          () => api.meishan(), () => api.lastWave(), () => api.kinWard(false), () => api.kinWard(true), () => api.rout(), () => api.host(), () => api.sortie(), () => api.hostReserve(), () => api.lastGuard(), () => api.lightReturned(), () => api.stagger(), () => api.shrug(), () => api.phaseGate(), () => gaze(1, {})];
+          () => api.meishan(), () => api.lastWave(), () => api.kinWard(false), () => api.kinWard(true), () => api.rout(), () => api.host(), () => api.sortie(), () => api.hostReserve(), () => api.lastGuard(), () => api.lightReturned(), () => api.stagger(), () => api.shrug(), () => api.phaseGate(), () => gaze(1, {}), () => gulp(0), () => api.peacock()];
         for (const el of ELEMENTS) calls.push(() => FEATS.yangjian(el));
         for (const el of ELEMENTS) calls.push(() => api.take(el), () => api.evolve(el), () => api.skill('x' + el, el, 5), () => api.general(el, false), () => api.general(el, true), () => trueFormDefault(el), () => api.merge(el));
         for (const i of [0, 1, 2]) calls.push(() => stretchCall(i));
@@ -277,7 +367,7 @@ export function createSound({context = null, bank: shared = null} = {}) {
       switch (e.type) {
         case 'kill': if (alive()) { const t = now(); kills = kills * Math.exp(-(t - killsAt) * .5) + 1; killsAt = t; } if (live.delete(e.id)) setBoss(); return;      // a boss killed outside the campaign's rules sends no bossDown
         case 'spoilStrike': api.spoilStrike(e.id, pan); return;
-        case 'warn': if (e.kind === 'fourGenerals' && e.who) { riders.push(e.who); if (riders.length > 8) riders.shift(); } return;
+        case 'warn': if (e.kind === 'fourGenerals' && e.who) { riders.push(e.who); if (riders.length > 8) riders.shift(); } if (CHARGES[e.kind]) CHARGES[e.kind](pan, Math.max(0, e.time || 0)); return;
         case 'bleed': case 'held': case 'soulLost': case 'glare': case 'dazzle': case 'lightTaken': case 'cured': case 'freed': api.afflict(e.type); return;
         case 'lightReturned': api.lightReturned(); return;
         case 'stretch': stretchNo = e.index || 0; stretchCall(stretchNo); if (STRETCH_DUEL[stretchNo]) api.prepareDuel(STRETCH_DUEL[stretchNo]); return;
@@ -301,11 +391,12 @@ export function createSound({context = null, bank: shared = null} = {}) {
         case 'emerge': api.emerge(pan); return;
         case 'rout': api.rout(); return;
         // a stage-final boss's duel (duel-events.md): his theme, phases 0..2 here as 1..3; his fall
-        case 'duelBegin': duelKind = e.kind; api.prepareDuel(e.kind); api.duel(e.kind); return;
+        case 'duelBegin': duelKind = e.kind; bank.hold = true; api.prepareDuel(e.kind); api.duel(e.kind); return;
         case 'duelPhase': api.duelPhase((e.phase || 0) + 1); return;
         case 'duelFall': api.duelEnd(); if (duelKind === 'wenzhong') api.fallPillars(); return;      // 绝龙岭 is his alone
-        case 'duelEnd': { const k = e.kind || duelKind; if (NEXT_DUEL[k]) api.prepareDuel(NEXT_DUEL[k]); api.freeDuel(k); return; }
+        case 'duelEnd': { bank.hold = false; const k = e.kind || duelKind; if (NEXT_DUEL[k]) api.prepareDuel(NEXT_DUEL[k]); api.freeDuel(k); return; }
         case 'land': if (e.side === 'shang' && e.id && BLOWS[e.id]) BLOWS[e.id](pan, e); return;
+        case 'taken': gulp(pan); return;
         case 'stagger': api.stagger(pan); return;
         case 'shrug': api.shrug(pan); return;
         case 'phaseGate': api.phaseGate(pan); return;
@@ -324,9 +415,9 @@ export function createSound({context = null, bank: shared = null} = {}) {
     /** How full the field is: the page's foe count, each frame or a few times a second. The music's layers follow it. */
     crowd(n) { if (!music) return; crowdAt = alive() ? now() : 0; music.setIntensity(clamp(n / 200, 0, 1)); },
     /** The pause sheet is up: the music steps back; it comes forward again on resume. */
-    pause(p) { paused = !!p; if (trim) { const t = now(), g = trim.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(p ? Math.pow(10, PAUSED_DB / 20) : 1, t + .3); } },
+    pause(p) { paused = !!p; if (trim && ctx) { const t = now(), g = trim.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(p ? Math.pow(10, PAUSED_DB / 20) : 1, t + .3); } },
     /** The run is left (back to the camp): the music stops. */
-    leave() { live.clear(); downBig = new Set(); wanted = null; if (music) music.stop(); for (const id of [...prepared]) api.freeDuel(id); },
+    leave() { bank.hold = false; live.clear(); downBig = new Set(); wanted = null; if (music) music.stop(); for (const id of [...prepared]) api.freeDuel(id); },
 
     /* ---------- the build ---------- */
     cast(id, element, evolved, pan = 0) {
@@ -504,7 +595,7 @@ export function createSound({context = null, bank: shared = null} = {}) {
 
     /* ---------- danger ---------- */
     /** A telegraph on the ground: two hard knocks of wood, high, where nothing else in the mix sits. */
-    warn() { if (!alive() || now() - warnAt < .33) return; const c = takeCur(e => e.type === 'warn'), pan = c ? c.pan * .6 : 0; warnAt = now(); duckDuel(12, .28, .35); if (buses) duckBus('blows', BLOWS_GAIN, 8, .25, .3); for (const at of [0, .11]) play('wood', 1400, {gain: .9, at, pan, bus: 'alert'}); },
+    warn() { if (!alive() || now() - warnAt < .33) return; const c = takeCur(e => e.type === 'warn'), pan = c ? c.pan * .6 : 0; warnAt = now(); duckDuel(12, .28, .35); if (buses) duckBus('blows', BLOWS_GAIN, 14, .28, .35); for (const at of [0, .11]) play('wood', 1400, {gain: .9, at, pan, bus: 'alert'}); },
     hurt() {
       duck(6, .25, .4); duckCasts(5, .25, .35); duckDuel(14, .28, .45); if (buses) duckBus('blows', BLOWS_GAIN, 8, .25, .35);      // in a duel, a hit stops the theme for a breath
       const k = music && music.duelState ? 1.4 : 1;      // in a duel the theme is fuller: a hit lands about 3 dB harder
@@ -530,7 +621,10 @@ export function createSound({context = null, bank: shared = null} = {}) {
     unhorsed() { play('drum', 70, {gain: .5, bus: 'alert'}); play('tear', undefined, {gain: .16, rate: .45, bus: 'alert'}); play('horn', [pent(2), .4, .5], {gain: .14, at: .1, bus: 'alert', bend: -3}); },
     remount() { play('horn', [pent(3), .35, .9], {gain: .16}); for (let i = 0; i < 3; i++) play('hoof', 140, {gain: .14, at: .05 + i * .08}); },
     /** A boss turns to wind, to stone, or back; goes under the earth; comes up. */
-    transform(form, pan = 0) { if (form === 'wind') play('wind', undefined, {gain: .3, rate: 1.2, pan, bus: 'alert'}); else if (form === 'stone') { play('chime', pent(-1), {gain: .35, pan, bus: 'alert'}); play('drumSoft', 70, {gain: .3, pan, bus: 'alert'}); } else play('whoosh', undefined, {gain: .24, rate: .8, pan, bus: 'alert'}); },
+    /** 孔宣 shows his true form, the peacock (in his last held beat): the five lights fan open on the chimes, low, a
+        harmonic rising over them, the bronze under it. */
+    peacock(pan = 0) { [74, 76, 79, 81, 83].forEach((m, i) => play('chime', 440 * Math.pow(2, (m - 69) / 12), {gain: .14, at: i * .08, pan, bus: 'moment'})); play('harm', pent(7), {gain: .2, at: .1, pan, bus: 'moment', bend: 2}); play('whoosh', undefined, {gain: .22, rate: .5, pan, bus: 'moment'}); play('bellDark', pent(1), {gain: .3, pan, bus: 'moment'}); },
+    transform(form, pan = 0) { if (form === 'peacock') return api.peacock(pan); if (form === 'wind') play('wind', undefined, {gain: .3, rate: 1.2, pan, bus: 'alert'}); else if (form === 'stone') { play('chime', pent(-1), {gain: .35, pan, bus: 'alert'}); play('drumSoft', 70, {gain: .3, pan, bus: 'alert'}); } else play('whoosh', undefined, {gain: .24, rate: .8, pan, bus: 'alert'}); },
     burrow(pan = 0) { play('rumble', undefined, {gain: .35, pan, bus: 'alert'}); },
     emerge(pan = 0) { play('rumble', undefined, {gain: .3, rate: 1.3, pan, bus: 'alert'}); play('drum', 52, {gain: .45, pan, bus: 'alert'}); },
     fall() { duck(12, 2, 2); play('drum', 52, {gain: .6, bus: 'alert'}); play('bellDark', pent(-6), {gain: .45, at: .1, bus: 'alert'}); play('horn', [pent(-3), 2, .8], {gain: .3, at: .4, bus: 'alert', bend: -3}); },
@@ -578,5 +672,6 @@ export function createSound({context = null, bank: shared = null} = {}) {
   }
   music = createMusic(api);
   if (!offline && !shared) api.prewarm();      // in the game: the bank renders from page load, in a worker, long before the first gesture
+  if (!offline && !shared && typeof window !== 'undefined' && typeof document !== 'undefined') { const go = () => warm(); if (document.readyState === 'complete') go(); else window.addEventListener('load', go, {once: true}); }      // and the graph in idle time after load
   return api;
 }

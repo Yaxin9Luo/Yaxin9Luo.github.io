@@ -10,7 +10,22 @@ import {render, hall, hallBig, keyOf, RATE, rateOf} from './instruments.js';
 export function createBank({sync = false} = {}) {
   const raw = new Map(), bufs = new Map(), asked = new Set(), stats = {rendered: 0, renderMs: 0, late: 0, samples: 0, worker: false, ready: false, extra: []};      // extra: keys a sync bank rendered on demand, never listed ahead
   let room = null, roomBig = null, pending = 0, worker = null, queue = [], slicing = false, readyHook = null;
-  const take = (key, x) => { if (!raw.has(key) && !bufs.has(key)) { raw.set(key, x); stats.rendered++; stats.samples += x.length; } };
+  const take = (key, x) => { if (!raw.has(key) && !bufs.has(key)) { raw.set(key, x); stats.rendered++; stats.samples += x.length; toBuffer.push(key); convertSoon(); } };
+  // Each rendered sound becomes an AudioBuffer ahead of its first play, a few between frames (at most 3 ms or 4 sounds
+  // a slice), and not while `hold` is set (the engine sets it for a duel): creating one is a copy on the page's thread,
+  // 2-4 ms for the longest, and would otherwise fall on the frame where the sound first plays.
+  const toBuffer = []; let converting = false, hold = false;
+  const canMake = () => !sync && typeof AudioBuffer === 'function';
+  function convertSoon() { if (!converting && canMake()) { converting = true; setTimeout(convert, 16); } }
+  function convert() {
+    if (hold) { setTimeout(convert, 250); return; }
+    const t0 = performance.now(); let n = 0;
+    while (toBuffer.length && n < 4 && performance.now() - t0 < 3) {
+      const key = toBuffer.shift(), x = raw.get(key); if (!x || bufs.has(key)) continue;
+      try { const b = new AudioBuffer({length: x.length, sampleRate: rateOf(key.slice(0, key.indexOf(':'))), numberOfChannels: 1}); b.copyToChannel(x, 0); bufs.set(key, b); raw.delete(key); n++; } catch { toBuffer.length = 0; break; }      // no AudioBuffer constructor: leave it to the first play
+    }
+    if (toBuffer.length) setTimeout(convert, 16); else converting = false;
+  }
   function renderNow(key, name, arg) { const t0 = performance.now(), x = render(name, arg); stats.renderMs += performance.now() - t0; take(key, x); }
   function finish() { if (pending === 0 && !queue.length && room) { stats.ready = true; if (readyHook) readyHook(); } }
   function slice() {
@@ -37,6 +52,8 @@ export function createBank({sync = false} = {}) {
     get room() { return room; }, get roomBig() { return roomBig; },
     set onReady(f) { readyHook = f; if (stats.ready) f(); },
     has: key => raw.has(key) || bufs.has(key),
+    /** While set (a duel is on), no sound is turned into an AudioBuffer ahead: that waits for the duel's end. */
+    set hold(v) { hold = !!v; },
     /** Asks for a list of [name, arg]. Renders them ahead (worker or slices), or at once when sync. */
     want(list) {
       const fresh = [];

@@ -13,7 +13,7 @@
 // a filled full circle is one quad of a soft disc; any other filled path is a triangle fan without antialiasing.
 // The frame is flushed by itself at the end of the task that drew it (a microtask), so callers need not flush.
 // Beyond Canvas 2D: ctx.silhouette = [r, g, b] draws images as flat shapes of that colour (their alpha only);
-// ctx.target(fb, w, h) draws into a framebuffer; ctx.gl, ctx.onRestore(f), ctx.generation for effects with GL of their own.
+// ctx.target(fb, w, h) draws into a framebuffer, ctx.renderTarget(w, h) makes one that drawImage can then draw from; ctx.gl, ctx.onRestore(f), ctx.generation for effects with GL of their own.
 // ctx.alphaMul (default 1) scales every draw's alpha and is untouched by save/restore: the effects duck a whole pass with it (the
 // player's side in a duel, fx/gl/duel.js)
 const UNITS = 16, MAXQ = 16384, FLOATS = 6;                 // per vertex: x, y, u, v, colour (packed), texture unit
@@ -77,12 +77,12 @@ export function createGL2D(canvas, { antialias = false, units = UNITS, software 
     gl.bindVertexArray(null);
     gl.enable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    texOf = new WeakMap(); stats.textureBytes = 0;
+    texOf = new WeakMap(); stats.textureBytes = 0; strips = [];
   }
 
   // ---- textures, by image object
   const stats = { textures: 0, textureBytes: 0, uploads: 0, uploadMs: 0, drawCalls: 0, quads: 0, flushes: {}, unsupported: {} };
-  let scratch = null;
+  let scratch = null, strips = [];
   setup();
   function upload(img, rec) {
     const t0 = performance.now(), w = img.width, h = img.height;
@@ -102,8 +102,28 @@ export function createGL2D(canvas, { antialias = false, units = UNITS, software 
     const bytes = Math.round(w * h * 4 * (mip ? 4 / 3 : 1)); stats.textureBytes += bytes - (rec.bytes || 0); rec.bytes = bytes; rec.w = w; rec.h = h; rec.iw = 1 / w; rec.ih = 1 / h;
     const ms = performance.now() - t0; stats.uploads++; stats.uploadMs += ms; (stats.list || (stats.list = [])).push([img.constructor.name, w, h, Math.round(t0), +ms.toFixed(1)]);      // (when and how long: the first-use stall hunt, round 17)
   }
+  // A large decoded image (an ImageBitmap or <img> over STRIP_PX pixels) handed to prewarm goes up in strips of STRIP_ROWS rows, one
+  // strip a frame (frameStart), instead of all at once: the effects' sheets (40 to 62 MB) took 25 to 33 ms each in one call, a
+  // 256-row strip 1 to 4 ms (one 9.5 ms first strip), half a 512-row one (the lead: the margin). The strips are the same pixels as one upload (checked at their seams, render-spike strip bench).
+  // A draw that needs it first finishes the rest at once. Canvases are not striped (they may change, and were not measured).
+  const STRIP_PX = 4e6, STRIP_ROWS = 256;
+  function stripStart(img, rec) {
+    const w = img.width, h = img.height; gl.bindTexture(gl.TEXTURE_2D, rec.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    rec.w = w; rec.h = h; rec.iw = 1 / w; rec.ih = 1 / h; rec.row = 0; strips.push(img);
+  }
+  function stripStep(img, rec) {
+    const t0 = performance.now(), w = rec.w, h = rec.h, y = rec.row, n = Math.min(STRIP_ROWS, h - y);
+    gl.bindTexture(gl.TEXTURE_2D, rec.tex); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, n, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    rec.row = y + n;
+    if (rec.row >= h) { delete rec.row; const mip = w >= 256 && h >= 256 && !img.noMip; if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const bytes = Math.round(w * h * 4 * (mip ? 4 / 3 : 1)); stats.textureBytes += bytes - (rec.bytes || 0); rec.bytes = bytes; const i = strips.indexOf(img); if (i >= 0) strips.splice(i, 1); }
+    const ms = performance.now() - t0; stats.uploads++; stats.uploadMs += ms; (stats.list || (stats.list = [])).push([img.constructor.name + ' strip', w, n, Math.round(t0), +ms.toFixed(1)]);
+  }
   function texture(img) {
     let rec = texOf.get(img);
+    if (rec && rec.row !== undefined) while (rec.row !== undefined) stripStep(img, rec);      // drawn before its strips were all up
     if (!rec) { rec = { tex: gl.createTexture(), w: 0, h: 0, iw: 1, ih: 1, bytes: 0, unit: -1, gen: -1 }; texOf.set(img, rec); stats.textures++; upload(img, rec); }
     else if (rec.w !== img.width || rec.h !== img.height || rec.dirty) { rec.dirty = false; upload(img, rec); }
     return rec;
@@ -124,7 +144,7 @@ export function createGL2D(canvas, { antialias = false, units = UNITS, software 
   // a test reading the canvas inside the frame must flush the batch first (the bench and test drivers only; ?bench=1 or __tester)
   if (globalThis.location && (/[?&]bench=1/.test(location.search) || globalThis.__tester)) globalThis.__glFlush = () => { if (!lost) flush('probe'); };
   const endOfTask = () => { scheduled = false; flush('end'); if (afterQ.length && !lost) { for (const f of afterQ.splice(0)) { try { f(); } catch (e) { console.warn('glctx: afterFrame', e); } } flush('end'); } else afterQ.length = 0; if (qNow) { gl.endQuery(tq.TIME_ELAPSED_EXT); gpuQ.push(qNow); qNow = null; } };
-  function frameStart() { scheduled = true; queueMicrotask(endOfTask); if (tq && !lost && gpuQ.length < 8) { gpuRead(); qNow = gl.createQuery(); gl.beginQuery(tq.TIME_ELAPSED_EXT, qNow); } }
+  function frameStart() { scheduled = true; queueMicrotask(endOfTask); if (strips.length && !lost) { const im = strips[0], r = texOf.get(im); if (r && r.row !== undefined) stripStep(im, r); else strips.shift(); } if (tq && !lost && gpuQ.length < 8) { gpuRead(); qNow = gl.createQuery(); gl.beginQuery(tq.TIME_ELAPSED_EXT, qNow); } }
   function flush(reason = 'end') {
     if (!nq) return;
     if (lost) { nq = 0; nUnits = 0; gen++; return; }
@@ -284,9 +304,20 @@ export function createGL2D(canvas, { antialias = false, units = UNITS, software 
     flush() { flush('end'); },
     /** upload an image now (when a loader has it, between frames), not on its first draw in the middle of a fight: a large
      *  ImageBitmap's first upload measured 26 to 265 ms in the real page (render spike, Round 7). No-op when lost. */
-    prewarm(img) { if (lost || !img || !img.width) return; flush('prewarm'); texture(img); if (globalThis.__glStats) globalThis.__glPrewarm = (im) => { const t0 = performance.now(); flush('prewarm'); texture(im); gl.finish(); return performance.now() - t0; }; },      // (__glPrewarm: bench runs only, the upload timing in the game's own context)
+    prewarm(img) { if (lost || !img || !img.width) return; const had = texOf.get(img); if (had && had.row !== undefined) return;      // already going up in strips
+      flush('prewarm');
+      if (!texOf.has(img) && !viaCanvas && img.width * img.height > STRIP_PX && ((typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap) || (typeof HTMLImageElement !== 'undefined' && img instanceof HTMLImageElement))) { const rec = { tex: gl.createTexture(), w: 0, h: 0, iw: 1, ih: 1, bytes: 0, unit: -1, gen: -1 }; texOf.set(img, rec); stats.textures++; stripStart(img, rec); }
+      else texture(img); if (globalThis.__glStats) globalThis.__glPrewarm = (im) => { const t0 = performance.now(); flush('prewarm'); texture(im); gl.finish(); return performance.now() - t0; }; },      // (__glPrewarm: bench runs only, the upload timing in the game's own context)
     /** run f once this frame's drawing has been flushed (offscreen passes: the ink's simulation) */
     afterFrame(f) { afterQ.push(f); if (!scheduled) frameStart(); },
+    /** an offscreen target of w × h: draw into it with target(rt.fb, rt.w, rt.h), draw it with drawImage(rt.img, …) like any image
+        (its texture is registered for rt.img, so it is never uploaded). It is made again after a lost context: check rt.gen
+        against ctx.generation. dispose() frees it. */
+    renderTarget(w, h) { flush('target'); const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, fbNow);
+      const img = { width: w, height: h, noMip: true }, bytes = w * h * 4; texOf.set(img, { tex, w, h, iw: 1 / w, ih: 1 / h, bytes, unit: -1, gen: -1 }); stats.textureBytes += bytes; stats.textures++;
+      return { img, fb, w, h, gen: this.generation, dispose() { if (lost) return; flush('target'); gl.deleteFramebuffer(fb); gl.deleteTexture(tex); texOf.delete(img); stats.textureBytes -= bytes; stats.textures--; } }; },
     /** draw into a framebuffer (null: the canvas). The y axis is flipped for a framebuffer so its texture reads upright. */
     target(fb, w, h) { flush('target'); fbNow = fb || null; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); W = w || canvas.width; H = h || canvas.height; flip = fb ? -1 : 1; gl.viewport(0, 0, W, H); },
     /** call when a frame starts with passes of one's own before any sprite (so its GPU time is counted) */

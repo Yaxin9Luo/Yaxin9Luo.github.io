@@ -280,6 +280,10 @@ export function createCutter(px = 1, { solid = false } = {}) {
   const pupOf = (name, scale, variant) => { const id = `${name}|${scale}|${name === 'hero' ? variant || '' : ''}`; let p = cache.get(id);
     if (!p) cache.set(id, p = bake(variantDef(name, variant)(), scale, 7 + (id.length * 31) % 97, solid)); return p; };
   return {
+    /** the pieces a kind's frames are drawn from, each baked by one call of a returned function (the spread-out cut bakes one a step) */
+    pieces(key, variant) { const P = PUPPETS[key], out = [], seen = new Set(); if (!P) return out; const K = P.scale * px, sts = (P.tiers && P.tiers[variant || 1]) || P.states;
+      for (const st in sts) for (const frame of framesOf(key, st, variant)) for (const l of frame || []) { if (!l || !l.pup) continue; const k = K * (l.k && l.k !== 1 ? l.k : 1), id = l.pup + '|' + k; if (!seen.has(id)) { seen.add(id); out.push(() => pupOf(l.pup, k, variant)); } }
+      return out; },
     count: (key, state, variant) => framesOf(key, state, variant).length,
     /** Paints frame i of a state with the ground point at (x, y) in the context's own pixels. flip: -1 faces left. */
     draw(ctx, key, state, i, x, y, { variant, flip = 1, alpha = 1 } = {}) {
@@ -341,6 +345,7 @@ const codeCutter = createCutter;
 createCutter = function (px = 1, o = {}) {
   const c = codeCutter(px, o); if (!GM || o.solid) return c;
   return {
+    pieces: (key, variant) => (PUPPETS[key] && PUPPETS[key].generated ? [] : c.pieces(key, variant)),
     count: (key, state, variant) => (PUPPETS[key] && PUPPETS[key].generated ? framesOf(key, state, variant).length : c.count(key, state, variant)),
     draw(ctx, key, state, i, x, y, opt = {}) {
       const P = PUPPETS[key]; if (!P || !P.generated) return c.draw(ctx, key, state, i, x, y, opt);

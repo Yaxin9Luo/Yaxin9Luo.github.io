@@ -789,3 +789,8 @@ html[lang="en"] #timer.held::after{content:"held";width:auto;padding:0 5px;font:
 /* the duel's bar waits under the card (it cut across his crown) and comes in as the card clears; in a duel it never fades */
 html.duel-bar-wait #bossbar.on{opacity:0;visibility:hidden;transform:translate(-50%,-6px)}
 #bossbar.on.duel.faint{opacity:1}
+/* a developer's test run (?boss=…): a small tag by the clock */
+html.test-run #timer::before{content:"测试";display:inline-grid;place-items:center;height:20px;padding:0 6px;margin-right:8px;vertical-align:3px;background:var(--cinnabar);color:#FFFDF8;font:700 12px/1 var(--serif);border-radius:2px}
+html.test-run[lang="en"] #timer::before{content:"TEST";font:500 11px/1 var(--mono)}
+html.test-run.test-preparing #timer::before{content:"测试 · 准备中";opacity:.7}
+html.test-run.test-preparing[lang="en"] #timer::before{content:"TEST · preparing"}

@@ -54,25 +54,30 @@ export async function buildSprites(source, { dpr = 1, budgetMB = 40, onProgress 
 
   // cut one kind (one variant of it) into loose trimmed frames; cutGen yields after each frame, so a cut can be spread over frames
   const cut = (cutter, key, variant, res) => { const g = cutGen(cutter, key, variant, res); let r; while (!(r = g.next()).done); return r.value; };
+  // the spread-out cut (ensureStep, recutStep): the cutter made in a step of its own, then the frames, a few ms a step
+  function* stepCut(px, key, variant, res) { const cutter = cutterFor(px); yield; for (const bake of (cutter.pieces ? cutter.pieces(key, variant) : [])) { bake(); yield; } return yield* cutGen(cutter, key, variant, res); }   // each piece baked in a step
   function* cutGen(cutter, key, variant, res) {
     const P = PUPPETS[key], size = sizeOf(key), K = P.scale * size * res, [x0, y0, x1, y1] = P.box, cw = Math.ceil((x1 - x0) * K) + 4, ch = Math.ceil((y1 - y0) * K) + 4, gx = Math.round(-x0 * K) + 2, gy = Math.round(-y0 * K) + 2;
     const sc = canvasOf(cw, ch), c = sc.getContext('2d', { willReadFrequently: true }), pw = Math.ceil(cw / PROBE), ph = Math.ceil(ch / PROBE), so = shadowOf(key, variant), sh = so === false ? null : so || (P.shadow && { rx: P.shadow[0], ry: P.shadow[1], a: P.shadow[2] }), list = [];   /* false: this variant takes no shadow (it stands on its own cloud) */
     if (probe.width < pw || probe.height < ph) { probe.width = Math.max(probe.width, pw); probe.height = Math.max(probe.height, ph); }
-    const states = statesOf(P, variant);
+    const states = statesOf(P, variant); yield;
     for (const st in states) for (let i = 0; i < states[st].length; i++) {
       c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.clearRect(0, 0, cw, ch);
       if (sh && !NOSHADOW[st] && sh.dry) dryWash(c, gx + (sh.dx || 0) * size * res, gy + res + (sh.dy || 0) * size * res, sh.rx * size * res, sh.ry * size * res, sh.a, sh.rgb);
       else if (sh && !NOSHADOW[st] && sh.ring) inkRing(c, gx + (sh.dx || 0) * size * res, gy + res + (sh.dy || 0) * size * res, sh.rx * size * res, sh.ry * size * res, sh.a, sh.ring, res);
       else if (sh && !NOSHADOW[st]) shadowAt(c, gx + (sh.dx || 0) * size * res, gy + res + (sh.dy || 0) * size * res, sh.rx * size * res, sh.ry * size * res, sh.a, sh.rgb, sh.hard);
       cutter.draw(c, key, st, i, gx, gy, { variant: variant || undefined }); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
+      yield;   // a frame's cut is spread over three or more steps (drawn; trimmed; toned a slice at a time), each a few ms: ensureStep keeps to its budget
       pctx.clearRect(0, 0, pw, ph); pctx.drawImage(sc, 0, 0, cw, ch, 0, 0, pw, ph); const d = pctx.getImageData(0, 0, pw, ph).data; let ax = pw, ay = ph, bx = -1, by = -1;
       for (let y = 0; y < ph; y++) for (let x = 0, o = y * pw * 4 + 3; x < pw; x++, o += 4) if (d[o]) { if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y; }
       if (bx < 0) { ax = ay = 0; bx = by = 0; }
       const rx = Math.max(0, ax * PROBE - PROBE), ry = Math.max(0, ay * PROBE - PROBE), rw = Math.min(cw, (bx + 2) * PROBE) - rx, rh = Math.min(ch, (by + 2) * PROBE) - ry, f = canvasOf(rw, rh);
-      const fc = f.getContext('2d'); fc.drawImage(sc, rx, ry, rw, rh, 0, 0, rw, rh); const tone = toneOf(key);
-      if (tone) { const im = fc.getImageData(0, 0, f.width, f.height), p = im.data; for (let o = 0; o < p.length; o += 4) { if (!p[o + 3]) continue; const l = 0.2126 * p[o] + 0.7152 * p[o + 1] + 0.0722 * p[o + 2];
+      const fc = f.getContext('2d', { willReadFrequently: !!toneOf(key) }); fc.drawImage(sc, rx, ry, rw, rh, 0, 0, rw, rh); const tone = toneOf(key);
+      if (tone) { yield; const im = fc.getImageData(0, 0, f.width, f.height), p = im.data, SLICE = 4 * 160000;   // the tone pass, 160k pixels a step
+        for (let o0 = 0; o0 < p.length; o0 += SLICE) { if (o0) yield; for (let o = o0, o1 = Math.min(p.length, o0 + SLICE); o < o1; o += 4) { if (!p[o + 3]) continue; const l = 0.2126 * p[o] + 0.7152 * p[o + 1] + 0.0722 * p[o + 2];
           if (tone.flat) { const q = tone.flat[l / 255 < tone.at ? 0 : 1]; p[o] = q[0]; p[o + 1] = q[1]; p[o + 2] = q[2]; }
-          else { p[o] = (l + (p[o] - l) * tone.sat) * tone.mul; p[o + 1] = (l + (p[o + 1] - l) * tone.sat) * tone.mul; p[o + 2] = (l + (p[o + 2] - l) * tone.sat) * tone.mul; } } fc.putImageData(im, 0, 0); }   /* a kind cut duller and darker than its puppet (the mass) */ list.push({ key, variant, st, i, cv: f, w: rw, h: rh, px: gx - rx, py: gy - ry }); yield;
+          else { p[o] = (l + (p[o] - l) * tone.sat) * tone.mul; p[o + 1] = (l + (p[o + 1] - l) * tone.sat) * tone.mul; p[o + 2] = (l + (p[o + 2] - l) * tone.sat) * tone.mul; } } }
+        fc.putImageData(im, 0, 0); }   /* a kind cut duller and darker than its puppet (the mass) */ list.push({ key, variant, st, i, cv: f, w: rw, h: rh, px: gx - rx, py: gy - ry }); yield;
     }
     return list;
   }
@@ -120,9 +125,10 @@ export async function buildSprites(source, { dpr = 1, budgetMB = 40, onProgress 
       const r = lazyRes(); return lazyPack(key, variant, cut(cutterFor(r * sizeOf(key)), key, variant, r), r, t); },
     /** The same cut spread over calls: works on it for about `ms` and returns the set once it is done, else null (call again next frame). */
     ensureStep(key, variant, ms = 8) { const id = key + '|' + (variant || ''); if (sets[id]) return sets[id]; if (!PUPPETS[key]) return null; const t = performance.now();
-      if (!pending || pending.id !== id) { const r = lazyRes(); pending = { id, r, g: cutGen(cutterFor(r * sizeOf(key)), key, variant, r), spent: 0 }; }
-      let n; do n = pending.g.next(); while (!n.done && performance.now() - t < ms);
+      if (!pending || pending.id !== id) { const r = lazyRes(); pending = { id, r, g: stepCut(r * sizeOf(key), key, variant, r), spent: 0 }; }
+      let n, mx = pending.mx || 0; do { const a = performance.now(); n = pending.g.next(); mx = Math.max(mx * 0.9, performance.now() - a); } while (!n.done && performance.now() - t + mx < ms); pending.mx = mx;   // no step begun that would pass the budget
       pending.spent += performance.now() - t; if (!n.done) return null;
+      if (performance.now() - t > 1 && !pending.list) { pending.list = n.value; pending.g = (function* (v) { return v; })(n.value); return null; }   // the sheet is packed in a call of its own
       const p = pending; pending = null; const S = lazyPack(key, variant, n.value, p.r, performance.now() - p.spent); return S; },
     /** The window grew after load (the page calls setView on every resize): cut again at `r` if it is more than 10% finer than
      *  what was cut. Every set is marked stale and re-cut a step at a time by recutStep(); the old sheets draw until each new
@@ -130,9 +136,10 @@ export async function buildSprites(source, { dpr = 1, budgetMB = 40, onProgress 
     raise(r) { if (!(r > res * 1.1)) return false; res = r; stats.resolution = +res.toFixed(3); stale = Object.keys(sets); return true; },
     recutStep(ms = 8) { while (stale.length && !sets[stale[0]]) stale.shift(); if (!stale.length) return true;
       const id = stale[0], [key, variant] = id.split('|'), t = performance.now();
-      if (!pending || pending.id !== 'R' + id) { const r = lazyRes(); pending = { id: 'R' + id, r, g: cutGen(cutterFor(r * sizeOf(key)), key, variant || '', r), spent: 0 }; }
-      let n; do n = pending.g.next(); while (!n.done && performance.now() - t < ms);
+      if (!pending || pending.id !== 'R' + id) { const r = lazyRes(); pending = { id: 'R' + id, r, g: stepCut(r * sizeOf(key), key, variant || '', r), spent: 0 }; }
+      let n, mx = pending.mx || 0; do { const a = performance.now(); n = pending.g.next(); mx = Math.max(mx * 0.9, performance.now() - a); } while (!n.done && performance.now() - t + mx < ms); pending.mx = mx;   // no step begun that would pass the budget
       pending.spent += performance.now() - t; if (!n.done) return false;
+      if (performance.now() - t > 1 && !pending.list) { pending.list = n.value; pending.g = (function* (v) { return v; })(n.value); return false; }
       const p = pending; pending = null; stale.shift(); const old = sets[id];
       if (old && old.lazy && key !== 'hero') live -= old.mb || 0; delete sets[id];             // (the hero's old sheet is dropped by lazyPack)
       if (old && !old.lazy) { coreLeft--; if (!coreLeft) live -= coreMB; }                    // the load-time sheet is freed once none of its sets is left

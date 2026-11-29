@@ -60,6 +60,10 @@ export const PAINT = {
   blue: ['#2F4F7A', '#26426A'], blueHi: ['#48698F', '#2F4F7A'], bluePale: ['#7F95AE', '#6C849F'],
   green: ['#3F7D6A', '#346A59'], greenHi: ['#55907C', '#3F7D6A'],
   ochre: ['#A07C46', '#86673A'], ochreHi: ['#B8945A', '#A07C46'],
+  // the temple mural's minerals laid thick (孔宣's five lights, the lead: gorgeous, mineral not neon): malachite, azurite,
+  // vermilion, orpiment, lead white, and gold leaf
+  malachite: ['#4C9A4A', '#2F7436'], azurite: ['#2F64C0', '#1F4A98'], vermilion: ['#E24A2C', '#C4361E'],
+  orpiment: ['#EDB83C', '#D49C24'], leadWhite: ['#F8F3E6', '#EDE5D0'], goldLeaf: ['#E8C060', '#C99A3C'],
 };
 // Two sheets: main at 1.5 px a unit (loaded strokes whose edges are seen), soft at 1 px a unit (dry, pale, broken)
 const pages = DUEL ? {duel: {scale: 1.1, w: 3000, q: 80, cells: []}} : GODS ? {gods: {scale: 1.3, w: 3100, q: 80, cells: []}} : WONDERS ? {wonders: {scale: 1.6, w: 2400, q: 80, cells: []}} : {main: {scale: 1.5, w: 1600, q: 76, cells: []}, soft: {scale: 1, w: 1400, q: 72, cells: []}, big: {scale: .5, w: 1900, q: 70, cells: []}};

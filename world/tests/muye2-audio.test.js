@@ -164,7 +164,7 @@ test('a duel\'s own sounds render when his stretch begins and are freed when the
 });
 
 test('闻仲\'s attacks have voices on their landing; the four generals are told apart by their warnings', () => {
-  for (const id of ['thunderRows', 'thunderStorm', 'pairedWhips', 'threeWhips', 'qilinRush', 'qilinReturn', 'dragonPillars', 'thirdEye', 'goldWall']) { const {S, ctx} = sound(); S.event({type: 'land', id, side: 'shang', shape: 'circle', x: 0, y: 0}, {x: 0, y: 0}); assert.ok(n(ctx) > 0, id); }
+  for (const id of ['thunderRows', 'thunderStorm', 'pairedWhips', 'threeWhips', 'dragonPillars', 'thirdEye', 'goldWall']) { const {S, ctx} = sound(); S.event({type: 'land', id, side: 'shang', shape: 'circle', x: 0, y: 0}, {x: 0, y: 0}); assert.ok(n(ctx) > 0, id); }
   const kinds = []; for (const who of ['dengzhong', 'xinhuan']) { const {S, ctx} = sound(); S.event({type: 'warn', kind: 'fourGenerals', who}); S.event({type: 'land', id: 'fourGenerals', side: 'shang'}); kinds.push(n(ctx)); }
   assert.ok(kinds.every(k => k > 1));
   const {S, ctx} = sound(); S.event({type: 'land', id: 'thunderRows:fire', side: 'shang'}); S.event({type: 'land', id: 'fireSpear', x: 0}); assert.equal(n(ctx), 0, 'lasting ground and the hero\'s own landings are not voiced here');
@@ -207,4 +207,65 @@ test('纣王\'s set is asked for as 袁洪\'s duel ends; sounds the two share ar
 test('the fire pillars and the soul rising are 闻仲\'s fall only', () => {
   const counts = {}; for (const kind of ['wenzhong', 'zhouwang']) { const {S, ctx} = sound(); S.event({type: 'duelBegin', id: 1, kind}); ctx.endAll(); const k = n(ctx); S.event({type: 'duelFall', id: 1}); counts[kind] = n(ctx) - k; }
   assert.ok(counts.wenzhong > counts.zhouwang, JSON.stringify(counts));
+});
+
+test('孔宣\'s ten attacks have voices on their landing; a swallowed shot gulps, at most eight a second', () => {
+  for (const id of ['fiveLights', 'redSwallow', 'yellowSeize', 'whiteBrush', 'lightSweep', 'tailFan', 'featherRain', 'wingBeat', 'wingBeatBack']) { const {S, ctx} = sound(); S.event({type: 'land', id, side: 'shang', order: 2, x: 0, y: 0}, {x: 0, y: 0}); assert.ok(n(ctx) > 0, id); }
+  const {S, ctx} = sound(); for (let i = 0; i < 10; i++) S.event({type: 'taken', id: 's' + i, x: 0, y: 0}, {x: 0, y: 0});
+  assert.equal(n(ctx), 2, 'ten swallowed in one instant: one gulp (two sources)');
+});
+
+test('each duel\'s memory set carries its own boss\'s attack sounds, not the other\'s', () => {
+  const S = createSound({context: fakeContext(), bank: BANK}), names = id => new Set(S.duelSet(id).map(([n]) => n));
+  assert.ok(names('wenzhong').has('clap') && names('wenzhong').has('pillar'), '闻仲: thunder and fire');
+  assert.ok(!names('kongxuan').has('clap') && !names('kongxuan').has('pillar'), '孔宣: none of 闻仲\'s');
+  assert.ok(names('kongxuan').has('gallop'), '孔宣: his red horse');
+});
+
+test('a charge (the qilin\'s, the great blade\'s) is voiced from its warning, at the end of the wind-up', () => {
+  for (const kind of ['qilinRush', 'qilinReturn', 'greatBlade']) {
+    const {S, ctx} = sound(); S.event({type: 'warn', kind, shape: 'lane', time: 1, x: 0, y: 0}, {x: 0, y: 0});
+    assert.ok(n(ctx) > 0 && Math.min(...ctx.started) >= ctx.currentTime + .99, `${kind}: at the charge, 1 s on`);
+  }
+});
+
+test('the graph is built ahead: an ensure() with no gesture builds in idle steps and does not block; ready resolves; ensure() then only resumes', async () => {
+  const made = [], resumed = [];
+  const Fake = function () { const c = fakeContext(); c.state = 'suspended'; c.resume = () => { resumed.push(1); c.state = 'running'; return Promise.resolve(); }; made.push(c); return c; };
+  const saved = {window: globalThis.window, navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator')};
+  globalThis.window = {AudioContext: Fake, addEventListener() {}};
+  Object.defineProperty(globalThis, 'navigator', {value: {userActivation: {isActive: false}}, configurable: true});
+  try {
+    const S = createSound({bank: BANK});
+    assert.equal(S.ensure(), false, 'no gesture: it does not build in place');
+    assert.equal(S.started, false);
+    assert.equal(await S.ready, true, 'ready resolves when the steps are done');
+    assert.equal(made.length, 1); assert.equal(S.started, true);
+    navigator.userActivation.isActive = true;
+    assert.equal(S.ensure(), true); assert.equal(resumed.length, 1, 'the gesture only resumes it');
+    assert.equal(made.length, 1, 'no second context');
+  } finally {
+    globalThis.window = saved.window;
+    if (saved.navigator) Object.defineProperty(globalThis, 'navigator', saved.navigator); else delete globalThis.navigator;
+  }
+});
+
+test('ready keeps its deadline when idle time never comes (every frame busy): the steps fall back to timers, ready within 1.5 s', async () => {
+  const made = [], asked = [];
+  const Fake = function () { const c = fakeContext(); c.state = 'suspended'; c.resume = () => Promise.resolve(); made.push(c); return c; };
+  const saved = {window: globalThis.window, ric: globalThis.requestIdleCallback, navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator')};
+  globalThis.window = {AudioContext: Fake, addEventListener() {}};
+  globalThis.requestIdleCallback = (f) => { asked.push(f); return 0; };      // a page with no idle time at all: never called
+  Object.defineProperty(globalThis, 'navigator', {value: {userActivation: {isActive: false}}, configurable: true});
+  try {
+    const noHalls = {stats: {}, want() {}, get: () => null, free() {}, room: null, roomBig: null};      // the halls have not come from the worker
+    const S = createSound({bank: noHalls}), t0 = Date.now();
+    S.ensure();
+    assert.equal(await Promise.race([S.ready, new Promise(r => setTimeout(() => r('late'), 1500))]), true, 'ready by its deadline, not by idle time');
+    assert.ok(Date.now() - t0 < 1500 && asked.length >= 1, `${Date.now() - t0} ms, ${asked.length} idle requests never answered`);
+    assert.equal(S.started, true, 'the graph plays without the halls; they join when they come');
+  } finally {
+    globalThis.window = saved.window; if (saved.ric) globalThis.requestIdleCallback = saved.ric; else delete globalThis.requestIdleCallback;
+    if (saved.navigator) Object.defineProperty(globalThis, 'navigator', saved.navigator); else delete globalThis.navigator;
+  }
 });

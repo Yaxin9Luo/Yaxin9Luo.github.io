@@ -20,11 +20,15 @@ import {meritStandin, META_STANDIN} from './ui/camp-data.js';
 import {CODEX} from './ui/codex-data.js';
 import {portrait, warm} from './ui/portraits.js';
 import {newCard, startCard, stepCard, cardShowing, cardQuiet} from './ui/duelcard.js';
+import {testRunFrom, prepare} from './ui/testrun.js';
 import {spoilPic, warmSpoil, spoilMarkHTML} from './ui/spoil-pictures.js';
 import * as N from './ui/names.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+/** ?boss=…: a developer's test run straight to a stage-final boss (ui/testrun.js). It reads the player's record but writes nothing. */
+const testRun = testRunFrom(params);
+let preparing = false;      // a staged run's clock waits for its art (ui/testrun.js prepare)
 const store = {get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } }};
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -83,6 +87,9 @@ const COPY = {
     reachNear: words => `Close: ${words}`, reachFar: px => `Shoots ${px} px`, reachTip: 'reach', mounts: r => r < .9 ? 'under a mount\'s length' : r < 1.1 ? 'a mount\'s length' : r < 1.35 ? 'a little over a mount\'s length' : r < 1.65 ? 'a mount and a half' : `${(Math.round(r * 2) / 2)} mounts' length`,
     afflict: {afoot: ['Unhorsed', 'no spring'], held: ['Held', 'cannot move'], bleed: ['Bleeding', 'ride over an antidote'], dizzy: ['Soul lost', 'no spring'], dazzled: ['Dazzled', 'warnings hard to see'], weak: ['Plague ground', 'treasures weaker']},
     weakBy: n => `treasures ${n}% weaker`, bleedBy: n => `${n}/s · find an antidote`,
+    testEnd: 'A test run: no merit, nothing saved, no codex pages.',
+    lightBroken: 'his light breaks: all you lost comes back', bossTaken: name => `${name} is bound and taken away by Zhunti`,
+    redSwallow: 'The red light swallows', redSwallowSub: 'shots and treasures that fly into it are lost: strike from outside it',
     lightTaken: el => `Kong Xuan's light takes your ${el} treasures`, lightBack: el => `Your ${el} treasures return`, takenFor: n => `taken by Kong Xuan's light, back in ${n} s`,
     bleedCut: 'The blood-dissolving blade: you bleed', bleedHint: 'ride over an antidote',  bleedWhere: n => `ride over one of the ${n} antidotes: the jade arrows lead to them`, cured: 'The bleeding stops', soulLost: 'The yellow breath: souls lost', glare: 'The golden crown blazes: warnings are hard to see',
     stone: name => `${name} turns to stone`, wind: name => `${name} turns to a clear wind`, burrow: name => `${name} goes under the earth`, dazzle: 'Sun needles: you are dazzled', antidote: 'Antidote',
@@ -140,6 +147,9 @@ const COPY = {
     reachNear: words => `近身 · ${words}`, reachFar: px => `远射 · ${px} 像素`, reachTip: '攻击距离', mounts: r => r < .9 ? '不到一马身' : r < 1.1 ? '一马身' : r < 1.35 ? '一马身多' : r < 1.65 ? '一个半马身' : `${Math.round(r * 2) / 2} 马身`,
     afflict: {afoot: ['落马', '不能腾跃'], held: ['被擒', '不能移动'], bleed: ['失血', '骑过解药'], dizzy: ['失魂', '不能腾跃'], dazzled: ['目眩', '预警难辨'], weak: ['瘟疫', '法宝减弱']},
     weakBy: n => `法宝减弱 ${n}%`, bleedBy: n => `${n}/秒 · 寻解药`,
+    testEnd: '测试局：不计功勋，不存档，不开图鉴。',
+    lightBroken: '神光已破，收去的法宝尽归', bossTaken: name => `${name}被准提道人收去`,
+    redSwallow: '红光吞宝', redSwallowSub: '射入红光的箭与法宝都被吞去：从光外打他',
     lightTaken: el => `五色神光收去${el}系法宝`, lightBack: el => `${el}系法宝归来`, takenFor: n => `被孔宣的五色神光收去，${n} 秒后归还`,
     bleedCut: '化血神刀：血流不止', bleedHint: '骑过解药即止', bleedWhere: n => `骑过${n}剂解药之一即止，青玉箭头指路`, cured: '血已止住', soulLost: '黄气喷出：兵将失魂', glare: '金霞冠放光：预警难辨',
     stone: name => `${name}化为顽石`, wind: name => `${name}化清风而去`, burrow: name => `${name}遁入地下`, dazzle: '太阳神针：双目难睁', antidote: '解药',
@@ -199,7 +209,7 @@ const FALL = {scale: .35, hold: .6, ease: .5};
 let fallAt = -1, hurtFlash = 0, toneAt = -1;
 const audio = createAudio();
 // the campaign's chrome: bars over the bosses, the timeline, the record between runs, the scroll case before a run
-const metaStore = createMetaStore((() => { try { return localStorage; } catch { return {getItem: () => null, setItem: () => { throw new Error('no storage'); }}; } })());
+const metaStore = createMetaStore((() => { try { return testRun ? {getItem: k => localStorage.getItem(k), setItem: () => {}} : localStorage; } catch { return {getItem: () => null, setItem: () => { throw new Error('no storage'); }}; } })());      // a test run reads the record and saves nothing
 const bars = createBars({canvas: $('marks'), top: $('bossbar')});
 let timeline = null, camp = null, cp = null;
 const fullRun = !params.has('m1');
@@ -436,7 +446,7 @@ function arrival(e, last) {
     (a stretch, a march, a boss's arrival, the guard). One at a time; a newer one replaces it. */
 let heraldUntil = 0;
 /** The words of a boss's phase where the design names them (SPEC-CAMPAIGN 1.4a); none otherwise. */
-const PHASE_WORDS = {wenzhong: [{zh: '太师出征', en: 'The Grand Preceptor Rides Out'}, {zh: '雷部', en: 'The Thunder Ministry'}, {zh: '绝龙岭', en: 'The Dragon-ending Ridge'}], zhouwang: [{zh: '午门亲征', en: 'He rides out of the Meridian Gate'}, {zh: '困在垓心', en: 'Hemmed in at the heart of the ring'}, {zh: '气力难撑', en: 'His strength fails him'}]};
+const PHASE_WORDS = {kongxuan: [{zh: '金鸡岭', en: 'The Golden Rooster Ridge'}, {zh: '五色神光', en: 'The Five-coloured Light'}, {zh: '孔雀现形', en: 'The Peacock Revealed'}], wenzhong: [{zh: '太师出征', en: 'The Grand Preceptor Rides Out'}, {zh: '雷部', en: 'The Thunder Ministry'}, {zh: '绝龙岭', en: 'The Dragon-ending Ridge'}], zhouwang: [{zh: '午门亲征', en: 'He rides out of the Meridian Gate'}, {zh: '困在垓心', en: 'Hemmed in at the heart of the ring'}, {zh: '气力难撑', en: 'His strength fails him'}]};
 const phaseWords = (kind, n) => { const w = PHASE_WORDS[kind] && PHASE_WORDS[kind][n]; return w ? w[lang] : ''; };
 const heralds = [];
 /** Several great moments can come in one step (纣王 arrives as the guard changes; a boss arrives as a stretch begins):
@@ -501,7 +511,7 @@ function bossDown(e) {
   const tier = e.tier || '', n = nameOf(sim, e.kind, lang);
   runLog.down.push({kind: e.kind, tier, t: game.t});
   if (tier === 'final') herald(t.finalKicker, n.name, t.zhouEnd, 'final');
-  else if (tier === 'big') banner(t.bossDown(n.name), false, '', true);
+  else if (tier === 'big') banner(e.id === duelPage.takenId ? t.bossTaken(n.name) : t.bossDown(n.name), false, '', true);      // 孔宣 is bound and carried off, not killed
   else if (tier === 'small') banner(t.smallDown(n.name), false, '', true);
 }
 let freshSign = null;
@@ -519,19 +529,39 @@ function cardBeat(moment) {
   if (moment === 'clear') document.documentElement.classList.remove('duel-bar-wait');
   for (const m of [audio, art]) if (m && typeof m.duelCard === 'function') { try { m.duelCard(moment, duelPage.kind); } catch (err) { console.warn('duelCard', err); } }
 }
-function duelBegin(e) {
-  duelPage = {...newDuel(), id: e.id, kind: e.kind, card: startCard(newCard()), lastGT: game.t, lastNow: performance.now()};
-  const c = $('duelcard'); if (!c) return;
-  const n = nameOf(sim, e.kind, lang), r = rowOf('foe', e.kind), title = r && r.title ? r.title[lang] || r.title.en : n.title, url = portrait(e.kind, 'full') || portrait(e.kind);
-  const img = c.querySelector('.dfig img'); img.hidden = !url; if (url) img.src = url; else img.removeAttribute('src');
+/** The duel card's words and figure, filled while it is still hidden: ahead of him (when the next boss is a duel's, with his
+    portraits; at a staged start), so the frame he lands in only shows it (render-spike's profile: 5-14 ms of forced layout
+    and text in that frame). Filled again only if the kind or the language changed. */
+let cardFor = '';
+function fillCard(kind) {
+  const c = $('duelcard'); if (!c || !kind) return;
+  const stretch = game && game.campaign ? game.campaign.stretch : cp ? cp.stretch : 0, key = `${kind}|${lang}|${stretch}`;
+  if (key === cardFor) return; cardFor = key;
+  const n = nameOf(sim, kind, lang), r = rowOf('foe', kind), title = r && r.title ? r.title[lang] || r.title.en : n.title, url = portrait(kind, 'full') || portrait(kind);
+  const img = c.querySelector('.dfig img'); img.hidden = !url;
+  if (url) { if (img.getAttribute('src') !== url) { img.src = url; if (img.decode) img.decode().catch(() => {}); } } else img.removeAttribute('src');      // decoded before he lands
   c.querySelector('.dfig b').textContent = n.zhName[0]; c.querySelector('.dseal').textContent = n.zhName[0];
-  const where = cp ? stretchName(cp.stretch) : '';
+  const where = stretchName(stretch);
   c.querySelector('.kicker').innerHTML = esc(t.duelKicker) + (where ? ` · <b>${esc(lang === 'en' ? where.toUpperCase() : where)}</b>` : '');
   c.querySelector('strong').textContent = n.name; c.querySelector('.title').textContent = title || '';
-  c.hidden = true; void c.offsetWidth; c.hidden = false;
-  // its animations run on the card's own clock, set each frame (not the wall clock: see ui/duelcard.js)
-  duelPage.anims = c.getAnimations ? c.getAnimations({subtree: true}) : []; for (const a of duelPage.anims) { a.pause(); a.currentTime = 0; }
+}
+function duelBegin(e) {
+  duelPage = {...newDuel(), id: e.id, kind: e.kind, card: startCard(newCard()), lastGT: game.t, lastNow: performance.now(), animsDue: 2};
+  const c = $('duelcard'); if (!c) return;
+  fillCard(e.kind);      // already done ahead in a real run: nothing to write now
+  // shown, not toggled: the card is hidden between duels, so its CSS animations start afresh as it shows. They are put on the
+  // card's own clock (ui/duelcard.js) a frame later, when its styles are already worked out: no forced layout in this frame
+  if (!c.hidden) for (const a of c.getAnimations ? c.getAnimations({subtree: true}) : []) a.currentTime = 0;
+  c.hidden = false;
   document.documentElement.classList.add('duel-card', 'duel-bar-wait');      // his bar comes in as the card clears: before, it cut across his crown
+}
+/** Treasures 孔宣's light took come back: those coming back together (a stagger breaks his light and returns them all)
+    share one banner, 「火、金系法宝归来」, under the reason when it was his stagger. */
+function lightBack(e) {
+  const el = t.elements[e.element] || e.element, sub = game.t - (duelPage.brokeAt ?? -9) < .5 ? t.lightBroken : '';
+  const q = banners.find(b => b.back);
+  if (q) { if (!q.back.includes(el)) q.back.push(el); q.text = t.lightBack(q.back.join(lang === 'zh' ? '、' : ' and ')); if (sub) q.sub = sub; return; }
+  banner(t.lightBack(el), false, sub); const b = banners.find(x => x.text === t.lightBack(el)); if (b) b.back = [el];
 }
 function duelEnd(e) {
   duelPage.fallId = 0; duelPage.id = 0;
@@ -547,7 +577,10 @@ function duelHud(playing) {
   const card = duelPage.card, moved = !!game && game.t !== duelPage.lastGT, dtCard = (now - (duelPage.lastNow || now)) / 1000;
   duelPage.lastGT = game ? game.t : 0; duelPage.lastNow = now;
   for (const m of stepCard(card, {dt: dtCard, moved, offer: !!game && game.phase === 'offer', playing: mode === 'play', held: duelPage.held})) cardBeat(m);
-  if (cardShowing(card)) { for (const a of duelPage.anims) if (a.currentTime !== card.t) a.currentTime = card.t; }
+  if (cardShowing(card)) {
+    if (duelPage.animsDue && !--duelPage.animsDue) { const c = $('duelcard'); duelPage.anims = c && c.getAnimations ? c.getAnimations({subtree: true}) : []; for (const a of duelPage.anims) a.pause(); }      // the frame after he lands
+    for (const a of duelPage.anims) if (a.currentTime !== card.t) a.currentTime = card.t;
+  }
   else if (root.classList.contains('duel-card') && !duelPage.held) { root.classList.remove('duel-card', 'duel-bar-wait'); const c = $('duelcard'); if (c) c.hidden = true; duelPage.anims = []; }
   if (!playing) { const c = $('duelcard'); if (c && !c.hidden) c.hidden = true; root.classList.remove('duel-card', 'duel-bar-wait'); }
   const tm = $('timer'); if (tm) tm.classList.toggle('held', !!d);
@@ -607,7 +640,7 @@ function handle(e) {
     case 'rankUp': { const r = rowOf('troop', e.troop); if (r && e.rank < 5) audio.take(r.element); freshSign = e.troop; buildKey = ''; break; }
     case 'blessed': { const r = rowOf('troop', e.troop); if (r) { payoff(t.blessedHost(r.name[lang] || r.name.en)); audio.evolve(r.element); } freshSign = e.troop; buildKey = ''; break; }
     case 'encircle': banner(t.encircled, true); audio.encircle(); break;
-    case 'warn': audio.warn(); break;
+    case 'warn': audio.warn(); if (e.kind === 'redSwallow' && !duelPage.redTold) { duelPage.redTold = true; banner(t.redSwallow, true, t.redSwallowSub, true); } break;      // 孔宣's red light: said once a duel, the first time (why the shots vanish)
     case 'hurt': {      // the one thing that shakes the view: the push comes from where the blow came
       hurtFlash = 1; audio.hurt();
       const dx = h.x - (e.fromX ?? h.x), dy = h.y - (e.fromY ?? h.y), d = Math.hypot(dx, dy) || 1;
@@ -637,7 +670,7 @@ function handle(e) {
     case 'duelPhase': case 'arena': if (e.id === duelPage.id && e.phase !== duelPage.phase) { duelPage.phase = e.phase; duelPage.turn = true; } break;
     case 'shrug': if (e.id === barWho) duelPage.shrugUntil = performance.now() + 900; break;
     case 'poiseReady': duelPage.immuneMax = 0; break;
-    case 'duelFall': duelPage.fallId = e.id; framing.fall = {x: e.x, y: e.y}; break;
+    case 'duelFall': duelPage.fallId = e.id; { const st = $('bossbar') && $('bossbar').querySelector('.bfallen'); if (st) st.textContent = e.how === 'taken' ? '收' : '败'; } framing.fall = {x: e.x, y: e.y}; break;
     case 'duelEnd': duelEnd(e); break;
     case 'spoil': spoilTaken(e); break;
     // the finale (SPEC-CAMPAIGN 1.16): the last of everything, said and counted so the player sees the host is finite
@@ -656,14 +689,15 @@ function handle(e) {
       payoff(t.lastGuard, t.lastGuardSub(left.join(lang === 'zh' ? '、' : ', '), left.length)); break; }      // short enough to read mid-fight: names only for two or fewer
     // the rest of the run (SPEC-CAMPAIGN 1.11): what the bosses do to the hero, said once, plainly; the strip keeps the time
     case 'lightTaken': banner(t.lightTaken(t.elements[e.element] || e.element), true, '', true); buildKey = ''; audio.refuse(); break;
-    case 'lightReturned': banner(t.lightBack(t.elements[e.element] || e.element), false); buildKey = ''; break;
+    case 'lightReturned': lightBack(e); buildKey = ''; break;
+    case 'stagger': if (game.lightTaken && Object.keys(game.lightTaken).length) duelPage.brokeAt = game.t; break;      // his light breaks: what it took comes back next step
     case 'held': banner((t.held[e.how] || t.afflict.held[0]), true, t.afflict.held[1], true); break;
     case 'bleed': { const n = game.pickups.filter(p => !p.dead && p.kind === 'antidote').length; banner(t.bleedCut, true, n ? t.bleedWhere(n) : t.bleedHint, true); break; }
     case 'cured': banner(t.cured, false); break;
     case 'soulLost': banner(t.soulLost, true); break;
     case 'glare': banner(t.glare, true); break;
     case 'dazzle': banner(t.dazzle, true); break;
-    case 'transform': { const u = game.foes.find(f => f.id === e.id); if (u) banner((e.form === 'wind' ? t.wind : t.stone)(nameOf(sim, u.kind, lang).name), true, '', false, false, e.id); break; }
+    case 'transform': { const u = game.foes.find(f => f.id === e.id), say = {stone: t.stone, wind: t.wind}[e.form || 'stone']; if (u && say) banner(say(nameOf(sim, u.kind, lang).name), true, '', false, false, e.id); break; }      // a form with no words of its own (孔宣's peacock: his phase's banner names it) says nothing
     case 'burrow': { const u = game.foes.find(f => f.id === e.id); if (u) banner(t.burrow(nameOf(sim, u.kind, lang).name), true, '', false, false, e.id); break; }
     default: break;
   }
@@ -798,7 +832,7 @@ function hud() {
   finaleHud((mode === 'play' || mode === 'paused') && endAt !== Infinity);
   duelHud((mode === 'play' || mode === 'paused') && endAt !== Infinity);
   afflictions(h, (mode === 'play' || mode === 'paused') && endAt !== Infinity && game.phase !== 'lost' && h.hp > 0);      // gone when he falls, as the antidote pointers are
-  if (cp && cp.next && cp.next.kind && cp.next.t - (cp.clock ?? game.t) < 25) { warm(cp.next.kind); if ((rowOf('foe', cp.next.kind) || {}).duel) warm(cp.next.kind, 'full'); warmFigure(cp.next.kind); warmSpoil(spoilOfKind(cp.next.kind)); }      // his herald's portrait and his figure's images, before he comes
+  if (cp && cp.next && cp.next.kind && cp.next.t - (cp.clock ?? game.t) < 25) { warm(cp.next.kind); if ((rowOf('foe', cp.next.kind) || {}).duel) { warm(cp.next.kind, 'full'); fillCard(cp.next.kind); } warmFigure(cp.next.kind); if (bars.warmBox) bars.warmBox(art, cp.next.kind); warmSpoil(spoilOfKind(cp.next.kind)); }      // his herald's portrait and his figure's images, before he comes
   const b = game.build, gens = b.generals || [], lt = game.lightTaken || {}, bk = `${lang}|${Object.keys(lt).map(k => lt[k] > game.t ? k + Math.ceil(lt[k] - game.t) : '').join('')}|${b.weapon ? b.weapon.id + b.weapon.level + (b.weapon.evolved ? 'e' : '') : ''}|${b.treasures.map(e => e.id + e.level + (e.evolved ? 'e' : '')).join()}|${b.arts.map(e => e.id + e.level).join()}|${b.troops.map(e => e.id + e.level + 'r' + rankOfEntry(e)).join()}|${gens.map(e => e.id + e.level + (e.trueForm ? 'f' : '') + 'a' + Math.ceil(awayOf(e))).join()}|${b.formation ? b.formation.id + b.formation.level : ''}|${(b.resonance || []).join()}|${(b.spoils || []).map(x => x.id).join()}`;
   if (bk !== buildKey) { buildKey = bk; renderBuild(); }
 
@@ -1037,18 +1071,18 @@ function showEnd() {
   settle();
   const won = game.phase === 'won', s = game.stats, C = campaignTable(sim);
   const why = (runLog.meritParts || []).filter(p => p.x != null ? Math.abs(p.x - 1) > 1e-6 : p.merit > 0).map(p => p.why === 'tier' || p.why === 'rank' ? `<li><span>${t.meritWhy[p.why](p.x)}</span><b></b></li>` : `<li><span>${t.meritWhy[p.why] ? t.meritWhy[p.why](p.n, (sim.MERIT && sim.MERIT.time) || 30) : p.why}</span><b>+${p.merit}</b></li>`).join('');
-  const pages = runLog.fresh.filter(([k, id]) => CODEX[k] && CODEX[k][id]).length;      // codex pages this run opened
+  const pages = testRun ? 0 : runLog.fresh.filter(([k, id]) => CODEX[k] && CODEX[k][id]).length;      // codex pages this run opened (a test run opens none: nothing of it is saved)
   const opened = [pages ? t.newCodex(pages) : '', runLog.tierOpened ? t.newTier(runLog.tierOpened.name[lang] || runLog.tierOpened.name.en) : ''].filter(Boolean);
   const downMarks = runLog.down.filter(d => d.tier && d.tier !== 'elite').map(d => `<span class="dn">${esc(nameOf(sim, d.kind, lang).name)} · ${shortClock(d.t)}</span>`).join('');
   const m1 = won && !fullRun && runLog.down.some(d => d.kind === 'wenzhong');
-  sheet(`<i class="endseal${won ? '' : ' lost'}" aria-hidden="true">${won ? '捷' : '败'}</i><p class="eyebrow">${t.name}</p><h2>${won ? (runLog.down.some(d => d.tier === 'final') ? t.zhouEnd : t.won) : t.lost}</h2>${m1 ? `<p class="note">${t.m1End}</p>` : ''}
+  sheet(`<i class="endseal${won ? '' : ' lost'}" aria-hidden="true">${won ? '捷' : '败'}</i><p class="eyebrow">${t.name}</p><h2>${won ? (runLog.down.some(d => d.tier === 'final') ? t.zhouEnd : t.won) : t.lost}</h2>${m1 ? `<p class="note">${t.m1End}</p>` : ''}${testRun ? `<p class="note">${t.testEnd}</p>` : ''}
     <div class="figures"><div><b>${clock(s.time || game.t)}</b><span>${t.time}</span></div><div><b>${game.hero.level}</b><span>${t.level}</span></div><div><b>${(s.kills || 0).toLocaleString('en-US')}</b><span>${t.kills}</span></div><div class="merit-fig"><b>+${(runLog.meritTotal || 0).toLocaleString('en-US')}</b><span>${t.meritEarned}</span></div></div>
     <div class="end-cols"><section><h3>${t.meritEarned}</h3><ul class="why">${why}<li class="sum"><span>${t.meritTotal}</span><b>${(runLog.meritTotal || 0).toLocaleString('en-US')}</b></li></ul>${runLog.meritStandin ? `<p class="note small">${t.meritStandin}</p>` : ''}</section>
     <section><h3>${t.howFar}</h3><div class="timeline end-line"><div class="tl-track">${timelineHTML(C, lang, {end: s.time || game.t})}</div></div><p class="downs">${downMarks}</p>
     <h3>${t.spoilsEnd}</h3>${runLog.spoils.length ? `<ul class="spoils-end">${runLog.spoils.map(x => { const r = rowOf('spoil', x.id); return r ? `<li><i class="sign spoil${spoilPic(x.id) ? ' pic' : ''}" aria-hidden="true">${spoilMarkHTML(x.id, esc)}</i><span><b>${esc(r.name[lang] || r.name.en)}</b><em>${esc(t.spoilFrom(nameOf(sim, x.from, lang).name))} · ${shortClock(x.t)}</em></span></li>` : ''; }).join('')}</ul>` : `<p class="opened">${t.noSpoils}</p>`}
     <h3>${t.newlyOpen}</h3><p class="opened">${opened.length ? opened.map(esc).join(' · ') : t.nothingNew}</p></section></div>
     <h3>${t.work}</h3>${rankedHTML()}
-    <div class="actions"><button class="go" data-do="begin">${t.again}</button><button class="plain" data-do="same">${t.sameSeed(seed)}</button><button class="plain" data-do="camp">${t.toCamp}</button></div>`, 'end');
+    <div class="actions"><button class="go" data-do="begin">${t.again}</button><button class="plain" data-do="same">${t.sameSeed(seed)}</button>${testRun ? '' : `<button class="plain" data-do="camp">${t.toCamp}</button>`}</div>`, 'end');
   focusGo();
 }
 /** Back to the scroll case: from the end sheet, or by leaving a run (which then earns nothing). */
@@ -1104,6 +1138,7 @@ async function begin(sameSeed) {
   audio.ensure();
   if (used) seed = sameSeed === true ? seed : +params.get('seed') || newSeed();
   game = sim.createGame(seed, runOptions());
+  if (testRun && sim.stageBoss) { sim.stageBoss(game, testRun.boss, testRun.build); if ((rowOf('foe', testRun.boss) || {}).duel) fillCard(testRun.boss); }      // the rules lay his field, the clock and the build, 5 s before he comes
   if (used) {
     if (art.reset) art.reset();
     else { starting = true; try { art = await artMod.loadArt({}); art.setView({width: W, height: H, dpr}); } finally { starting = false; } }
@@ -1115,6 +1150,10 @@ async function begin(sameSeed) {
   edge.dash = edge.reroll = false; edge.pick = edge.banish = null;
   look.x = look.y = look.vx = look.vy = 0; north.y = north.v = 0;
   if (bench) benchSetup();
+  if (testRun) {      // the staged run's clock waits until his scene and arena are on the GPU (frames keep drawing meanwhile)
+    const g0 = game; preparing = true; document.documentElement.classList.add('test-preparing');
+    prepare(art, game, undefined, audio).then(how => { if (game !== g0) return; preparing = false; document.documentElement.classList.remove('test-preparing'); hook.prepared = how; });
+  }
   mode = 'play'; hideSheet(true); hudKey = buildKey = offerKey = ''; focusGame();      // at once: the first offer opens on this frame and nothing may lie over it
   last = performance.now(); acc = 0;
 }
@@ -1123,6 +1162,7 @@ function runOptions() { const o = camp ? camp.options() : {}; if (!fullRun) o.un
 /** The run is over: its merit is added to the record and saved, with the codex pages it opened. Nothing is saved before this. */
 function settle() {
   if (runLog.saved) return; runLog.saved = true;
+  if (testRun) { runLog.meritParts = []; runLog.meritTotal = 0; runLog.meritStandin = false; return; }      // a test run earns and opens nothing
   const m = metaStore.meta, M = sim.META || META_STANDIN;
   let parts = game.stats.meritParts || null, total = runLog.merit ?? game.stats.merit ?? null, standin = false;
   if (total == null) {      // the rules give no merit yet: the page's stand-in, with the tier's and the ranks' share
@@ -1213,7 +1253,8 @@ function frame(now) {
   // a hold that does not end is a fault in the effects, not a held frame: never more than HOLD_MAX in a row
   heldFor = frozen ? heldFor + dt : 0; if (heldFor > HOLD_MAX) frozen = false;
   if (mode === 'play' && game.phase === 'fight' && performance.now() < spoilHoldUntil) frozen = true;      // the spoil's held moment (its own length, not HOLD_MAX)
-  if (mode === 'play' && !hook.hold && !frozen) {
+  if (mode === 'play' && testRun && testRun.god && game.hero.hp > 0) game.hero.hp = game.hero.maxHp;      // ?god=1: the hero cannot fall
+  if (mode === 'play' && !hook.hold && !frozen && !preparing) {
     acc += simDt;
     if (stopped && (edge.pick != null || edge.reroll || edge.banish != null)) acc = Math.max(acc, STEP);      // a pick is taken on this frame
     let first = true;
@@ -1223,7 +1264,7 @@ function frame(now) {
       const couldDash = (game.hero.dashCd || 0) <= 0;
       sim.step(game, input, STEP);
       acc -= STEP;
-      if (game.events.length) { const ms = game.events.find(e => e.type === 'meishan'); if (ms) finale.quiet = new Set([ms.id, ...(ms.demons || []).map(d => d.id)]); const db = game.events.find(e => e.type === 'duelBegin'); if (db) { finale.quiet.add(db.id); startCard(duelPage.card); } for (const e of game.events) { art.onEvent(e, game); handle(e); if (perf.on && frameEvents.length < 12) frameEvents.push(e.type); } game.events.length = 0; }
+      if (game.events.length) { const ms = game.events.find(e => e.type === 'meishan'); if (ms) finale.quiet = new Set([ms.id, ...(ms.demons || []).map(d => d.id)]); const db = game.events.find(e => e.type === 'duelBegin'); if (db) { finale.quiet.add(db.id); startCard(duelPage.card); } const df = game.events.find(e => e.type === 'duelFall'); if (df && df.how === 'taken') duelPage.takenId = df.id; for (const e of game.events) { art.onEvent(e, game); handle(e); if (perf.on && frameEvents.length < 12) frameEvents.push(e.type); } game.events.length = 0; }
       if (input.dash && !couldDash && game.phase === 'fight' && !bench) { const el = $('dash'); el.classList.remove('short'); void el.offsetWidth; el.classList.add('short'); audio.refuse(); }
       if (ended() && !endAt) endAt = performance.now() + 1000;
     }
@@ -1271,6 +1312,7 @@ const hook = window.__muye = {get game() { return game; }, get mode() { return m
 (async function start() {
   const t0 = performance.now();
   setLang(lang);      // the title sheet, at once
+  if (testRun) document.documentElement.classList.add('test-run');
   try {
     if (!ctx) throw new Error('this browser gave no 2D canvas');
     [sim, artMod] = await Promise.all([loadModule('sim', ['createGame', 'step', 'CONTENT']), loadModule('art', ['loadArt'])]);
@@ -1291,5 +1333,5 @@ const hook = window.__muye = {get game() { return game; }, get mode() { return m
   hook.ready = Math.round(performance.now() - t0) || 1;
   last = performance.now();
   requestAnimationFrame(frame);
-  if (bench || load.queued) begin();
+  if (bench || load.queued || testRun) begin();      // a test run skips the title and the camp
 })();

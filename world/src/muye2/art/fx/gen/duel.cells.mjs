@@ -9,6 +9,11 @@
 //   dedge          flat along +x: a lane warned, restrained: the two gold-ruled edges with small ticks inward, nothing between
 //   dedge0         flat along +x: a lane waiting its turn: thin gold edges and closed ends only
 //   dveil          flat along +x: a waiting lane veiled: a broad soft ink wash
+//   klight_{0..4}  flat along +x: 孔宣's five lights (wood fire earth metal water) in mural pigments, gold leaf, element signs
+//   kdome          flat: the floor of the red light that swallows, round him
+//   kveil          upright: the red light standing as a dome he stands inside
+//   keye           a peacock feather's eye
+//   kfeather       along +x: a feather of the peacock's light, five-coloured barbs, the eye at the tip
 //   dband_{0,1}    flat along +x: a band of 绝龙岭's fire warned: lead-white and ochre under-wash, vermilion hairs, heavy gold edges
 //   dring          flat: a circle warned: a ruled gold ring, dry white hairs inside it
 //   dfire          upright: a pillar of fire (通天神火柱): tongues with ox-blood roots, cinnabar bodies, dry gold tips, embers
@@ -70,6 +75,78 @@ export function duel({cell, PAINT, pts, off, part, spline}) {
     // a lane waiting its turn, veiled (the lead: safe ground goes darker as live ground goes lighter): a broad ink wash laid along
     // it in a few loaded passes, soft-edged, the brush lifting at the ends
     for (let k = 0; k < 5; k++) { const d = (k - 2) * 26 + R(-4, 4); st('wash', 'big', pts(t => [1200 * t, d + 3 * Math.sin(t * 6 + k)], 24), {w: R(46, 60), c: PAINT.ink, a: R(.7, .9), pr: [.4, .9, 1, 1, 1, .9, .5]}); }
+  }, 'duel');
+
+  // 孔宣's five lights (五色神光), in their fixed order wood, fire, earth, metal, water (round 2, the lead: gorgeous; the minerals
+  // of a temple mural laid thick, with gold leaf): malachite, vermilion, orpiment, lead white, azurite (ink only as its shadow).
+  // Each a band along +x on the lane's box: a wash of the pigment's deep tone, thick loaded strokes over it nearly covering, a
+  // sheen of lead white, gold-leaf edges and closed ends. And each carries its element's sign along its middle, so the five are
+  // told apart without hue (colour-blind players): wood a sprout, fire a flame, earth a square, metal a ring, water a wave
+  const LIGHTS = [
+    {hue: 'malachite', mark: 'leadWhite', sign: 'sprout'},
+    {hue: 'vermilion', mark: 'leadWhite', sign: 'flame'},
+    {hue: 'orpiment', mark: 'ink', sign: 'square'},
+    {hue: 'leadWhite', mark: 'ink', sign: 'ring'},
+    {hue: 'azurite', mark: 'leadWhite', sign: 'wave', shadow: true}];
+  const SIGN = {
+    sprout: (st, x, c) => { st('pigment', 'line', [[x, 22], [x, -22]], {w: 5, c, pr: [1, 1, .6]}); for (const s2 of [-1, 1]) st('pigment', 'big', [[x, 2], [x + s2 * 12, -8], [x + s2 * 16, -16]], {w: 5, c, pr: [1, .8, .2]}); },
+    flame: (st, x, c) => { st('pigment', 'big', [[x - 14, 18], [x - 4, -4], [x + 2, -24]], {w: 6, c, pr: [1, .9, .2]}); st('pigment', 'big', [[x + 14, 18], [x + 4, -2], [x + 2, -24]], {w: 6, c, pr: [1, .9, .2]}); },
+    square: (st, x, c) => st('pigment', 'line', [[x - 15, -15], [x + 15, -15], [x + 15, 15], [x - 15, 15], [x - 15, -15]], {w: 5, c, pr: [1, 1, 1, 1, 1]}),
+    ring: (st, x, c) => st('pigment', 'line', pts(t => [x + Math.cos(t * TAU) * 17, Math.sin(t * TAU) * 17], 18), {w: 5, c, pr: [1, 1, 1, 1]}),
+    wave: (st, x, c) => st('pigment', 'line', pts(t => [x - 26 + 52 * t, 9 * Math.sin(t * TAU * 1.5)], 14), {w: 5, c, pr: [1, 1, 1, .8]})};
+  // (round 3, the lead: feather matter, not a filled tile) each light is a feather laid along the lane: a gold-leaf shaft down
+  // its middle, long barbs leaving it and sweeping toward the tip, loaded at the shaft and running out dry at the edges so the
+  // night shows through at the sides, the ends broken; its element's sign in gold along the shaft, an eye at the tip
+  LIGHTS.forEach((L, v) => cell(`klight_${v}`, [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    if (L.shadow) for (let k = 0; k < 40; k++) { const x = R(20, 1160); st('chalk', 'drag', [[x, 8], [x + 40, 60]], {w: R(6, 10), c: PAINT.ink, a: .5, pr: [1, .6, .2]}); }
+    for (let x = 6; x < 1180; x += 9) for (const s2 of [-1, 1]) { const end = Math.min(1, (1180 - x) / 160, (x + 40) / 120), L2 = R(70, 96) * (.55 + .45 * end), a2 = R(.42, .6), c = PAINT[L.hue];
+      const p0 = [x, s2 * 3], p1 = [x + L2 * Math.cos(a2) * .45, s2 * L2 * Math.sin(a2) * .5 + s2 * 6], p2 = [x + L2 * Math.cos(a2), s2 * (L2 * Math.sin(a2) + 14 + R(-4, 4))];
+      st('pigment', 'big', [p0, p1, p2], {w: R(5, 8), c, a: R(.85, 1), pr: [1, .9, .55, .2]});
+      if (R(0, 1) < .35) st('chalk', 'drag', [p1, [p2[0] + R(4, 14), p2[1] + s2 * R(4, 12)]], {w: R(2, 4), c, a: R(.5, .8), pr: [.8, .3]}); }
+    // the sheen: a few barbs catching the light
+    for (let k = 0; k < 26; k++) { const x = R(40, 1120), s2 = k % 2 ? 1 : -1; st('chalk', 'drag', [[x, s2 * 6], [x + 30, s2 * 34]], {w: R(2, 3.5), c: PAINT[v === 3 ? 'goldLeaf' : 'leadWhite'], a: R(.45, .75), pr: [.5, 1, .2]}); }
+    st('pigment', 'line', pts(t => [-4 + 1170 * t, 1.5 * Math.sin(t * 7)], 40), {w: 5.5, c: PAINT.goldLeaf, pr: [.6, 1, 1, 1, .95, .9, .8, .6, .35]});
+    for (let x = 120; x < 1120; x += 150) SIGN[L.sign](st, x, PAINT[L.mark]);
+    // the eye at the tip: the hue round a gold ring and an azurite heart (on the azurite light, a malachite heart)
+    st('pigment', 'big', pts(t => [1172 + Math.cos(t * TAU) * 18, Math.sin(t * TAU) * 24], 20), {w: 9, c: PAINT.goldLeaf, pr: [1, 1, 1, 1]});
+    st('pigment', 'big', pts(t => [1172 + Math.cos(t * TAU) * 7, Math.sin(t * TAU) * 10], 14), {w: 10, c: PAINT[v === 4 ? 'malachite' : 'azurite'], pr: [1, 1, 1, 1]}); st('pigment', 'big', pts(t => [1172 + Math.cos(t * TAU) * 2, Math.sin(t * TAU) * 3], 8), {w: 5, c: PAINT.ink, pr: [1, 1, 1]});
+  }, 'duel'));
+
+  cell('kdome', [-140, -140, 140, 140], '', (st, {R}) => {
+    // the floor of the red light that swallows, flat round him: vermilion laid round and round, thick at the rim, gold leaf edge
+    st('wash', 'big', pts(t => [Math.cos(t * TAU) * 100, Math.sin(t * TAU) * 100], 40), {w: 60, c: PAINT.vermilion, a: .55, pr: [1, 1, 1, 1]});
+    for (let k = 0; k < 30; k++) { const r = 132 - Math.abs(R(-1, 1) * R(0, 1)) * 70, a0 = R(0, TAU), sp = R(1.4, 3);
+      st('pigment', 'big', pts(t => [Math.cos(a0 + t * sp) * r, Math.sin(a0 + t * sp) * r], 18), {w: R(6, 11), c: PAINT[k % 4 ? 'vermilion' : 'orpiment'], a: R(.7, .95), pr: [.3, 1, .9, .6, .2]}); }
+    st('pigment', 'line', pts(t => [Math.cos(t * TAU) * 134, Math.sin(t * TAU) * 134], 48), {w: 6, c: PAINT.goldLeaf, pr: [1, .95, 1, .95, 1, .95]});
+  }, 'duel');
+
+  cell('kveil', [-150, -220, 150, 10], '', (st, {R}) => {
+    // the red light standing: a dome of vermilion light he stands inside, upright: hairs of light rising from its rim and bowing
+    // over, thick at the rim, thin at the crown (so he shows through), a gold-leaf line along its outline
+    // meridians of a dome seen from a little above: from a point on its rim up over to the crown, the outer ones full, the inner
+    // ones (crossing in front of him) thin
+    for (let k = 0; k < 44; k++) { const u = Math.sign(R(-1, 1)) * Math.pow(R(0, 1), .45), x0 = u * 140, c = k % 5 ? 'vermilion' : 'orpiment';
+      st('pigment', 'big', pts(t => [x0 * Math.cos(t * Math.PI / 2), -200 * Math.sin(t * Math.PI / 2) * (.75 + .25 * Math.sqrt(1 - u * u))], 14), {w: R(4, 9), c: PAINT[c], a: R(.55, .9) * (Math.abs(u) > .7 ? 1 : .22), pr: [1, .85, .55, .3, .1]}); }
+    st('pigment', 'line', pts(t => [Math.cos(Math.PI * t) * 144, -Math.sin(Math.PI * t) * 204], 36), {w: 4.5, c: PAINT.goldLeaf, a: .9, pr: [1, .9, .7, .5, .7, .9, 1]});
+  }, 'duel');
+
+  cell('keye', [-50, -50, 50, 50], '', (st, {R}) => {
+    // a peacock feather's eye: azurite at the heart, a bronze-gold ring, malachite round it, a fringe of gold barbs
+    for (let k = 0; k < 18; k++) { const b = k / 18 * TAU; st('chalk', 'drag', [[Math.cos(b) * 30, Math.sin(b) * 36], [Math.cos(b) * 46, Math.sin(b) * 48]], {w: 3, c: PAINT.goldLeaf, a: .85, pr: [1, .3]}); }
+    st('pigment', 'big', pts(t => [Math.cos(t * TAU) * 26, Math.sin(t * TAU) * 32], 24), {w: 12, c: PAINT.malachite, pr: [1, 1, 1, 1]});
+    st('pigment', 'big', pts(t => [Math.cos(t * TAU) * 15, Math.sin(t * TAU) * 19], 20), {w: 8, c: PAINT.goldLeaf, pr: [1, 1, 1, 1]});
+    st('pigment', 'big', pts(t => [Math.cos(t * TAU) * 6, Math.sin(t * TAU) * 9], 14), {w: 11, c: PAINT.azurite, pr: [1, 1, 1, 1]}); st('pigment', 'big', pts(t => [Math.cos(t * TAU) * 2, Math.sin(t * TAU) * 3], 8), {w: 5, c: PAINT.ink, pr: [1, 1, 1]});
+  }, 'duel');
+
+  cell('kfeather', [-20, -60, 420, 60], 'x', (st, {R}) => {
+    // a feather of the peacock's light along +x: a shaft, barbs swept back in dry strokes of the five colours from root to tip,
+    // and the eye at the tip (ink, malachite, gold)
+    st('pigment', 'line', pts(t => [400 * t, 4 * Math.sin(t * 3)], 20), {w: 3, c: PAINT.goldHi, pr: [1, 1, .8, .4]});
+    const COL = ['malachite', 'vermilion', 'orpiment', 'leadWhite', 'azurite'];
+    for (let k = 0; k < 30; k++) { const x = 20 + k * 12, l = 26 + 14 * Math.sin(k / 30 * Math.PI), c = COL[Math.floor(k / 6)];
+      for (const s2 of [-1, 1]) st('pigment', 'big', [[x, 0], [x - 16, s2 * l * .6], [x - 26, s2 * l * 1.2]], {w: R(5, 8), c: PAINT[c], a: R(.8, .95), pr: [1, .8, .3]}); }
+    st('pigment', 'big', pts(t => [372 + Math.cos(t * TAU) * 22, Math.sin(t * TAU) * 30], 20), {w: 12, c: PAINT.malachite, pr: [1, 1, 1, 1]});
+    st('pigment', 'dab', [[372, 0], [374, -1]], {w: 20, c: PAINT.goldHi, pr: [1, 1]}); st('pigment', 'dab', [[372, 0], [373, 0]], {w: 10, c: PAINT.ink, pr: [1, 1]});
   }, 'duel');
 
   for (let v = 0; v < 2; v++) cell(`dband_${v}`, [-10, -96, 1210, 96], 'x', (st, {R}) => {

@@ -25,7 +25,7 @@ const RING_SCRIPT = [[0.02, 128, 84, 104, 58, 0.5, 0, 0.6, 0.5], [0.12, 60, 84, 
 // water: a soft wet ring with azurite let down thin (the pigment is strong; at full ink it lands as blots)
 const WATER_SCRIPT = [[0.02, 128, 84, 112, 62, 0.6, 0, 0.5, 0.5]].concat([0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = i / 8 * Math.PI * 2; return [0.1 + i * 0.03, 128 + Math.cos(a) * 92, 84 + Math.sin(a) * 50, 26, 12, 0.85, 0.32, 0.6]; }));   // a ring of thin wash along the wetted ring, never a pool
 const BREAK_SCRIPT = [[0.02, 128, 80, 96, 40, 0.55, 0, 0.8], [0.1, 90, 82, 22, 9, 1, 1.3, 0.6], [0.16, 150, 76, 18, 8, 1, 1.1, 0.6], [0.24, 200, 70, 10, 5, 0.9, 1, 0.5], [0.3, 50, 90, 8, 4, 0.9, 0.9, 0.5]];
-export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}, GW = null, onHold = () => {}) {      // GW: the gods' brush sheet (shock rings, splashes, clods), for the spoils
+export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}, GW = null, onHold = () => {}, warm = (im) => ctx.prewarm && ctx.prewarm(im)) {      // warm: an upload ahead of need (index.js spreads them one a frame); GW: the gods' brush sheet (shock rings, splashes, clods), for the spoils
   // The fight stays readable (the lead, after the user's second play, 2026-11-25): an ordinary cast's paint over the figures is
   // counted each frame, and once the frame's ordinary paint passes a few percent of the screen every later stroke is drawn
   // fainter (grow by number, reach and speed; never by thickness and opacity). The great moments are left out of the count.
@@ -183,9 +183,9 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // the spoils' own paintings (generated ink-and-colour, fx/gen/spoils.prep.mjs): one per spoil id, the same the panel and
   // the codex show, plus two parts only the field uses (goldWhip1: one whip of the pair; stone: the rock 袁洪 becomes)
   let SPIC = null;
-  fetch(new URL('../baked/spoils/spoils.json', import.meta.url).href).then((r) => r.json()).then(async (meta) => { const img = {};
+  const spoilsIn = fetch(new URL('../baked/spoils/spoils.json', import.meta.url).href).then((r) => r.json()).then(async (meta) => { const img = {};
     await Promise.all(Object.keys(meta).map(async (n) => { img[n] = await createImageBitmap(await (await fetch(new URL(`../baked/spoils/${n}.webp`, import.meta.url).href)).blob()); }));
-    for (const n of Object.keys(img)) if (ctx.prewarm) ctx.prewarm(img[n]);
+    for (const n of Object.keys(img)) warm(img[n]);
     SPIC = { meta, img }; }).catch(() => {});
   // one painting, pivot at its centre of ink, `len` device px across; (ox, oy): a point of the picture in 0..1 put at (X, Y) instead
   function spic(n, X, Y, rot, len, a, flip = 1, ky = 1, ox = null, oy = null, u0 = 0, u1 = 1) { const bm = SPIC && SPIC.img[n]; if (!bm) return false; if (a <= 0.004 || len <= 0) return true;
@@ -207,8 +207,8 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // the finale's staging (fx/gl/finale.js): the seven of 梅山, the ward, the rout, the gate, the last guard, 纣王's end
   const finale = createFinale({ W, GW, spic, ribbon, veil, ink });
   // the stage-final duels (fx/gl/duel.js), drawn in their own night sheet (gen/duel.cells.mjs)
-  const DW = createWonders('duel'); DW.loaded.then(() => ctx.prewarm && ctx.prewarm(DW.image));
-  const duel = createDuel({ W, GW, DW, spic, veil, kick: onKick, hold: onHold });
+  const DW = createWonders('duel'); const duelIn = DW.loaded.then(() => warm(DW.image));
+  const duel = createDuel({ W, GW, DW, spic, veil, kick: onKick, hold: onHold, prewarm: warm });
   const takes = [], bladeHits = [];      // foes the banner or the five lights took (ghost ink to them, souls up into the light)
   const SPOIL_LIFE = { bite: 0.4, swallow: 0.3, dive: 0.5, ring: 0.5, windfire: 0.55, leap: 0.4, call: 1.4, whips: 0.45, line: 0.35, light: 0.4, flash: 0.6, fan: 0.6, burst: 0.5, banner: 0.6, cloud: 0.5, stone: 2.2 };
   const ease2 = (q) => 1 - (1 - q) * (1 - q), flat = (V) => (V.KY / 0.55) * 0.62;      // a painting laid on the ground: squashed as the ground is
@@ -626,5 +626,7 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // the duel's boss, drawn after the player's side in each layer (index.js calls it: his warnings over the player's effects)
   function duelDraw(V, layer, dt = 0) { if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; if (layer === 'ground') duel.drawGround(c, V, G0, dt); else duel.drawOver(c, V, G0); c.restore(); }
   function drawLast(V) { if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; finale.drawWard(c, V, G0); c.restore(); }
-  return { useTip: (f) => { tipFn = typeof f === 'function' ? f : null; }, onEvent, drawGround, drawOver, drawLast, duelDraw, duck: duel.duck, has, duelOwns: duel.owns, wonders: W, reset() { finale.reset(); duel.reset(); prints.length = 0; covers.clear(); lastAct = breakAt = -9; actStarts.length = 0; columns.length = 0; talismans.length = 0; silks.length = 0; lanes.clear(); thrusts.length = 0; blows.length = 0; news.length = 0; hosts.length = 0; manifests.length = 0; dives.length = 0; sigs.length = 0; tracks.clear(); }, get live() { return covers.size + columns.length + silks.length + lanes.size; } };
+  return { useTip: (f) => { tipFn = typeof f === 'function' ? f : null; }, onEvent, drawGround, drawOver, drawLast, duelDraw, duck: duel.duck, has, duelOwns: duel.owns, wonders: W,
+    /** resolves once the spoils' paintings and the duel sheet have loaded (and are queued for upload) */
+    loaded: Promise.all([spoilsIn, duelIn]).catch(() => true), reset() { finale.reset(); duel.reset(); prints.length = 0; covers.clear(); lastAct = breakAt = -9; actStarts.length = 0; columns.length = 0; talismans.length = 0; silks.length = 0; lanes.clear(); thrusts.length = 0; blows.length = 0; news.length = 0; hosts.length = 0; manifests.length = 0; dives.length = 0; sigs.length = 0; tracks.clear(); }, get live() { return covers.size + columns.length + silks.length + lanes.size; } };
 }

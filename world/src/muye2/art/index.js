@@ -23,6 +23,7 @@
 import { loadGround, LANDMARKS } from './ground/ground.js';
 import { SCENE_OF } from './ground/layout.js';
 import { buildSprites, FLASH } from './sprites/sprites.js';
+import { createWarmQueue } from './warmqueue.js';
 import { SCHEDULE, BY, CAMPAIGN } from '../content.js';
 
 const SEAMS = import.meta.glob(['./puppets/index.js', './fx/index.js']);       // either folder may be empty: then the fallback, or no effects
@@ -81,11 +82,12 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
   if (live && live.failed && live.failed().length) { const again = (n) => setTimeout(async () => { if (await live.retry()) liveWarm = false; if (live.failed().length && n < 3) again(n + 1); }, 4000 * (n + 1)); again(0); }
   const fxShots = (() => { const k = fx && fx.shotKinds; if (!k) return FX_SHOTS; const o = {}; for (const id of (k instanceof Set || Array.isArray(k) ? k : Object.keys(k))) o[id] = 1; return o; })();
   const ground = await loadGround(tick, seed), KY = ground.KY, base = done, PUP = source.PUPPETS;
+  if (ground.prefetchDuel) await ground.prefetchDuel('wenzhong').catch(() => null);   /* the first boss's arena decoded under the loading bar: up on the GPU within the title's first frames */
   const sprites = await buildSprites(source, { dpr: bakeDpr, budgetMB, core: (k) => !!CORE[k] && !(k === 'hero' && live && live.has('hero:wuwang')),   /* the hero is the live 武王: his code puppet is cut only if he is ever unhorsed (ensure, below), not 69 MB at load */ shadowOf: (k, v) => (PUP[k].noShadow && PUP[k].noShadow.includes(v) ? false : k === 'hero' && !pocket ? { rx: 66, ry: 15, a: 0.8, hard: 0.5 } : SHADOW[k] || (k.startsWith('zhou:') && PUP[k].shadow ? { ...DISC, rx: Math.max(DISC.rx, PUP[k].shadow[0] * 1.15), ry: Math.max(DISC.ry, PUP[k].shadow[1] * 1.35) } : null)), toneOf: (k) => (pocket && MASS_TONE[k] && !PUP[k].generated ? TONE : null), sizeOf: (k) => SIZE[k] || 1, onProgress: (a, b) => { done = base + Math.round((a / b) * (total - base)); onProgress(Math.min(done, total - 1), total); } });
   onProgress(total, total);
 
   // ---- the view
-  let W = 1440, H = 900, D = 1, z = 1, ox = 0, oy = 0, now = 0, lastAlpha = 1, liveWarm = false, heroPhase = 0, heroAt = null, heroO = {}, warmKeys = new Set(), coming = [], comingAt = -99, brings = [], held = [], bringsAt = -99, castAt = -9, castReach = 0, castHeavy = false, warns = new Map(), lastGame = null, hitT = 9, lastFlash = 0, marchLen = 0;
+  let W = 1440, H = 900, D = 1, z = 1, ox = 0, oy = 0, now = 0, lastAlpha = 1, liveWarm = false, runs = 0, heroPhase = 0, heroAt = null, heroO = {}, warmKeys = new Set(), coming = [], comingAt = -99, brings = [], held = [], bringsAt = -99, castAt = -9, castReach = 0, castHeavy = false, warns = new Map(), lastGame = null, hitT = 9, lastFlash = 0, marchLen = 0;
   const sx = (x) => ox + x * z, sy = (y) => oy + y * KY * z;
   const V = { W: 1440, H: 900, z: 1, dpr: 1, cx: 0, cy: 0, hw: 0, hh: 0, sx, sy };
   function view(cam) { z = cam.zoom * D; ox = (W / 2 + (cam.shakeX || 0)) * D - cam.x * z; oy = (H * 0.52 + (cam.shakeY || 0)) * D - cam.y * KY * z;
@@ -240,7 +242,8 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
     for (const o of offer) { if (!o || (o.kind !== 'troop' && o.kind !== 'general')) continue;
       const key = 'zhou:' + o.id; if (!PUP[key] || (o.kind === 'general' && live && live.has(key))) continue;
       const vs = o.kind === 'general' ? [o.trueForm ? 'true' : '1'] : PUP[key].tiers ? Object.keys(PUP[key].tiers) : [''];   // a squad's men show the tier of their own rank: all of them
-      for (const v of vs) if (!sprites.get(key, v)) { const S = sprites.ensureStep ? sprites.ensureStep(key, v, 8) : sprites.ensure(key, v); if (S && ctx.prewarm) ctx.prewarm(S.img); return; } }   // about 8 ms of cutting a frame; its texture uploaded once it is done, not on first draw                   // one cut a frame
+      for (const v of vs) if (!sprites.get(key, v)) { const S = sprites.ensureStep ? sprites.ensureStep(key, v, 5) : sprites.ensure(key, v); if (S && ctx.prewarm) ctx.prewarm(S.img); return true; } }
+    return false;   // nothing of the offer left to cut: the frame's step goes to the next in line (the code hero)   // about 5 ms of cutting a frame; its texture uploaded once it is done, not on first draw                   // one cut a frame
   }
   // the Shang kinds the schedule's waves and elites bring by t + 30 s that have no sheet and no live figure (rebuilt once a second)
   function comingKinds(t) {
@@ -254,6 +257,31 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
   // from 60 s before he is due (game.campaign.next: the minute before 袁洪's 30:00) and while he is on the field (rebuilt once a
   // second), cut a step a frame. The finale (SPEC-CAMPAIGN 1.16): from 袁洪's coming through the rest after him (stage 'meishan',
   // 'rest'), 纣王's retinue and the five kinds of his host (CAMPAIGN.final.host) are cut too, before the gate opens
+  // figsReady(game) (folded into art.warmed): every sheet the run's first seconds draw is cut, and every key figure it shows is on the
+  // GPU, before a staged start lets its clock go. The hero (his live figure and the code hero's sheet), the allies on the field (each
+  // squad at its rank, each general's live figure or sheet) and the foes there, with the boss coming (his live figure and other forms).
+  // While it waits, a unit whose sheet is not cut yet is not drawn (its cut is queued) instead of being cut in one go on that frame.
+  const figSkip = { held: {}, oneGo: {} };   // held: units not drawn for want of a sheet while a staged clock was held (never once it runs); oneGo: sheets cut in one go on a unit's first frame (kind|rank)
+  const warmQ = createWarmQueue();   // the pending record (warmqueue.js): { game, jobs: [[key, variant]], keys: [live keys], held: game.t when asked }
+  function figsReady(game) {
+    const jobs = [], keys = [], want = (k, v) => { if (PUP[k] && !sprites.get(k, v) && !jobs.some((j) => j[0] === k && j[1] === v)) jobs.push([k, v]); };
+    if (live && live.has('hero:wuwang')) keys.push('hero:wuwang'); if (live && live.has('hero:wuwang-afoot')) keys.push('hero:wuwang-afoot');
+    for (const e of (game.build && game.build.troops) || []) levels[e.id] = e.level || 1;
+    for (const a of game.allies || []) { const lk = live ? generalKey(a) : ''; if (lk && lk !== NONE && live.has(lk)) { if (!keys.includes(lk)) keys.push(lk); continue; } keyFor(a, true); want(vKey, vVar); }
+    const c = game.campaign, kinds = new Set((game.foes || []).filter((f) => f.state !== 'dead').map((f) => f.kind)); if (c && c.next) kinds.add(c.next.kind);
+    for (const k of kinds) { const lk = 'shang:' + k; if (live && live.has(lk)) { if (!keys.includes(lk)) keys.push(lk); } else want(lk, ''); }
+    for (const lk of comingKinds(game.t || 0)) want(lk, '');   // and the kinds the schedule brings within 30 s
+    want('hero', '');   // last: the code hero, seen only if 武王 is unhorsed
+    return warmQ.ask(game, jobs, keys);   // a second ask during the same hold joins the first (render-spike, 11-29: the first caller was stranded)
+  }
+  function figWarmStep(ctx) {   // one step a frame, about 12 ms while held (5 once the clock runs): a sheet's cut, else a key figure's uploads; resolves when all are done
+    const W2 = warmQ.pending; if (!W2) return false;
+    // 12 ms a frame while the staged clock is held (nothing else needs those frames), 5 ms once it runs (a release by time-out)
+    const ms = ((W2.game && W2.game.t) || 0) === W2.held ? 12 : 5;
+    if (W2.jobs.length) { const [k, v] = W2.jobs[0], S = sprites.get(k, v) || sprites.ensureStep(k, v, ms); if (S) { W2.jobs.shift(); if (ctx.prewarm) ctx.prewarm(S.img); } return true; }
+    if (W2.keys.length) { if (!live || live.warm(ctx, W2.keys[0], 6)) W2.keys.shift(); return true; }
+    warmQ.done(); return false;
+  }
   function bossBrings(game) {
     if (Math.abs(game.t - bringsAt) < 1) return brings; bringsAt = game.t; const c = game.campaign, kinds = new Set(), want = [];
     if (c && c.next && c.next.t <= game.t + 60) kinds.add(c.next.kind);
@@ -324,7 +352,7 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
     grow: (u) => duelGrow(lastGame, u),
     /** the fallen duel boss as drawn through his fall hold (a copy once the rules have let him go), or null: pass it to drawUnitAgain */
     duelFallen: () => (fallen && fallen.u.id != null ? fallen.u : null),
-    KY, landmarks: LANDMARKS, stats: { sprites: sprites.stats, puppets: sourceName, fx: !!fx, keyFigures: live ? Object.keys(live.figs) : [], props: ground.props.length, patches: ground.patches.length }, ground, sprites,
+    KY, landmarks: LANDMARKS, stats: { figSkip, sprites: sprites.stats, puppets: sourceName, fx: !!fx, keyFigures: live ? Object.keys(live.figs) : [], props: ground.props.length, patches: ground.patches.length }, ground, sprites,
     setView(v) { W = v.width; H = v.height; D = v.dpr || 1;
       // the window grew after load (a small window maximised): the sheets were cut for the old size and would be magnified.
       // Ask for a finer cut (the field's density times the zoom main.js gives this window); sprites re-cuts in the background
@@ -332,11 +360,15 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
     setTime(k) { ground.setTime(k); if (fx && fx.setTime) fx.setTime(k); },
     /** the campaign's scenes (ground/ground.js): setStretch('xiqi' | 'passes' | 'mengjin'); march(t 0..1, to) during the change, march(null) after; preload(scene) ahead */
     northView: () => (ground.northView ? ground.northView() : null), setStretch: (s) => ground.setStretch(s), march: (t, to) => ground.march(t, to), preload: (s) => ground.preload(s),
+    /** warmed(game): resolves once the ground is wholly ready for the campaign's next stage-final boss: his scene laid and uploaded, his
+     *  arena's atlas in and every warm-up step drawn. A staged start (?boss=) holds its clock on it; frames must keep being drawn meanwhile. */
+    warmed: (game) => { const cg = game && game.campaign, st = CAMPAIGN && CAMPAIGN.stretches; if (!cg || !ground.warmed) return Promise.resolve(true); const si = Math.min((st ? st.length : 1) - 1, cg.stretch ?? cg.scene ?? 0), big = st && st[si] && st[si].big;
+      return Promise.all([ground.warmed(big ? big.kind : 'wenzhong', SCENE_OF[cg.scene] || 'xiqi'), figsReady(game), fx && fx.shadersReady ? fx.shadersReady() : true]); },   // and the figures (figsReady) and the effects' shaders (render-spike)
     paperAt: (k) => ground.paperAt(k),
     reset() { heroPhase = 0; heroAt = null; castAt = -9; warns.clear(); lastGame = null; hitT = 9; lastFlash = 0; if (fx && fx.reset) fx.reset(); },
     /** The page calls this ahead of a named foe's arrival (cp.next): his key figure's parts are uploaded a few a frame before he comes. kind: a foe kind ('wenzhong') or a key ('shang:wenzhong'). */
     warm(kind) { const k = String(kind).includes(':') ? String(kind) : 'shang:' + kind; if (live && live.has(k)) warmKeys.add(k); },
-    onEvent(e, game) { if (ground.setArena) { if (e.type === 'arena') ground.setArena({ x: e.x, y: e.y, r: e.r, phase: e.phase || 0 }); else if (e.type === 'duelPhase') ground.arenaBeat(e.hold); else if (e.type === 'duelEnd') ground.setArena(null); }   /* the duel's arena (ground/ground.js; rules: duel-events.md) */ if (e.type === 'cast' && e.weapon) { castAt = now; castReach = e.length || e.radius || 0; castHeavy = !!e.heavy; } if (e.type === 'warn' && e.id != null) warns.set(e.id, { shape: e.shape, time: e.time, kind: e.kind }); if (fx && fx.onEvent) fx.onEvent(e, game); },   // the hero's weapon struck: his arm's beat keys off it
+    onEvent(e, game) { if (ground.setArena) { if (e.type === 'arena') ground.setArena({ x: e.x, y: e.y, r: e.r, phase: e.phase || 0, kind: e.kind || String(e.scene || '').split(':')[0] }); else if (e.type === 'duelPhase') ground.arenaBeat(e.hold); else if (e.type === 'duelEnd') ground.setArena(null); }   /* the duel's arena (ground/ground.js; rules: duel-events.md) */ if (e.type === 'cast' && e.weapon) { castAt = now; castReach = e.length || e.radius || 0; castHeavy = !!e.heavy; } if (e.type === 'warn' && e.id != null) warns.set(e.id, { shape: e.shape, time: e.time, kind: e.kind }); if (fx && fx.onEvent) fx.onEvent(e, game); },   // the hero's weapon struck: his arm's beat keys off it
     /** the effects' camera kick for a heavy blow, [dx, dy] in CSS px; [0, 0] when idle or without art/fx */
     kick: () => (fx && fx.kick ? fx.kick() : NO_KICK),
     /** seconds the page should hold the rules still now (a held frame on a great blow), 0 if none */
@@ -361,28 +393,33 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
       for (const [k, v] of held) sprites.get(k, v);
       // while an offer holds the game still, cut the sheets of what it offers (one a frame): a squad or general the player picks
       // then appears without a synchronous cut (a read-back of 50 ms or more) in the middle of the fight
-      if (game.phase === 'offer' && game.offer) warmOffer(game.offer, ctx);
+      if (warmQ.pending && figWarmStep(ctx)) { /* a staged start's figures (figsReady), a step a frame, before anything else is cut */ }
+      else if (game.phase === 'offer' && game.offer && warmOffer(game.offer, ctx)) { /* the offer's sheets */ }
       // the code-drawn hero (shown only when 武王 is unhorsed) is not cut at load beside the live hero: cut him here, a step of
       // about 8 ms a frame from the first frame (never mid-fight at the moment he falls), while no offer is warming its own
-      else if (live && sprites.ensureStep && !sprites.get('hero', '')) { const S = sprites.ensureStep('hero', '', 8); if (S && ctx.prewarm) ctx.prewarm(S.img); }
-      else if (sprites.recutStep && !sprites.recutStep(8)) { /* the window grew: re-cutting, a step a frame */ }
+      else if (live && sprites.ensureStep && !sprites.get('hero', '')) { const S = sprites.ensureStep('hero', '', 5); if (S && ctx.prewarm) ctx.prewarm(S.img); }
+      else if (sprites.recutStep && !sprites.recutStep(5)) { /* the window grew: re-cutting, a step a frame */ }
       // then the Shang kinds the schedule brings within the next 30 s (content.js SCHEDULE, read only), a step of about 8 ms a
       // frame: the first cavalry (from 4:00), wasps or fire crows are otherwise cut in one go on their first frame (a 60 ms frame)
       // what the boss due next (or on the field) brings with him, the same way
       else if (sprites.ensureStep && bossBrings(game).length) {
-        const [k, v] = brings[0], S = sprites.get(k, v) || sprites.ensureStep(k, v, 8); if (S) { brings.shift(); if (ctx.prewarm) ctx.prewarm(S.img); } }
+        const [k, v] = brings[0], S = sprites.get(k, v) || sprites.ensureStep(k, v, 5); if (S) { brings.shift(); if (ctx.prewarm) ctx.prewarm(S.img); } }
       else if (sprites.ensureStep && comingKinds(game.t).length) {
-        const k = coming[0], S = sprites.get(k, '') || sprites.ensureStep(k, '', 8); if (S) { coming.shift(); if (ctx.prewarm) ctx.prewarm(S.img); } }
-      if (game !== lastGame) { lastGame = game; if (ground.setSeed && game.seed != null) ground.setSeed(game.seed); if (fx && fx.onEvent) fx.onEvent({ type: 'game' }, game); }      // the field of this run comes from its seed (ground/layout.js)                 // art/fx reads zones, pickups and shots from the game it was last handed
+        const k = coming[0], S = sprites.get(k, '') || sprites.ensureStep(k, '', 5); if (S) { coming.shift(); if (ctx.prewarm) ctx.prewarm(S.img); } }
+      if (game !== lastGame) { lastGame = game; runs++; if (ground.setSeed && game.seed != null) ground.setSeed(game.seed); if (fx && fx.onEvent) fx.onEvent({ type: 'game' }, game); }      // the field of this run comes from its seed (ground/layout.js)                 // art/fx reads zones, pickups and shots from the game it was last handed
       const h = game.hero, hx = h.px + (h.x - h.px) * alpha, hy = h.py + (h.y - h.py) * alpha; heroAt = [hx, hy];
       /* the campaign's scene and march drive the ground (rules: sim/campaign.js; scene 0..3 -> ground/layout.js SCENE_OF) */
+      ground.holdWarm = ground.follow !== false && runs > 1 && game.t < 90 && !(game.phase === 'offer' && game.t >= 5);   /* a ride-out (a new game after the title's) before the duel's warm-up is done: the rest (an atlas going up costs 170-450 ms a frame in play) waits for an offer's paused screen after 0:05, not past 1:30; the title has the time */
       const cg = game.campaign; if (cg && ground.setStretch && ground.follow !== false) { const sc = SCENE_OF[cg.scene] || 'xiqi';
         if (cg.march > 0) { const to = SCENE_OF[cg.marchTo] || sc; marchLen = Math.max(marchLen, cg.march); if (to !== sc) { ground.preload(to); ground.march(clamp(1 - cg.march / marchLen), to); } }
         else { marchLen = 0; ground.march(null); ground.setStretch(sc); if (game.t > 60 && cg.scene < 2) ground.preload(SCENE_OF[cg.scene + 1]); }
         for (const m of game.landmarks || []) if (m.taken) ground.setSpent(String(m.id).split(':').pop());
         if (ground.setGate) for (const gt of game.gates || []) ground.setGate(String(gt.id).split(':').pop(), !!gt.open);
-        if (ground.setArena) { const du = cg.duel; if (game.t > 20) ground.preloadDuel();   /* the duel's 0.9 MB atlas: loaded 20 s into the run, not with the scene */
-          if (du && !ground.arenaState()) ground.setArena({ x: du.x, y: du.y, r: du.r, phase: du.phase || 0 }); else if (!du && ground.arenaState() && ground.arenaState().k >= 1) ground.setArena(null);
+        if (ground.setArena) { const du = cg.duel; const st = CAMPAIGN && CAMPAIGN.stretches, si = Math.min((st ? st.length : 1) - 1, (cg.march > 0 ? cg.marchTo : cg.stretch ?? cg.scene) || 0), big = st && st[si] && st[si].big;
+          ground.preloadDuel(big ? big.kind : 'wenzhong');   /* the stretch's boss: 闻仲's from the title and camp screens, before the ride; each later one under its march's mist */   /* the duel's 0.9 MB atlas: loaded 20 s into the run, not with the scene */
+          if (ground.setOccluders && ground.arenaState()) { const oc = [[hx, hy]]; for (const f of game.foes) if (f.state !== 'dead') oc.push([f.x, f.y]); for (const m of game.allies || []) oc.push([m.x, m.y]);   /* rim pieces fade while a figure or a warning is behind them */
+            for (const zo of game.zones || []) if (!zo.dead && zo.side === 'shang') { if (zo.shape === 'lane' || zo.kind === 'lane') { const L = zo.len || 400; for (let t = 0; t <= L; t += 80) oc.push([zo.x + Math.cos(zo.dir) * t, zo.y + Math.sin(zo.dir) * t]); } else oc.push([zo.x, zo.y]); } ground.setOccluders(oc); }
+          if (du && !ground.arenaState()) ground.setArena({ x: du.x, y: du.y, r: du.r, phase: du.phase || 0, kind: du.kind }); else if (!du && ground.arenaState() && ground.arenaState().k >= 1) ground.setArena(null);
  } }
       const x0 = V.cx - V.hw - 160, x1 = V.cx + V.hw + 160, y0 = V.cy - V.hh - 60, y1 = V.cy + V.hh + 260;
       // rule 4: danger on the ground, in cinnabar, under everything that stands
@@ -415,11 +452,19 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
             if (lk && live.has(lk)) { const x = u.px + (u.x - u.px) * alpha, y = u.py + (u.y - u.py) * alpha;
               const bx = live.drawUnit(ctx, lk, u, sx(x), sy(y), z * duelGrow(game, u, lk), now, x, y, fa ? fa.a : u.state === 'dead' ? clamp((0.62 - u.stateT) / 0.3) : 1, true, faceOf(u, dt), { warn: u.state === 'windup' ? warns.get(u.id) : null, fallen: fa ? fa.s : null, eye: eyeOpen(lk) });
               if (game.campaign && game.campaign.duel && game.campaign.duel.id === u.id) { const pe = live.point(lk, 'eye');   // his brow eye in world units, for the effects (render-spike's flare)
-                u.eyeAt = pe ? [x + (pe[0] - sx(x)) / z, y + (pe[1] - sy(y)) / (KY * z)] : null; }
+                u.eyeAt = pe ? [x + (pe[0] - sx(x)) / z, y + (pe[1] - sy(y)) / (KY * z)] : null;
+                // his chest (KEY_FIGURES anchors 'chest': the peacock's breast, where render-spike's taking binds him), on the unit drawn:
+                // the rules' unit while they hold him, art.duelFallen()'s copy after (a figure with no chest anchor: null)
+                const pc = live.point(u.form === 'peacock' && live.figs[lk].F.forms && live.has(live.figs[lk].F.forms.peacock) ? live.figs[lk].F.forms.peacock : lk, 'chest');
+                u.chestAt = pc ? [x + (pc[0] - sx(x)) / z, y + (pc[1] - sy(y)) / (KY * z)] : null;
+                game.campaign.duel.chestAt = u.chestAt; }   // the same on the duel, for the effects through his fall hold (they read the rules' state, not art.duelFallen())
               if (DC) { const r = DC.kinds['live:' + lk] || (DC.kinds['live:' + lk] = { drawn: 0, generated: 0, tall: 0, standIn: 0 }); r.drawn++; r.generated++;   // live key figures: drawn from their generated parts; tall when the drawn box stands above a shadow
                 if (bx && bx[3] - bx[1] > 24 * z) r.tall++; }
               continue; } }
-          keyFor(u, e.type === P_ALLY); let key = vKey, S = PUP[key] ? setFor(key, vVar) : null;
+          // while a staged start holds its clock (figsReady: game.t still where it was asked), a unit with no sheet yet is queued and
+          // skipped for that frame; once the clock runs, never: it is cut in one go as before (stats.figSkip counts both)
+          const W3 = warmQ.pending, hold = !!W3 && W3.game === game && (game.t || 0) === W3.held; keyFor(u, e.type === P_ALLY); let key = vKey; if (!hold && PUP[key] && !sprites.get(key, vVar)) figSkip.oneGo[key + '|' + vVar] = (figSkip.oneGo[key + '|' + vVar] || 0) + 1; let S = PUP[key] ? (hold ? sprites.get(key, vVar) : setFor(key, vVar)) : null;
+          if (!S && hold && PUP[key]) { warmQ.add([key, vVar]); figSkip.held[key] = (figSkip.held[key] || 0) + 1; continue; }
           if (!S) { standIns[key] = 1; if (DC) (DC.kinds[key] || (DC.kinds[key] = { drawn: 0, generated: 0, tall: 0, standIn: 0 })).standIn++; key = e.type === P_FOE ? (u.elite && PUP['shang:moliqing'] ? 'shang:moliqing' : 'shang:spear') : 'zhou:spears'; S = setFor(key, PUP[key] && PUP[key].tiers ? '1' : ''); }
           if (!S) continue;
           const x = u.px + (u.x - u.px) * alpha, y = u.py + (u.y - u.py) * alpha, f = frameOf(S, u, key, x, y); if (!f) continue;

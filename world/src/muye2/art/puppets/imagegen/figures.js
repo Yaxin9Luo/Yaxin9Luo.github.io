@@ -43,7 +43,20 @@ export const KEY_FIGURES = {
   'zhou:zhenglun': { file: 'zhenglun', height: 112, side: 'zhou', shadow: [32, 6, 0.4], attack: { up: [-70, 10], hit: [36, 50], fol: [22, 36] } },
   'zhou:longji': { file: 'longji', height: 112, side: 'zhou', shadow: [28, 5, 0.3], attack: { up: [-50, -20], hit: [24, 10], fol: [14, 6] } },
   'zhou:huangtianhua': { file: 'huangtianhua', height: 112, side: 'zhou', shadow: [31, 6, 0.4], attack: { up: [-80, 10], hit: [40, 50], fol: [24, 36] } },
-  'shang:kongxuan': { file: 'kongxuan', height: 143, side: 'shang', shadow: [36, 6, 0.42], attack: { up: [-90, 40], hit: [34, 84], fol: [20, 70] } },
+  // 孔宣: his train is five feathers in the lights' order (train: their ids, top to bottom: malachite, vermilion, orpiment, lead white,
+  // azurite); the pose's banner angle turns them all, $fan spreads them (negative closes);
+  // the 大刀 replaced the sabre (sabre, sabreLow dropped); headGold is the gold-lit face (the user, 11-29: 可以), the old black
+  // `head` dropped. forms.peacock: his true form from phase three (u.form === 'peacock', sim/campaign.js), crossfaded in drawUnit
+  'shang:kongxuan': { file: 'kongxuan', height: 143, duel: 1.5, side: 'shang', shadow: [36, 6, 0.42], drop: ['sabre', 'sabreLow', 'head'], train: ['trainMal', 'trainVer', 'trainOrp', 'trainWhi', 'trainAzu'], forms: { peacock: 'shang:kongxuan-peacock' }, attack: { up: [-90, 40], hit: [34, 84], fol: [20, 70] } },
+  // 孔宣's true form, the peacock (rigs/kongxuan-peacock.json, kx_bird.py): crest at 143 (214 in his duel, drawn at his duel size);
+  // bird: posed by birdPose, not the walking man's keys. fan: the eight feathers (2 malachite, 2 vermilion, 2 orpiment, lead white,
+  // azurite) each about its own root; spread: each one's turn at $fan 1 (a near half-circle, 130 degrees, from the painted 40);
+  // paint: each one's painted angle; twin: a copy of each but the last under the fan, turned halfway to the next, so an open fan is full
+  // grow: drawn 1.4x his rider's duel size, feet on the same ground point (the lead, 11-29: in the arena he was the size of a chariot);
+  // duel: the size he is drawn at in the duel (1.5 x 1.4), so sharpen keeps the sheet's px for it (re-cut at px 1.0 for this)
+  'shang:kongxuan-peacock': { file: 'kongxuan-peacock', height: 143, grow: 1.4, duel: 2.1, side: 'shang', foot: true, bird: true, shadow: [44, 8, 0.4],
+    fan: { ids: ['feather1', 'feather2', 'feather3', 'feather4', 'feather5', 'feather6', 'feather7', 'feather8'], spread: [54, 42, 27, 11, -2, -15, -28, -36], paint: [-116, -123, -126, -129, -134, -140, -145, -156], twin: true },
+    attack: { up: [0, 0], hit: [0, 0], fol: [0, 0] } },
   'shang:yuanhong': { file: 'yuanhong', height: 143, side: 'shang', shadow: [37, 7, 0.42], forms: { stone: 'shang:yuanhong-stone' }, attack: { up: [-40, -20], hit: [30, 20], fol: [18, 12] } },
   'shang:yuanhong-stone': { file: 'yuanhong-stone', height: 124, side: 'shang', foot: true, still: true, shadow: [25, 5, 0.4] },
   'shang:wulong': { file: 'wulong', height: 93, side: 'shang', foot: true, shadow: [18, 4, 0.4], attack: { up: [-70, 10], hit: [40, 50], fol: [26, 36] } },
@@ -92,7 +105,7 @@ export const KEY_FIGURES = {
 };
 
 // drop: part ids not drawn at all (a figure's prop that could be taken for another's mark, e.g. 黄飞虎's 华盖)
-function puppetOf(meta, img, layer, paper, drop) {
+function puppetOf(meta, img, layer, paper, drop, fan) {
   // a dropped part is left out of the puppet itself, so it neither draws nor widens the figure's bounds
   const parts = meta.parts.filter((p) => p.layer === layer && !(drop && drop.includes(p.id))).map((p, i) => {
     const cv = document.createElement('canvas'); const [x, y, w, h] = p.rect;
@@ -100,6 +113,7 @@ function puppetOf(meta, img, layer, paper, drop) {
     if (paper) { c.globalCompositeOperation = 'multiply'; c.fillStyle = paper; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'destination-in'; c.drawImage(img, x, y, w, h, 0, 0, w, h); }   // the dye in the paper, as the baked sheets are
     return { id: p.id, parent: p.parent && meta.parts.find((q) => q.id === p.parent && q.layer === layer) ? p.parent : null, at: p.at, z: p.z, rot: 0, cv, ox: p.o[0], oy: p.o[1], w, h, i };
   });
+  if (fan && fan.twin) for (const id of fan.ids.slice(0, -1)) { const p = parts.find((q) => q.id === id); if (p) parts.push({ ...p, id: id + 'b', z: 1.5, i: parts.length }); }   // the open fan's twins (KEY_FIGURES fan): the same image, another part
   const byId = Object.fromEntries(parts.map((p) => [p.id, p]));
   const depth = (p) => (p.parent ? 1 + depth(byId[p.parent]) : 0);
   parts.sort((a, b) => depth(a) - depth(b));
@@ -204,7 +218,7 @@ export async function loadKeyFigures(keys = Object.keys(KEY_FIGURES), { base = B
   async function loadOne(key, n = 0) {
     const F = KEY_FIGURES[key], q = n ? '?r=' + n : '', res = await fetch(base + F.file + suffix + '.json' + q); if (!res.ok) throw new Error('json ' + res.status); const meta = await res.json();
     const img = new Image(); img.src = base + F.file + suffix + '.webp' + q; await img.decode();
-    const mount = puppetOf(meta, img, 'mount', paper, F.drop), rider = puppetOf(meta, img, 'rider', paper, F.drop);
+    const mount = puppetOf(meta, img, 'mount', paper, F.drop), rider = puppetOf(meta, img, 'rider', paper, F.drop, F.fan);
     // measure: rider's head top above the ground in the idle pose, to set the game scale
     const fig = { F, meta, mount, rider, seat: meta.seat, scale: 1, states: statesFor(F), foot: !!F.foot, eye: !!rider.byId.eyeOpen };
     const g = groundDrop(fig, STATES.idle[0]); const top = headTop(fig, STATES.idle[0]);
@@ -221,13 +235,14 @@ export async function loadKeyFigures(keys = Object.keys(KEY_FIGURES), { base = B
   const TAU = Math.PI * 2, frac = (v) => v - Math.floor(v);
   const seen = new Map();
   const lastSt = new Map(), strikes = new Map();
+  const formAt = new Map();   // unit id -> the time his true form was first seen (drawUnit's crossfade)
   const lastPos = new Map();   // unit id -> [x, y, time, smoothed speed]   // unit id -> [state, time it left a wind-up]: a named foe's pattern ends its wind-up with no 'attack' state, so the blow is played here   // unit id -> 'under' while it is under the earth, then the time it came up
   const queue = Object.values(figs).flatMap((f) => [...f.mount.parts, ...f.rider.parts].map((p) => p.cv));
   let retries = 0;
   return {
     /** Upload part images to a GL context ahead of need, at most n a call (ctx.prewarm from art/render/glctx.js); true when all are done. */
-    /** Upload one figure's part images ahead of its arrival (art.warm(kind) from the page, ~25 s before a boss comes): n a call; true when done. */
-    warm(ctx, key, n = 24) { const f = figs[key]; if (!f || !ctx || !ctx.prewarm) return true; f._w = f._w || [...f.mount.parts, ...f.rider.parts].map((p) => p.cv); for (let i = 0; i < n && f._w.length; i++) ctx.prewarm(f._w.pop()); return !f._w.length; },
+    /** Upload one figure's part images, and his other forms' (KEY_FIGURES forms), ahead of his arrival (art.warm(kind) from the page, ~25 s before a boss comes): n a call; true when done. */
+    warm(ctx, key, n = 24) { const f = figs[key]; if (!f || !ctx || !ctx.prewarm) return true; f._w = f._w || [...new Set([f, ...Object.values(f.F.forms || {}).map((k) => figs[k]).filter(Boolean)].flatMap((g) => [...g.mount.parts, ...g.rider.parts].map((p) => p.cv)))]; for (let i = 0; i < n && f._w.length; i++) ctx.prewarm(f._w.pop()); return !f._w.length; },
     prewarm(ctx, n = 12) { if (!ctx || !ctx.prewarm) return true; for (let i = 0; i < n && queue.length; i++) ctx.prewarm(queue.pop()); return !queue.length; },
     figs, states: STATES, has: (key) => !!figs[key],
     /** a figure this folder has (loaded or still to come): the page never draws a code puppet in its place */
@@ -281,6 +296,13 @@ export async function loadKeyFigures(keys = Object.keys(KEY_FIGURES), { base = B
       if (u.state === 'gone' || u.state === 'under') { if (u.state === 'under') seen.set(u.id, 'under'); return null; }   // on the wind, under the earth: the effects draw that
       const F0 = figs[key].F;
       if (F0.forms && F0.forms.stone && u.guardT > 0 && figs[F0.forms.stone]) key = F0.forms.stone;                   // 袁洪 turned to a stone by the road
+      // 孔宣's true form (u.form 'peacock' from the rules' transform, sim/campaign.js): timed from the first frame that shows it, under
+      // render-spike's sweep: the rider fades out over 0.2-0.35 s, the peacock fades in over 0.35-0.55 s and unfurls (o.formT)
+      if (F0.forms && F0.forms.peacock && figs[F0.forms.peacock]) {
+        if (u.form === 'peacock') { if (!formAt.has(u.id)) formAt.set(u.id, now); } else formAt.delete(u.id);
+        const ft = formAt.has(u.id) ? now - formAt.get(u.id) : -1;
+        if (ft >= 0.35) { key = F0.forms.peacock; alpha *= easeS((ft - 0.35) / 0.2); o = { ...o, formT: ft - 0.35 }; z *= figs[key].F.grow || 1; }
+        else if (ft >= 0.2) alpha *= 1 - easeS((ft - 0.2) / 0.15); }
       let rise = 1; if (!o.rising) { if (seen.get(u.id) === 'under') { seen.set(u.id, now); } const r0 = seen.get(u.id); if (typeof r0 === 'number') { rise = Math.min(1, (now - r0) / 0.45); if (rise >= 1) seen.delete(u.id); } }   // o.rising: the inner draw of the rise itself (it must not rise again)
       if (rise < 1) {   // coming up out of the ground: drawn lower and clipped at the ground line
         const h = figs[key].F.height * z; ctx.save(); ctx.beginPath(); ctx.rect(X - 4 * h, Y - 4 * h, 8 * h, 4 * h + 2 * z); ctx.clip();
@@ -406,9 +428,48 @@ function godStrike(F, base, s, foot) {
   else { mount.body = (mount.body || 0) + 0.8 * L(1); mount.$lift = L(3); rider.torso = (br.torso || 0) + 0.4 * L(1); }
   return { mount, rider, run: foot ? 0 : L(2) };
 }
+// ---- the peacock (孔宣's true form, KEY_FIGURES bird): his own poses, angles on the rig (rigs/kongxuan-peacock.json) as drawn facing right:
+// wingN / wingF up when positive, neck and head bow when positive, body rears back when negative, thighN / thighF swing the legs;
+// $fan opens the fan (1: the near half-circle; below 0 folds it), $fanTurn turns it whole. The wind-up reads the pattern's shape:
+// sweep and rings open the fan and turn it (tailFan, the five lights), circles raise the wings and shake them (featherRain), wings
+// raise them both for the beat (wingBeat); the blow that follows is the same shape's release. stun: he staggers. o.formT: seconds
+// since he showed (the fan unfurls). o.fallen: seconds into his duel fall, 准提's taking: he is held, head bowed, the fan folded,
+// then rises with the column from 1.8 s (render-spike's taking: branch 0-0.8, cords 0.6-1.8, column 1.8-3.0).
+const birdShape = new Map();   // unit id -> the shape of his last wind-up, for its blow
+function birdPose(fig, u, now, x, y, o) {
+  const st = u.state, t = u.stateT || 0, id = u.id || 0, sm = (a, b, v) => easeS((v - a) / (b - a));
+  const moving = o.v != null ? o.v > 25 && st !== 'windup' && st !== 'stun' : st === 'walk' || st === 'charge';
+  const R = { $fan: 0.15 + 0.05 * Math.sin(now * 1.3 + id), neck: 2 * Math.sin(now * 0.9 + id), head: 3 * Math.sin(now * 1.7 + id), wingN: 0, wingF: 0, body: 0, thighN: 0, thighF: 0 };
+  if (moving) { const ph = frac((x * 0.9 + y * 0.6) / (0.9 * fig.F.height + 60) + id * 0.37) * Math.PI * 2;
+    R.thighN = 20 * Math.sin(ph); R.thighF = -20 * Math.sin(ph); R.neck = -4 * Math.sin(ph * 2); R.head = 5 * Math.sin(ph * 2); R.body = 1.5 * Math.sin(ph * 2); R.$fan = 0.1; }
+  if (o.formT != null && o.formT < 1.6) { const f = o.formT, open = sm(0, 0.5, f) * (1 - 0.75 * sm(1.0, 1.6, f));   // shown: the fan unfurls wide, the wings lift once
+    R.$fan = Math.max(R.$fan, open); R.wingN = 35 * Math.sin(Math.PI * Math.min(1, f / 0.9)); R.wingF = R.wingN * 1.2; R.neck = -10 * open; }
+  if (o.fallen != null || st === 'dead') { const s = o.fallen != null ? o.fallen : t, k = sm(0, 0.5, s), tr = Math.sin(now * 23) * (1 - sm(1.6, 2.2, s));
+    return { mount: {}, rider: { $fan: -0.2 * k, $fanTurn: 0, neck: 34 * k + 2 * tr, head: 24 * k, wingN: -5 * k + 3 * tr, wingF: -4 * k, body: 5 * k, thighN: 8 * sm(1.8, 2.4, s), thighF: -6 * sm(1.8, 2.4, s), $bob: -170 * sm(1.8, 3.0, s) } }; }
+  const shape = st === 'windup' ? (o.warn && o.warn.shape) || '' : birdShape.get(id) || '';
+  if (st === 'windup') birdShape.set(id, shape);
+  const kind = shape === 'sweep' || shape === 'rings' || shape === 'dark' ? 'fan' : shape === 'circles' ? 'rain' : shape === 'wings' ? 'beat' : 'peck';
+  if (st === 'windup') {
+    const k = easeS(Math.min(1, (o.warn && o.warn.time > 0 && u.actT != null ? Math.max(0, 1 - u.actT / o.warn.time) : t / 0.45) * 1.6)), sh = Math.sin(now * 41) * k;
+    if (kind === 'fan') { R.$fan = 0.15 + 0.85 * k; R.$fanTurn = 9 * Math.sin(now * 2.6 + id) * k; R.neck = -9 * k; R.head = -6 * k; R.wingN = 14 * k; R.wingF = 18 * k; }
+    else if (kind === 'rain') { R.$fan = 0.15 + 0.6 * k; R.wingN = 70 * k + 5 * sh; R.wingF = 86 * k + 6 * sh; R.neck = -6 * k; R.body = -3 * k; }
+    else if (kind === 'beat') { R.$fan = 0.15 + 0.3 * k; R.wingN = 58 * k + 2 * sh; R.wingF = 78 * k + 2 * sh;   // both raised and swept back, the far one higher (58 and 78), so neither stands like a blade
+      R.body = -5 * k; R.neck = -10 * k; R.head = -8 * k; }
+    else { R.neck = -14 * k; R.head = -10 * k; R.wingN = 22 * k; R.wingF = 26 * k; R.body = -4 * k; R.$fan = 0.15 + 0.4 * k; }
+  } else if (st === 'attack' || (st === 'skill' && t < 0.6)) {
+    const a = sm(0, 0.12, t), b = sm(0.3, 0.7, t);   // the release, then home
+    if (kind === 'fan') { R.$fan = 1 - 0.85 * b; R.$fanTurn = (-16 + 36 * a) * (1 - b); R.neck = -9 * (1 - b); R.wingN = 14 * (1 - b); R.wingF = 18 * (1 - b); }
+    else if (kind === 'rain') { const sn = 70 - 62 * a; R.$fan = 0.75 * (1 - b) + 0.15; R.wingN = sn * (1 - b) + 4 * Math.sin(now * 37) * (1 - b); R.wingF = (sn + 16) * (1 - b); }
+    else if (kind === 'beat') { R.wingN = (58 - 78 * a) * (1 - b); R.wingF = (78 - 88 * a) * (1 - b); R.body = (-5 + 9 * a) * (1 - b); R.neck = (-10 + 16 * a) * (1 - b); R.$fan = 0.45 * (1 - b) + 0.15; }
+    else { R.neck = (-14 + 40 * a) * (1 - b); R.head = (-10 + 26 * a) * (1 - b); R.wingN = 22 * (1 - b); R.wingF = 26 * (1 - b); }
+  } else if (st === 'stun') { const k = t < 0.1 ? easeS(t / 0.1) : Math.max(0.5, 1 - (t - 0.1)), fl = Math.sin(now * 30);
+    R.body = -11 * k; R.neck = -16 * k; R.head = -10 * k; R.wingN = (38 + 10 * fl) * k; R.wingF = (46 + 10 * fl) * k; R.$fan = 0.15 - 0.35 * k; R.thighN = -14 * k; R.thighF = 10 * k; }
+  return { mount: {}, rider: R };
+}
 function unitPose(fig, u, now, x, y, o = {}) {
   const F = fig.F, S = fig.states, st = u.state, t = u.stateT || 0, foot = fig.foot;
   if (F.still) return S.idle[0];
+  if (F.bird) return birdPose(fig, u, now, x, y, o);
   if (o.fallen != null) return fallenPose(fig, o.fallen, now);
   if (st === 'dead') { const L = S.fall, q = Math.min(L.length - 1, t / 0.14), i = Math.floor(q); return i >= L.length - 1 ? L[L.length - 1] : lerpP(L[i], L[i + 1], easeS(q - i)); }
   // the gait follows how fast he really moves on the ground (o.v, px/s, measured by drawUnit), so a rush or a slide the rules give
@@ -541,7 +602,7 @@ function solveS(pup, base, pose = {}) {
 // ---- skinned joints (where ctx.drawGrid exists, the WebGL context): a jointed part is laid as a small grid whose points near its
 // pivot follow the parent and those past a band follow the part itself, blended smoothly between, so a knee, hock, elbow or neck
 // BENDS instead of hinging with an overlap or a gap. Canvas 2D draws the parts rigid, as before.
-const NOSKIN = /^(w_|weapon$|item2$|banner$|flag$|tail$|cloak$|plume$|breath$|canopy$|ribbon2?$)/;
+const NOSKIN = /^(w_|weapon$|item2$|banner$|flag$|tail$|cloak$|plume$|breath$|canopy$|ribbon2?$|feather\d+b?$|wing[NF]$|rump$)/;   // the peacock's feathers and wings turn whole
 let UID = 0;
 const RIGID = /[?&]rigid\b/.test((globalThis.location && location.search) || '');   // ?rigid: the old hinged joints, for comparison
 function skinOf(p) {
@@ -578,13 +639,19 @@ function drawPup(ctx, pup, base, pose) {
 // then flips at the middle, so no frame shows him edge-on as a sliver
 const legible = (f) => (f < 0 ? -1 : 1) * (0.6 + 0.4 * Math.min(1, Math.abs(f)));
 const EYE_SHUT = { eyeOpen: 1 }, EYE_OPEN = { eyeShut: 1 };
+const FAN = [1, 0.5, 0, -0.5, -1];   // each train feather's share of the spread ($fan > 0 opens the fan: the top feather up, the bottom one down)
 function drawFigure(ctx, fig, P, x, y, k, flip, alpha) {
+  if (fig.F.train) { const R = { ...P.rider }, b = R.banner || 0, f = R.$fan || 0; fig.F.train.forEach((id, i) => { R[id] = (R[id] || 0) + b + f * 26 * FAN[i]; }); P = { ...P, rider: R }; }   // the train: one angle for all, spread by $fan
+  if (fig.F.fan) { const N = fig.F.fan, R = { ...P.rider }, f = R.$fan || 0, tn = R.$fanTurn || 0;   // the peacock's fan: $fan opens it (1: the near half-circle), $fanTurn turns it whole
+    N.ids.forEach((id, i) => { R[id] = (R[id] || 0) + f * N.spread[i] + tn * (0.6 + 0.4 * i / (N.ids.length - 1)); });
+    if (N.twin) N.ids.slice(0, -1).forEach((id, i) => { R[id + 'b'] = (R[id] + R[N.ids[i + 1]]) / 2 + (N.paint[i + 1] - N.paint[i]) / 2; });
+    P = { ...P, rider: R }; }
   if (fig.eye) { const E = P.rider.$eye ? EYE_OPEN : EYE_SHUT; P = { ...P, rider: { ...P.rider, $hide: P.rider.$hide ? { ...P.rider.$hide, ...E } : E } }; }   // the brow's eye: shut, or open when asked (o.eye)
   if (fig.foot) {   // on foot: feet on the ground; lying, the lowest edge of any part on the ground (a little sunk, as cloth lies)
     const R = P.rider, drop = R.$lie ? lowestAll(fig.rider, R) - 6 : lowest(fig.rider, R) - (R.$bob || 0);
     const run = (R.$run || 0) * fig.F.height / fig.scale;   // a lunge forward on the blow
     const hover = R.$lie ? 0 : (fig.F.hover || 0) / fig.scale;   // a flyer (辛环) keeps off the ground until he falls
-    ctx.globalAlpha = alpha; return grow([1e9, 1e9, -1e9, -1e9], fig.rider, drawPup(ctx, fig.rider, [flip * k, 0, 0, k, x + flip * run * k, y - (drop + hover) * k], R), R.$hide);
+    ctx.globalAlpha = alpha; const Mf = drawPup(ctx, fig.rider, [flip * k, 0, 0, k, x + flip * run * k, y - (drop + hover) * k], R); fig._Mr = Mf; return grow([1e9, 1e9, -1e9, -1e9], fig.rider, Mf, R.$hide);
   }
   const fly = fig.F.fly != null, standDrop = fly ? lowestAll(fig.mount, STATES.idle[0].mount) : lowest(fig.mount, STATES.idle[0].mount);
   const drop = (fly ? lowestAll(fig.mount, P.mount) + fig.F.fly / fig.scale : lowest(fig.mount, P.mount)) - (P.mount.$bob || 0), run = (P.run || 0) * standDrop * 1.4;

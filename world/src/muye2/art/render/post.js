@@ -7,6 +7,7 @@
 //   post.pass(P, t | null, [textures], (u) => { gl.uniform...(u.name, ...) }, blend);   // null: the screen
 //   post.quad(P, [x0, y0, x1, y1] device px, [textures], set, blend, T);                  // a rectangle of the screen (or of target T, scaled)
 //   const tex = post.grab([x0, y0, x1, y1]);                         // a copy of that part of the screen, as drawn so far
+//   await post.ready();                                              // every program compiled and linked (on the driver's threads where it can)
 //
 // Conventions: every texture here has row 0 at the TOP of the screen (glctx's framebuffer convention). In a shader, sp() is
 // the fragment's position in device px from the top left, whatever the target; uRes the target's size; uDpr the pixel ratio.
@@ -16,14 +17,38 @@ export function createPost(ctx) {
   let empty = gl.createVertexArray(), FLOAT = !!gl.getExtension('EXT_color_buffer_float');
   gl.getExtension('OES_texture_float_linear');
   const BL = { over: [gl.ONE, gl.ONE_MINUS_SRC_ALPHA], multiply: [gl.DST_COLOR, gl.ZERO] };
+  // Compiling is split in two so it can run on the driver's threads (KHR_parallel_shader_compile): compile() only hands the
+  // sources over and links; nothing asks for a status there, since any such query waits for the driver. finish() asks once
+  // the program is complete (ready() polls for that frame by frame), or at its first use (P.u) if a pass comes first.
+  const PAR = gl.getExtension('KHR_parallel_shader_compile');
   function compile(fs, vs) {
-    const p = gl.createProgram();
-    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error('post: ' + gl.getShaderInfoLog(sh)); gl.attachShader(p, sh); }
-    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('post: ' + gl.getProgramInfoLog(p));
-    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); }
-    return { p, u };
+    const p = gl.createProgram(), sh = [];
+    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); sh.push(h); }
+    gl.linkProgram(p);
+    return { p, sh, _u: null };
   }
-  function program(fs, vs = FULL_VS) { const P = { fs, vs }; Object.assign(P, compile(fs, vs)); made.push(['program', P]); return P; }
+  function finish(P) {
+    if (P._u) return P._u; const p = P.p;
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { const why = P.sh.map((h) => gl.getShaderInfoLog(h)).filter(Boolean).join(' ') || gl.getProgramInfoLog(p); throw new Error('post: ' + why); }
+    for (const h of P.sh) { gl.detachShader(p, h); gl.deleteShader(h); } P.sh = [];
+    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); }
+    return (P._u = u);
+  }
+  function program(fs, vs = FULL_VS) { const P = { fs, vs }; Object.assign(P, compile(fs, vs)); Object.defineProperty(P, 'u', { get: () => finish(P) }); made.push(['program', P]); return P; }
+  // finish whatever the driver has completed, without waiting; true once every program is finished. Without the extension
+  // a status query would wait, so one program is finished a call.
+  function poll() {
+    let left = 0, one = !PAR;
+    for (const [kind, P] of made) { if (kind !== 'program' || P._u) continue;
+      if (PAR ? gl.getProgramParameter(P.p, PAR.COMPLETION_STATUS_KHR) : one) { finish(P); one = false; } else left++; }
+    return left === 0;
+  }
+  let readyP = null;
+  /** resolves once every program made so far is compiled, linked and looked up: a staged start waits on it */
+  function ready() {
+    if (readyP && poll()) return readyP;
+    return (readyP = new Promise((res, rej) => { const tick = () => { try { if (poll()) return res(true); } catch (e) { return rej(e); } setTimeout(tick, 16); }; tick(); }));
+  }
   function makeTarget(T) { const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); const f = T.hdr && FLOAT;
     if (T.rgb) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, T.w, T.h, 0, gl.RGB, gl.UNSIGNED_BYTE, null);      // a copy of an opaque screen (copyTexSubImage needs the screen's own channels)
     else gl.texImage2D(gl.TEXTURE_2D, 0, f ? gl.RGBA16F : gl.RGBA8, T.w, T.h, 0, gl.RGBA, f ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
@@ -66,7 +91,7 @@ export function createPost(ctx) {
   ctx.onRestore(() => { empty = gl.createVertexArray(); FLOAT = !!gl.getExtension('EXT_color_buffer_float'); grabT = null;
     for (const [kind, o] of made) { if (kind === 'program') Object.assign(o, compile(o.fs, o.vs)); else makeTarget(o); } for (const f of after) f(); });
   const after = [];
-  return { gl, program, target, free, clear, pass, quad, grab, screen, LIB, QUAD_VS, get hdr() { return FLOAT; }, onRestore: (f) => after.push(f) };
+  return { gl, program, target, free, clear, pass, quad, grab, screen, poll, ready, LIB, QUAD_VS, get hdr() { return FLOAT; }, onRestore: (f) => after.push(f) };
 }
 
 const FULL_VS = `#version 300 es

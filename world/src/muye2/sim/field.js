@@ -216,7 +216,10 @@ function strike(g, P, z) {
   else if (P.effect === 'dazzle') { h.dazzled = Math.max(h.dazzled, P.time); g.events.push({type: 'dazzle', time: P.time, by: z.src, x: h.x, y: h.y}); }
   else if (P.effect === 'held') { h.held = Math.max(h.held, P.time); g.events.push({type: 'held', time: P.time, by: z.src, how: P.how || 'seize', x: h.x, y: h.y}); }
   else if (P.effect === 'light') {
-    const el = ELS[g.lightN++ % ELS.length];
+    const el = z.lightEl || ELS[g.lightN % ELS.length]; g.lightN++;     // the element it was warned with, if any (孔宣's duel)
+    // never more than `most` elements taken at once: a new light gives back the one taken longest ago (it returns the next step)
+    const held = Object.keys(g.lightTaken).filter(e => e !== el && g.lightTaken[e] > g.t).sort((a, b) => g.lightTaken[a] - g.lightTaken[b]);
+    while (held.length >= CAMPAIGN.light.most) g.lightTaken[held.shift()] = g.t;
     g.lightTaken[el] = g.t + P.time;
     // a 合璧 is struck through its parts: the part of the taken element falls silent, the other strikes alone and unjoined (shapes.js `taken`)
     const ofEl = e => (BY.treasure[e.id] || {}).element === el, merged = [];
