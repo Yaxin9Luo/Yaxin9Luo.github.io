@@ -91,7 +91,7 @@ export const KEY_FIGURES = {
   'zhou:nezha-true': { travel: true, spin: { r: 30 }, hands: { weapon2: [-8, 10, 0.04], ring: [-10, 22, 0.08], sword: [-10, 20, 0.12], brick: [-10, 22, 0.16], bell: [-6, 12, 0.22] }, file: 'nezha-t2', height: 124, side: 'zhou', foot: true, hover: 7, shadow: [26, 6, 0.3], attack: { up: [-14, -8], hit: [12, 10], fol: [6, 5] } },
   'zhou:huangfeihu-true': { travel: true, file: 'huangfeihu-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-30, 20], hit: [20, 10], fol: [12, 6] } },
   'zhou:leizhenzi-true': { travel: true, file: 'leizhenzi-t2', height: 124, side: 'zhou', foot: true, hover: 19, shadow: [22, 5, 0.25], attack: { up: [-50, 20], hit: [30, 40], fol: [18, 28] } },
-  'zhou:dengchanyu-true': { travel: true, file: 'dengchanyu-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-60, -10], hit: [22, 10], fol: [12, 6] } },
+  'zhou:dengchanyu-true': { travel: true, mounted: true, limits: { arm2: [-6, 6] }, blow: { up: [-70, -30], hit: [30, 60], back: 14, fwd: 15 }, file: 'dengchanyu-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-60, -10], hit: [22, 10], fol: [12, 6] } },
   'zhou:tuxingsun-true': { travel: true, file: 'tuxingsun-t2', height: 125, side: 'zhou', foot: true, shadow: [46, 8, 0.35], gain: { torso: 0.4, thighN: 0.4, thighF: 0.4 }, roll: { crest: [3, 0], surge: [2, 0.5] }, limits: { head: [-3, 3], arm: [-12, 14] }, attack: { up: [-10, 0], hit: [12, 0], fol: [6, 0] }, slide: { weapon: [1, 0, -10, 24] } },
   'zhou:zhenglun-true': { travel: true, mounted: true, blow: { up: [-90, -30], hit: [15, 60], back: 15, fwd: 15, twice: 0.36 }, file: 'zhenglun-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-60, 10], hit: [32, 40], fol: [20, 28] } },
   'zhou:jiangziya-true': { travel: true, file: 'jiangziya-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-50, -20], hit: [14, 22], fol: [8, 12] } },
@@ -632,6 +632,7 @@ function mountedPose(fig, P, u, now, x, y, o) {
     M.tail = 0.6 * cl + 3 * Math.sin(now * 1.3 + id) * (0.4 + 0.6 * rest) + wk * 2.5 * Math.sin(4 * Math.PI * bq + 0.8) - (strike ? 3 * bHit : 0);
     M.body = (M.body || 0) * 0.3 + wk * 1.2 * Math.sin(4 * Math.PI * bq + 0.3); }
   if (u.state === 'stun' && !strike) { const t = u.stateT || 0, k = t < 0.1 ? easeS(t / 0.1) : Math.max(0, 1 - (t - 0.1) / 0.5); R.torso -= 12 * k; R.head -= 9 * k; R.arm += 16 * k; R.weapon += 18 * k; if (B.arm2) R.arm2 += 20 * k; }
+  if (fig.F.limits) for (const k in fig.F.limits) if (typeof R[k] === 'number') R[k] = Math.max(fig.F.limits[k][0], Math.min(fig.F.limits[k][1], R[k]));   // (a figure's own limits hold on the rider pose too: 邓婵玉's true form, the far arm cut with no paint behind its shoulder)
   return { ...P, mount: M, rider: R };
 }
 function riderPose(fig, P, u, now, x, y, o) {
