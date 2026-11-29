@@ -930,10 +930,19 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       const P = (s) => [V.sx(o.x + Math.cos(o.dir) * o.len * s), V.sy(o.y + Math.sin(o.dir) * o.len * s) - 18 * (1 - 0.6 * q) * V.z];
       ribbon(c, `wthrust_${Math.floor(clock * 6 + o.x) % 2}`, P, w * V.z, a, out, draw, 8, V); } }       // the fire flickers by swapping two strokes of one value
   // ---------------------------------------------------------------- 定海珠: paper pearls ringed in azurite, water trailing
+  // 定海珠's pictures (baked/pearls/, gen/pearlspics.prep.mjs): three pearls and the wake, each its own literal URL
+  let PL = null; const PEARLS_JSON = new URL('../baked/pearls/pearls.json', import.meta.url).href, PEARLS_JSON_PICS = { 'pearls-pearl-0': new URL('../baked/pearls/pearls-pearl-0.webp', import.meta.url).href, 'pearls-pearl-1': new URL('../baked/pearls/pearls-pearl-1.webp', import.meta.url).href, 'pearls-pearl-2': new URL('../baked/pearls/pearls-pearl-2.webp', import.meta.url).href, 'pearls-wake': new URL('../baked/pearls/pearls-wake.webp', import.meta.url).href };
+  fetch(PEARLS_JSON).then((r) => r.json()).then(async (m) => { const img = {}; for (const n of Object.keys(m)) { if (!PEARLS_JSON_PICS[n]) continue; img[n] = await createImageBitmap(await (await fetch(PEARLS_JSON_PICS[n])).blob()); warm(img[n]); } PL = { m, img }; }).catch((e) => console.warn('treasures: the pearls did not load', e));
   function pearlsDraw(c, V, G, layer) { const ss = G && G.shots, h = G && G.hero; if (!ss) return; let ev = 0, rs = 0, n = 0;
     for (let i = 0; i < ss.length; i++) { const s = ss[i]; if (s.dead || s.side === 'shang' || s.kind !== 'pearls') continue; const far = h && s.y < h.y; if (layer !== 'ground') continue;   // the orbit lasts: under the figures
       if (s.evolved && h) { ev = 1; rs += Math.hypot(s.x - h.x, s.y - h.y); n++; }
       const X = V.sx(s.x), Y = V.sy(s.y) - 28 * V.z, k = (s.r ? s.r / 14 : 1) * (far ? 0.75 : 0.9) * V.z, vx = (s.x - s.px) * V.z, vy = (s.y - s.py) * V.KY * V.z, sp = Math.hypot(vx, vy), a = far ? 0.65 : 1;
+      if (PL) { // the painted pearl (round 2, the treasures audit: hollow blue circles read as UI rings): a solid nacre pearl riding its curl
+        // of sea, the wave turned to trail behind its flight, and the wake of spray behind it; its pearl twice the rule's radius across (round 2:
+        // 2.4 crowded the evolved twenty-four)
+        const nm = `pearls-pearl-${i % 3}`, M = PL.m[nm], kp = (2.0 * (s.r || 14) * V.z * (far ? 0.85 : 1)) / M.d, fl = vx > 0 ? -1 : 1, av = a;   /* not veiled: under the figures it never covers him, and the base orbit (110) lies inside the veil, which hid two of the three */
+        if (sp > 0.3) { const Wk = PL.m['pearls-wake'], rot = Math.atan2(vy, vx), kw = (70 * V.z * (s.r || 14) / 14) / Wk.w; c.setTransform(Math.cos(rot) * kw, Math.sin(rot) * kw, -Math.sin(rot) * kw, Math.cos(rot) * kw, X, Y); c.globalAlpha = av * 0.8; c.drawImage(PL.img['pearls-wake'], -Wk.cx, -Wk.cy); }
+        c.setTransform(kp * fl, 0, 0, kp, X, Y); c.globalAlpha = av; c.drawImage(PL.img[nm], -M.cx, -M.cy); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; continue; }
       if (sp > 0.3) { const rot = Math.atan2(vy, vx), back = 160 * k; W.draw(c, `wpearl_trail_${i % 2}`, X - Math.cos(rot) * back, Y - Math.sin(rot) * back, rot, k, k, a * 0.85); }
       W.draw(c, 'wpearl', X, Y, 0, k, k, a * veil(V, X, Y)); }
     if (ev && layer === 'ground' && n) { const R = rs / n, k = (R / 140) * V.z; W.draw(c, 'whalo_water', V.sx(h.x), V.sy(h.y), 0, k, k * V.KY, 0.7); } }   // 二十四诸天: a wash ring of azurite on the ground under the orbit
