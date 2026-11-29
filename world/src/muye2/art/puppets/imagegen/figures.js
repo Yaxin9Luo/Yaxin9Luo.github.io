@@ -44,7 +44,7 @@ export const KEY_FIGURES = {
   'zhou:yangjian': { file: 'yangjian', height: 103, side: 'zhou', foot: true, legs: true, freeArm: true, capeMax: 9, shadow: [30, 5, 0.35], level: ['hound'], roll: { hound: [1.2, 0] }, limits: { head: [-3, 3], arm: [-6, 8], cloak: [-3, 4] }, attack: { up: [-6, 0], hit: [8, 0], fol: [4, 0] } },
   'zhou:huangfeihu': { file: 'huangfeihu', height: 112, side: 'zhou', mounted: true, shadow: [32, 6, 0.4], attack: { up: [-40, 55], hit: [30, 85], fol: [22, 80] } },
   'zhou:zhenglun': { file: 'zhenglun', height: 112, side: 'zhou', mounted: true, blow: { up: [-90, -30], hit: [15, 60], back: 15, fwd: 15, twice: 0.36 }, shadow: [32, 6, 0.4], attack: { up: [-70, 10], hit: [36, 50], fol: [22, 36] } },
-  'zhou:longji': { file: 'longji', height: 112, side: 'zhou', shadow: [28, 5, 0.3], attack: { up: [-50, -20], hit: [24, 10], fol: [14, 6] } },
+  'zhou:longji': { file: 'longji', height: 112, side: 'zhou', mounted: true, birdMount: { swing: 22, step: 0.55 }, blow: { up: [-80, -40], hit: [20, 50], back: 14, fwd: 14 }, shadow: [28, 5, 0.3], attack: { up: [-50, -20], hit: [24, 10], fol: [14, 6] } },
   'zhou:huangtianhua': { file: 'huangtianhua', height: 112, side: 'zhou', mounted: true, blow: { up: [-90, -30], hit: [15, 60], back: 13, fwd: 15, second: 0.14 }, shadow: [31, 6, 0.4], attack: { up: [-80, 10], hit: [40, 50], fol: [24, 36] } },
   // 孔宣: his train is five feathers in the lights' order (train: their ids, top to bottom: malachite, vermilion, orpiment, lead white,
   // azurite); the pose's banner angle turns them all, $fan spreads them (negative closes);
@@ -565,7 +565,7 @@ const ZW_BLOW = { high: yhP({ torso: 12, head: 4, arm: 35, hand: 25, T: 105 }), 
   back: yhP({ torso: 8, head: -2, arm: -25, hand: 0, T: 70 }), cast: yhP({ torso: 4, head: 2, arm: -10, hand: 0, T: -10 }) };
 const ZW_SHAPE = { goldBlade: 'high', bambooWhip: 'high', pillar: 'high', towerThrow: 'high', holdThree: 'lance', snowBlades: 'back', ringOfRiders: 'back',
   unhorsingShout: 'cast', dragonBanners: 'cast', foxBlades: 'cast', wrongedSouls: 'cast', yangQi: 'cast', towerFire: 'cast' };
-// ---- the mounted generals (KEY_FIGURES mounted: 黄飞虎, 邓婵玉, 姜子牙, 郑伦, 黄天化): the rider alive on the mount's gait (unitPose
+// ---- the mounted generals (KEY_FIGURES mounted: 黄飞虎, 邓婵玉, 姜子牙, 郑伦, 黄天化, 龙吉 on her bird): the rider alive on the mount's gait (unitPose
 // gives the mount and the old keys). The seat takes the mount's rock and pitch, the body leans into his speed and into a start and
 // sits back on a stop, the head held steadier than the body; the leg in the stirrup gives with each beat; cloth (cloak, banner, plume,
 // the breath) is drawn back with his speed and swings on a start or a stop (o.cloth, the spring drawUnit keeps) and sways at rest. His
@@ -617,6 +617,19 @@ function mountedPose(fig, P, u, now, x, y, o) {
   if (B.breath) R.breath = 0.6 * cl + sway(4, 0.9, 3);
   // the mount checks under the blow: its body dips into the drive
   if (strike) { M.body = (M.body || 0) + (BW ? -3 * Math.max(0, -drive) + 4 * bHit : 2 * Math.max(0, drive)); M.neck = (M.neck || 0) - (BW ? 9 * bHit - 4 * Math.max(0, -drive) : 3 * Math.max(0, drive)); }   // (a whole-figure blow: the forehand gathers, then surges and the neck thrusts)
+  // a bird for a mount (KEY_FIGURES birdMount: 龙吉's 青鸾, rigs by lab lj_rig2.py): two legs, each the bare shank (legA, legB) and
+  // the foot (legA2, legB2). Each leg sweeps back under the body through its stance with the foot held flat on the ground, then
+  // comes forward lifted with the toes curled, a crane's high step; the body dips at each footfall, the neck and head thrust a beat
+  // after the step and sway slowly at rest, and the long tail plumes trail with speed and sway (cloth). Replaces the four-legged gait.
+  const BM = fig.F.birdMount;
+  if (BM) { const bq = frac((x * 0.9 + y * 0.6) / Math.max(40, 2 * BM.step * fig.F.height) + id * 0.37), wk = Math.min(1, v / 40), d = 0.55, A = BM.swing * (0.7 + 0.3 * g);
+    for (const [L, off] of [['A', 0], ['B', 0.5]]) { const q = frac(bq + off); let a, f;
+      if (q < d) { a = A * (-1 + 2 * q / d); f = -a; } else { const e = easeS((q - d) / (1 - d)); a = A * (1 - 2 * e); f = -a + 38 * Math.sin(Math.PI * e); }
+      M['leg' + L] = wk * a; M['leg' + L + '2'] = wk * f; }
+    const dip = Math.cos(4 * Math.PI * bq); M.$bob = wk * 2.2 * dip;
+    M.neck = wk * 6 * Math.sin(4 * Math.PI * bq - 1.2) + (1 - wk) * 2.5 * Math.sin(now * 0.9 + id) + (strike ? 5 * bHit : 0);
+    M.tail = 0.6 * cl + 3 * Math.sin(now * 1.3 + id) * (0.4 + 0.6 * rest) + wk * 2.5 * Math.sin(4 * Math.PI * bq + 0.8) - (strike ? 3 * bHit : 0);
+    M.body = (M.body || 0) * 0.3 + wk * 1.2 * Math.sin(4 * Math.PI * bq + 0.3); }
   if (u.state === 'stun' && !strike) { const t = u.stateT || 0, k = t < 0.1 ? easeS(t / 0.1) : Math.max(0, 1 - (t - 0.1) / 0.5); R.torso -= 12 * k; R.head -= 9 * k; R.arm += 16 * k; R.weapon += 18 * k; if (B.arm2) R.arm2 += 20 * k; }
   return { ...P, mount: M, rider: R };
 }
