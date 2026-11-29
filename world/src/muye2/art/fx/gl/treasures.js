@@ -68,6 +68,8 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     // rank 5, the blessed host (神兵): its skill as the work of immortals, laid over the stroke version
     if (e.type === 'squadSkill' && e.blessed) hosts.push({ id: e.id, at: clock, x: e.x, y: e.y, d: e.dir || 0, el: e.element, targets: e.targets, v: hosts.length % 3 });
     // the eight new treasures (SPEC-CAMPAIGN 2.3)
+    // 玲珑宝塔: each cast's own drops (towerDraw keeps one cast's pagodas together; the spacing parts only pagodas of different casts)
+    if (e.type === 'cast' && !e.weapon && e.id === 'tower' && e.shape === 'drop') { towerCasts.push({ at: clock, pts: (e.targets || [{ x: e.x, y: e.y }]).map((p) => [p.x, p.y]) }); if (towerCasts.length > 16) towerCasts.shift(); }
     // 遁龙桩: where each post came down (lotusDraw stands one post per drop)
     if (e.type === 'cast' && !e.weapon && e.id === 'lotus' && e.shape === 'drop') for (const p of e.targets || [{ x: e.x, y: e.y }]) lotusDrops.push({ x: p.x, y: p.y, at: clock });
     // 九龙神火罩: the hood dropped over each target (hoodsDraw)
@@ -212,7 +214,7 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // its foot and everything behind it is hidden by it.
   let PAG = null, figs = null;
   fetch(new URL('../baked/tower/tower.json', import.meta.url).href).then((r) => r.json()).then(async (m) => { const bm = await createImageBitmap(await (await fetch(new URL('../baked/tower/pagoda.webp', import.meta.url).href)).blob()); warm(bm); PAG = { m: m.pagoda, bm }; }).catch((e) => console.warn('treasures: the pagoda did not load', e));
-  const T_DROP = 0.26, T_LIFT = 0.35, T_HEAD = 100, landed = new Set(), pagSpots = new Map(), PAGODAS = 3;
+  const T_DROP = 0.26, T_LIFT = 0.35, T_HEAD = 100, landed = new Set(), pagSpots = new Map(), PAGODAS = 3, towerCasts = [];
   function pagoda(c, X, Y, k, ky, a, cut) { const M = PAG.m; if (a <= 0.004) return; if (cut != null) c.scissor([0, 0, c.canvas.width, Math.max(0, cut)]);
     c.setTransform(k, 0, 0, k * ky, X, Y); c.globalAlpha = Math.min(1, a); c.drawImage(PAG.bm, -M.cx, -M.cy); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; if (cut != null) c.scissor(null); }
   function towerRing(c, V, z, a) { if (a <= 0.01) return; const R = z.r || 70; for (let j = 0; j < 2; j++) ribbon(c, `wtoll_${(z.id + j) % 2}`, (s) => { const b = TAU * s + j * 0.4 + z.id; return [V.sx(z.x + Math.cos(b) * R * (1 - 0.04 * j)), V.sy(z.y + Math.sin(b) * R * (1 - 0.04 * j))]; }, (j ? 0.6 : 0.9) * V.z, a * (j ? 0.6 : 1), 0, j ? 0.7 : 1, 24, null); }
@@ -230,9 +232,13 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     // the spacing then hid, and the pagoda vanished as it landed) a spot is matched by nearness, within 12 units, among those seen this second
     const spotOf = (z) => { for (const [kz, q] of pagSpots) if (Math.abs(q.x - z.x) < 12 && Math.abs(q.y - z.y) < 12) return kz; return null; }, keyOf = (z) => spotOf(z);
     for (const z of list) { const kz = spotOf(z); let d = kz && pagSpots.get(kz); if (d) { d.seen = clock; d.x = z.x; d.y = z.y; continue; } const R = z.r || 70;
+      // (the lead: the tower's own three are the treasure's, 三十三天黄金宝塔 shows three) one cast's pagodas are never parted by the spacing:
+      // two of its own landing close are drawn pushed apart as twins (below); the spacing holds back only a pagoda near one of another cast,
+      // the union's extra drops
+      const gi = towerCasts.findIndex((q) => clock - q.at < 2 && q.pts.some(([x, y]) => Math.abs(x - z.x) < 20 && Math.abs(y - z.y) < 20)), grp = gi >= 0 ? towerCasts[gi] : null;
       const up = [...pagSpots.values()].filter((q) => q.show && clock - q.seen < 0.1);
-      const show = up.length < PAGODAS && !up.some((q) => Math.abs(q.x - z.x) < 1.8 * Math.max(R, q.r) && Math.abs(q.y - z.y) < Math.max(R, q.r));
-      pagSpots.set(`${z.id}:${Math.round(z.x)},${Math.round(z.y)}`, { show, seen: clock, x: z.x, y: z.y, r: R }); }
+      const show = up.length < PAGODAS && !up.some((q) => (!grp || q.grp !== grp) && Math.abs(q.x - z.x) < 1.8 * Math.max(R, q.r) && Math.abs(q.y - z.y) < Math.max(R, q.r));
+      pagSpots.set(`${z.id}:${Math.round(z.x)},${Math.round(z.y)}`, { show, seen: clock, x: z.x, y: z.y, r: R, grp }); }
     for (const [kz, d] of pagSpots) if (clock - d.seen > 1) pagSpots.delete(kz);
     // (the lead, after the production proof: the hood's rule on a figure two and a half tall hid nearly every pagoda round a swarmed hero) no
     // pagoda only where he would stand inside its footprint: his feet within its plinth's circle (0.9 of the crush radius) and his own 20
