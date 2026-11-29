@@ -40,7 +40,7 @@ export const KEY_FIGURES = {
   'zhou:nezha': { file: 'nezha', height: 84, side: 'zhou', foot: true, wheels: { r: 33 }, hover: 7, shadow: [20, 4, 0.35], attack: { up: [-40, 40], hit: [36, 60], fol: [24, 50] } },
   'zhou:leizhenzi': { file: 'leizhenzi', height: 84, side: 'zhou', foot: true, wings: true, hover: 19, shadow: [17, 4, 0.25], attack: { up: [-70, 20], hit: [44, 60], fol: [28, 44] } },
   'zhou:tuxingsun': { file: 'tuxingsun', height: 71, side: 'zhou', foot: true, legs: true, freeArm: true, staff: [1.6, 305.2], earth: true, shadow: [19, 5, 0.3] },
-  'zhou:dengchanyu': { file: 'dengchanyu', height: 112, side: 'zhou', shadow: [30, 6, 0.4], attack: { up: [-70, -10], hit: [22, 10], fol: [12, 6] } },
+  'zhou:dengchanyu': { file: 'dengchanyu', height: 112, side: 'zhou', mounted: true, shadow: [30, 6, 0.4], attack: { up: [-70, -10], hit: [22, 10], fol: [12, 6] } },
   'zhou:yangjian': { file: 'yangjian', height: 103, side: 'zhou', foot: true, legs: true, freeArm: true, capeMax: 9, shadow: [30, 5, 0.35], level: ['hound'], roll: { hound: [1.2, 0] }, limits: { head: [-3, 3], arm: [-6, 8], cloak: [-3, 4] }, attack: { up: [-6, 0], hit: [8, 0], fol: [4, 0] } },
   'zhou:huangfeihu': { file: 'huangfeihu', height: 112, side: 'zhou', mounted: true, shadow: [32, 6, 0.4], attack: { up: [-40, 55], hit: [30, 85], fol: [22, 80] } },
   'zhou:zhenglun': { file: 'zhenglun', height: 112, side: 'zhou', shadow: [32, 6, 0.4], attack: { up: [-70, 10], hit: [36, 50], fol: [22, 36] } },
@@ -565,7 +565,7 @@ const ZW_BLOW = { high: yhP({ torso: 12, head: 4, arm: 35, hand: 25, T: 105 }), 
   back: yhP({ torso: 8, head: -2, arm: -25, hand: 0, T: 70 }), cast: yhP({ torso: 4, head: 2, arm: -10, hand: 0, T: -10 }) };
 const ZW_SHAPE = { goldBlade: 'high', bambooWhip: 'high', pillar: 'high', towerThrow: 'high', holdThree: 'lance', snowBlades: 'back', ringOfRiders: 'back',
   unhorsingShout: 'cast', dragonBanners: 'cast', foxBlades: 'cast', wrongedSouls: 'cast', yangQi: 'cast', towerFire: 'cast' };
-// ---- the mounted generals (KEY_FIGURES mounted: 黄飞虎 first; 姜子牙, 邓婵玉, 郑伦 and 黄天化 to follow): the rider alive on the mount's gait (unitPose
+// ---- the mounted generals (KEY_FIGURES mounted: 黄飞虎, 邓婵玉; 姜子牙, 郑伦 and 黄天化 to follow): the rider alive on the mount's gait (unitPose
 // gives the mount and the old keys). The seat takes the mount's rock and pitch, the body leans into his speed and into a start and
 // sits back on a stop, the head held steadier than the body; the leg in the stirrup gives with each beat; cloth (cloak, banner, plume,
 // the breath) is drawn back with his speed and swings on a start or a stop (o.cloth, the spring drawUnit keeps) and sways at rest. His
@@ -592,6 +592,10 @@ function mountedPose(fig, P, u, now, x, y, o) {
   R.arm = strike ? arm : 2 * Math.sin(now * 1.5 + id) * rest + 3 * g * Math.sin(ph + 1.2) - 0.6 * acc;
   R.weapon = strike ? wpn : -2 * Math.sin(now * 1.5 + 0.4 + id) * rest + 2.5 * g * Math.sin(ph + 1.8);
   if (B.arm2) R.arm2 = strike ? -0.4 * arm : 6 * g * Math.sin(ph + 2.4) + 2 * Math.sin(now * 1.6 + id) * rest - acc;
+  // an elbow where the cut has one (邓婵玉): the forearm folds back in the gather and whips out ahead of the upper arm in the blow, so
+  // the shoulder carries less of the keys' turn; at rest and riding it gives a little after the arm
+  if (B.fore) { const f0 = strike ? 0.55 * arm + 18 * Math.min(0, drive) - 10 * Math.max(0, drive) * (s < 0.08 ? 1 : 0) : -2.5 * g * Math.sin(ph + 2) - 1.5 * Math.sin(now * 1.5 + id + 0.7) * rest;
+    if (strike) R.arm = 0.55 * arm; R.fore = f0; }
   if (B.shin) R.shin = 4 * g * Math.sin(ph + 0.2) + (strike ? -4 * drive : 0);
   // cloth: drawn back with speed (o.cloth), the swing on a start or a stop, a sway at rest; it lags the blow
   const sway = (a, f, p0) => a * Math.sin(now * f + id + p0) * (0.4 + 0.6 * rest);
