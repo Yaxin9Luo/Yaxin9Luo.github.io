@@ -42,7 +42,7 @@ export const KEY_FIGURES = {
   'zhou:tuxingsun': { file: 'tuxingsun', height: 71, side: 'zhou', foot: true, legs: true, freeArm: true, staff: [1.6, 305.2], earth: true, shadow: [19, 5, 0.3] },
   'zhou:dengchanyu': { file: 'dengchanyu', height: 112, side: 'zhou', shadow: [30, 6, 0.4], attack: { up: [-70, -10], hit: [22, 10], fol: [12, 6] } },
   'zhou:yangjian': { file: 'yangjian', height: 103, side: 'zhou', foot: true, legs: true, freeArm: true, capeMax: 9, shadow: [30, 5, 0.35], level: ['hound'], roll: { hound: [1.2, 0] }, limits: { head: [-3, 3], arm: [-6, 8], cloak: [-3, 4] }, attack: { up: [-6, 0], hit: [8, 0], fol: [4, 0] } },
-  'zhou:huangfeihu': { file: 'huangfeihu', height: 112, side: 'zhou', shadow: [32, 6, 0.4], attack: { up: [-40, 55], hit: [30, 85], fol: [22, 80] } },
+  'zhou:huangfeihu': { file: 'huangfeihu', height: 112, side: 'zhou', mounted: true, shadow: [32, 6, 0.4], attack: { up: [-40, 55], hit: [30, 85], fol: [22, 80] } },
   'zhou:zhenglun': { file: 'zhenglun', height: 112, side: 'zhou', shadow: [32, 6, 0.4], attack: { up: [-70, 10], hit: [36, 50], fol: [22, 36] } },
   'zhou:longji': { file: 'longji', height: 112, side: 'zhou', shadow: [28, 5, 0.3], attack: { up: [-50, -20], hit: [24, 10], fol: [14, 6] } },
   'zhou:huangtianhua': { file: 'huangtianhua', height: 112, side: 'zhou', shadow: [31, 6, 0.4], attack: { up: [-80, 10], hit: [40, 50], fol: [24, 36] } },
@@ -332,7 +332,7 @@ export async function loadKeyFigures(keys = Object.keys(KEY_FIGURES), { base = B
         if (!L) lastPos.set(u.id, [x, y, now, 0]); else if (dt > 0.001) { const v = Math.hypot(x - L[0], y - L[1]) / dt, k = Math.min(1, dt / 0.15); L[3] += (v - L[3]) * k; L[0] = x; L[1] = y; L[2] = now; }
         o = { ...o, v: (lastPos.get(u.id) || [0, 0, 0, 0])[3] };
         // a figure with planted feet (KEY_FIGURES legs): the ground he has covered, so his step is keyed to it (a jump of the rules is not a step)
-        if (figs[key].F.legs || figs[key].F.wheels || figs[key].F.wings || figs[key].F.robe) { const G0 = gaitAt.get(u.id) || { d: 0, x, y, t: now, v: 0, acc: 0, c: 0, cv: 0 }, dd = Math.hypot(x - G0.x, y - G0.y), dt = Math.min(0.1, Math.max(0, now - G0.t));
+        if (figs[key].F.legs || figs[key].F.wheels || figs[key].F.wings || figs[key].F.robe || figs[key].F.mounted) { const G0 = gaitAt.get(u.id) || { d: 0, x, y, t: now, v: 0, acc: 0, c: 0, cv: 0 }, dd = Math.hypot(x - G0.x, y - G0.y), dt = Math.min(0.1, Math.max(0, now - G0.t));
           G0.d += dd < 40 ? dd : 0; G0.x = x; G0.y = y; G0.t = now;
           // the gait's phase, accumulated at each moment's own step (a step that grows with speed must not jump the feet)
           { const LG = legGeom(figs[key]); if (LG && dd < 40) { const p0 = G0.ph || 0; G0.ph = p0 + dd / (2 * legStep(LG, o.v || 0).S * figs[key].scale);
@@ -351,13 +351,13 @@ export async function loadKeyFigures(keys = Object.keys(KEY_FIGURES), { base = B
           gaitAt.set(u.id, G0); o = { ...o, gait: G0.d, ph: G0.ph, acc: G0.acc, cloth: G0.c, spin: G0.sa, bph: G0.bp, wph: G0.wp, fph: G0.fp }; } }
       // a true form's strike: the time of his last cast and the period between casts (strikes: id -> [cast, period]), so the
       // blow travels on past the rules' 0.3 s attack state and he gathers a little before the next one is due
-      if ((figs[key].F.glide || figs[key].F.travel || figs[key].F.legs || figs[key].F.wheels || figs[key].F.wings || figs[key].F.robe) && !o.rising) { const r = strikes.get(u.id), st0 = now - (u.stateT || 0);
+      if ((figs[key].F.glide || figs[key].F.travel || figs[key].F.legs || figs[key].F.wheels || figs[key].F.wings || figs[key].F.robe || figs[key].F.mounted) && !o.rising) { const r = strikes.get(u.id), st0 = now - (u.stateT || 0);
         if (u.state === 'attack' && (!r || st0 - r[0] > 0.35)) strikes.set(u.id, [st0, r ? Math.min(2, Math.max(0.4, st0 - r[0])) : 0]);
         const r2 = strikes.get(u.id); if (r2) { let sk = now - r2[0]; const d = sk - r2[1];
           if (sk >= 0.7 && r2[1] && d > -0.22 && d < 0.35) { const f = d < 0 ? 0.6 * (d + 0.22) / 0.22 : d < 0.15 ? 0.6 : 0.6 * Math.max(0, 1 - (d - 0.15) / 0.2); sk = -0.22 + 0.25 * f; }
           o = { ...o, strike: sk }; } }
       if (figs[key].F.wings && diveAt.has(u.id)) { const dv = now - diveAt.get(u.id); if (dv >= 0 && dv < 0.6) o = { ...o, dive: dv }; else if (dv >= 0.6) diveAt.delete(u.id); }   // the dive's own clock (flyPose)
-      const fig = figs[key]; let P = fig.F.held ? { mount: {}, rider: heldPose(fig, u, now, o) } : fig.F.legs ? legsPose(fig, unitPose(fig, u, now, x, y, o), u, now, o) : fig.F.wheels ? wheelsPose(fig, unitPose(fig, u, now, x, y, o), u, now, o) : fig.F.wings ? flyPose(fig, unitPose(fig, u, now, x, y, o), u, now, o) : fig.F.robe ? robedPose(fig, unitPose(fig, u, now, x, y, o), u, now, o) : fig.F.riderLive ? riderPose(fig, unitPose(fig, u, now, x, y, o.fallen != null && fig.F.end ? { ...o, fallen: null } : o), u, now, x, y, o) : unitPose(fig, u, now, x, y, o), st = u.state === 'dead' && o.fallen == null ? 'fall' : '', sh = shadow && fig.F.shadow, flip = legible(face ?? (u.facing < 0 ? -1 : 1));
+      const fig = figs[key]; let P = fig.F.held ? { mount: {}, rider: heldPose(fig, u, now, o) } : fig.F.legs ? legsPose(fig, unitPose(fig, u, now, x, y, o), u, now, o) : fig.F.wheels ? wheelsPose(fig, unitPose(fig, u, now, x, y, o), u, now, o) : fig.F.wings ? flyPose(fig, unitPose(fig, u, now, x, y, o), u, now, o) : fig.F.robe ? robedPose(fig, unitPose(fig, u, now, x, y, o), u, now, o) : fig.F.mounted ? mountedPose(fig, unitPose(fig, u, now, x, y, o), u, now, x, y, o) : fig.F.riderLive ? riderPose(fig, unitPose(fig, u, now, x, y, o.fallen != null && fig.F.end ? { ...o, fallen: null } : o), u, now, x, y, o) : unitPose(fig, u, now, x, y, o), st = u.state === 'dead' && o.fallen == null ? 'fall' : '', sh = shadow && fig.F.shadow, flip = legible(face ?? (u.facing < 0 ? -1 : 1));
       if (sh && st !== 'fall') { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(30,26,22,${sh[2]})`); g.addColorStop(0.6, `rgba(30,26,22,${sh[2] * 0.6})`); g.addColorStop(1, 'rgba(30,26,22,0)');
         ctx.setTransform(sh[0] * z, 0, 0, sh[1] * z, X, Y + z); ctx.globalAlpha = alpha; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, TAU); ctx.fill(); }
       if (fig.F.end === 'bound' && o.fallen != null) alpha *= 1 - easeS((o.fallen - BOUND_FLASH - 0.02) / 0.08);   // into the ink, over the frames of the flash (gone by 2.03 s)
@@ -565,6 +565,46 @@ const ZW_BLOW = { high: yhP({ torso: 12, head: 4, arm: 35, hand: 25, T: 105 }), 
   back: yhP({ torso: 8, head: -2, arm: -25, hand: 0, T: 70 }), cast: yhP({ torso: 4, head: 2, arm: -10, hand: 0, T: -10 }) };
 const ZW_SHAPE = { goldBlade: 'high', bambooWhip: 'high', pillar: 'high', towerThrow: 'high', holdThree: 'lance', snowBlades: 'back', ringOfRiders: 'back',
   unhorsingShout: 'cast', dragonBanners: 'cast', foxBlades: 'cast', wrongedSouls: 'cast', yangQi: 'cast', towerFire: 'cast' };
+// ---- the mounted generals (KEY_FIGURES mounted: 黄飞虎 first; 姜子牙, 邓婵玉, 郑伦 and 黄天化 to follow): the rider alive on the mount's gait (unitPose
+// gives the mount and the old keys). The seat takes the mount's rock and pitch, the body leans into his speed and into a start and
+// sits back on a stop, the head held steadier than the body; the leg in the stirrup gives with each beat; cloth (cloak, banner, plume,
+// the breath) is drawn back with his speed and swings on a start or a stop (o.cloth, the spring drawUnit keeps) and sways at rest. His
+// blow is on the strike clock (o.strike): gathered before the cast (the arm and weapon to his keys' 'up', the body drawn back and
+// up), the blow (to 'hit', the body driving forward and down, the mount checking under it), the follow-through ('fol') and home by
+// 0.7 s; the free far arm swings against it. The arm turns as one piece (no elbow cut yet), so his keys keep their own reach.
+function mountedPose(fig, P, u, now, x, y, o) {
+  if (u.state === 'dead' || o.fallen != null) return P;
+  const B = fig.rider.byId, id = u.id || 0, v = o.v || 0, g = Math.min(1, v / 260);
+  const stride = 2.1 * fig.F.height + 30, ph = frac((x * 0.9 + y * 0.6) / stride + id * 0.37) * Math.PI * 2, rock = Math.sin(ph + 0.6), cl = o.cloth || 0;
+  const acc = Math.max(-6, Math.min(6, (o.acc || 0) * 0.008)), rest = 1 - Math.min(1, v / 40), br = Math.sin(now * 1.9 + id);
+  const at = fig.F.attack || CHOP, s = o.strike, strike = s != null && s > -0.22 && s < 0.7 && u.state !== 'stun';
+  // on the clock the old keys' frames (which rear the whole mount) give way to the gait under him
+  if (strike && (u.state === 'attack' || u.state === 'skill')) P = unitPose(fig, { ...u, state: 'walk', stateT: 0 }, now, x, y, o);
+  const R = { ...P.rider }, M = { ...(P.mount || {}) };
+  // the blow: arm and weapon through the figure's own keys; k0 the body's drive (-1 drawn back .. 1 driven)
+  let arm = 0, wpn = 0, drive = 0;
+  if (strike) { const W = [[0, 0], at.up, at.hit, at.fol, [0, 0]], T = [-0.22, 0, 0.08, 0.3, 0.7], D = [0, -1, 1, 0.5, 0];
+    let i = 0; while (i < 3 && s > T[i + 1]) i++; const q = easeS(Math.max(0, Math.min(1, (s - T[i]) / (T[i + 1] - T[i]))));
+    arm = W[i][0] + (W[i + 1][0] - W[i][0]) * q; wpn = W[i][1] + (W[i + 1][1] - W[i][1]) * q; drive = D[i] + (D[i + 1] - D[i]) * q; }
+  // the seat and the carriage (the old keys' arm swing on the rules' attack state is replaced by the clock's)
+  R.torso = 3 * g - 0.6 * (M.body || 0) + 1.8 * g * rock + 3 * g + 0.6 * acc + 0.8 * br * rest + (strike ? 6 * drive : 0);   // (the cloak cut whole behind him opens a seam past about 7 degrees)
+  R.head = -0.55 * (R.torso - 3 * g) + 1.2 * Math.sin(now * 1.1 + id) - (strike ? 3 * drive : 0);
+  R.arm = strike ? arm : 2 * Math.sin(now * 1.5 + id) * rest + 3 * g * Math.sin(ph + 1.2) - 0.6 * acc;
+  R.weapon = strike ? wpn : -2 * Math.sin(now * 1.5 + 0.4 + id) * rest + 2.5 * g * Math.sin(ph + 1.8);
+  if (B.arm2) R.arm2 = strike ? -0.4 * arm : 6 * g * Math.sin(ph + 2.4) + 2 * Math.sin(now * 1.6 + id) * rest - acc;
+  if (B.shin) R.shin = 4 * g * Math.sin(ph + 0.2) + (strike ? -4 * drive : 0);
+  // cloth: drawn back with speed (o.cloth), the swing on a start or a stop, a sway at rest; it lags the blow
+  const sway = (a, f, p0) => a * Math.sin(now * f + id + p0) * (0.4 + 0.6 * rest);
+  // (a cloak cut whole from the painting has no paint under it: it turns only a few degrees, its life in the sway)
+  if (B.cloak) R.cloak = Math.max(-2, Math.min(2, sway(1.6, 1.5, 1) + 1.2 * g * Math.sin(ph + 1.3) - 0.3 * (R.torso - 3 * g) + (strike ? -2 * drive : 0)));
+  if (B.banner) R.banner = 0.5 * cl + sway(2.2, 1.2, 0) + 1.5 * g * Math.sin(ph + 0.9) + (strike ? -3 * drive : 0);
+  if (B.plume) R.plume = 0.9 * cl + sway(3, 2.1, 2) + 3 * g * Math.sin(ph + 1.6) + (strike ? -6 * drive : 0);
+  if (B.breath) R.breath = 0.6 * cl + sway(4, 0.9, 3);
+  // the mount checks under the blow: its body dips into the drive
+  if (strike) { M.body = (M.body || 0) + 2 * Math.max(0, drive); M.neck = (M.neck || 0) - 3 * Math.max(0, drive); }
+  if (u.state === 'stun' && !strike) { const t = u.stateT || 0, k = t < 0.1 ? easeS(t / 0.1) : Math.max(0, 1 - (t - 0.1) / 0.5); R.torso -= 12 * k; R.head -= 9 * k; R.arm += 16 * k; R.weapon += 18 * k; if (B.arm2) R.arm2 += 20 * k; }
+  return { ...P, mount: M, rider: R };
+}
 function riderPose(fig, P, u, now, x, y, o) {
   const GA = fig.F.moves === 'zw' ? ZW_GATHER : YH_GATHER, BL = fig.F.moves === 'zw' ? ZW_BLOW : YH_BLOW;
   const R = { ...P.rider }, M = P.mount || {}, st = u.state, t = u.stateT || 0, id = u.id || 0, v = o.v || 0, g = Math.min(1, v / 260);
