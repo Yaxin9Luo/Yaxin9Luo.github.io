@@ -87,7 +87,7 @@ export const KEY_FIGURES = {
   'shang:wanggui': { file: 'wanggui', height: 93, side: 'shang', foot: true, robe: true, shadow: [16, 4, 0.35], attack: { up: [-40, -10], hit: [16, 10], fol: [10, 6] } },
   'hero:wuwang-afoot': { file: 'wuwang-afoot', height: 84, side: 'zhou', foot: true, shadow: [18, 4, 0.45], attack: { up: [40, -4], hit: [-30, 2], fol: [-14, 2] } },   // his spear is cut level: the thrust is the arm drawing back then driving forward, the spear kept near 0
   // 显圣 true forms (the general revealed as a god, temple-mural iconography in this hand): apparitions up to 2.6H
-  'zhou:yangjian-true': { travel: true, file: 'yangjian-t2', height: 143, side: 'zhou', foot: true, shadow: [46, 8, 0.35], level: ['hound'], roll: { hound: [1.5, 0.25] }, limits: { head: [-3, 3], arm: [-6, 8], cloak: [-3, 4] }, attack: { up: [-6, 0], hit: [8, 0], fol: [4, 0] } },
+  'zhou:yangjian-true': { travel: true, file: 'yangjian-t2', height: 143, side: 'zhou', foot: true, shadow: [46, 8, 0.35], level: ['hound'], roll: { hound: [1.5, 0.25] }, limits: { head: [-3, 3], arm: [-36, 30], cloak: [-3, 4] }, attack: { up: [-32, 0], hit: [24, 0], fol: [10, 0] }, slide: { weapon: [0.95, -0.31, -14, 46] } },
   'zhou:nezha-true': { travel: true, spin: { r: 30 }, hands: { weapon2: [-8, 10, 0.04], ring: [-10, 22, 0.08], sword: [-10, 20, 0.12], brick: [-10, 22, 0.16], bell: [-6, 12, 0.22] }, file: 'nezha-t2', height: 124, side: 'zhou', foot: true, hover: 7, shadow: [26, 6, 0.3], attack: { up: [-14, -8], hit: [12, 10], fol: [6, 5] } },
   'zhou:huangfeihu-true': { travel: true, file: 'huangfeihu-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-30, 20], hit: [20, 10], fol: [12, 6] } },
   'zhou:leizhenzi-true': { travel: true, file: 'leizhenzi-t2', height: 124, side: 'zhou', foot: true, hover: 19, shadow: [22, 5, 0.25], attack: { up: [-50, 20], hit: [30, 40], fol: [18, 28] } },
@@ -1024,6 +1024,11 @@ function unitPose(fig, u, now, x, y, o = {}) {
   if (F.hands) { let i = 0; for (const k in F.hands) { const [hg, hh, lag] = F.hands[k], s = o.strike != null && st !== 'dead' && st !== 'windup' ? o.strike - lag : null;
     const e = s == null || s <= -0.22 || s >= 0.7 ? 0 : s < 0 ? hg * easeS((s + 0.22) / 0.22) : s < 0.08 ? hg + (hh - hg) * easeS(s / 0.08) : s < 0.3 ? hh : hh * (1 - easeS((s - 0.3) / 0.4));
     R[k] = (R[k] || 0) + e + 2.5 * Math.sin(now * 1.4 + 1.3 * i++ + (u.id || 0)); } }
+  // slide: a part driven along a line in its parent's frame through a true form's strike ({ part: [dx, dy, gather, blow] }, sheet px):
+  // 杨戬's true form draws the 三尖两刃刀 back through his fists in the gather and drives it out in the blow
+  if (F.slide) { const s = o.strike != null && st !== 'dead' && st !== 'windup' ? o.strike : null;
+    for (const k in F.slide) { const [dx, dy, sg, sh] = F.slide[k], e = s == null || s <= -0.22 || s >= 0.7 ? 0 : s < 0 ? sg * easeS((s + 0.22) / 0.22) : s < 0.08 ? sg + (sh - sg) * easeS(s / 0.08) : s < 0.3 ? sh : sh * (1 - easeS((s - 0.3) / 0.4));
+      if (e) R.$off = { ...(R.$off || {}), [k]: [dx * e, dy * e] }; } }
   if (F.roll) { const w = still ? now * 0.7 : phase * 2; for (const k in F.roll) R[k] = (R[k] || 0) + F.roll[k][0] * Math.sin((w + F.roll[k][1]) * Math.PI * 2); }
   if (F.limits) for (const k in F.limits) if (typeof R[k] === 'number') R[k] = Math.max(F.limits[k][0], Math.min(F.limits[k][1], R[k]));
   // level: parts that keep their own angle however the torso leans (杨戬's hound runs on the ground beside him; its pivot is the torso's)
