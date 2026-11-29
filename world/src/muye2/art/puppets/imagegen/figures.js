@@ -39,7 +39,7 @@ export const KEY_FIGURES = {
   'shang:xinhuan': { file: 'xinhuan', height: 93, side: 'shang', foot: true, hover: 19, shadow: [17, 4, 0.25], attack: { up: [-80, 10], hit: [40, 50], fol: [26, 36] } },
   'zhou:nezha': { file: 'nezha', height: 84, side: 'zhou', foot: true, wheels: { r: 33 }, hover: 7, shadow: [20, 4, 0.35], attack: { up: [-40, 40], hit: [36, 60], fol: [24, 50] } },
   'zhou:leizhenzi': { file: 'leizhenzi', height: 84, side: 'zhou', foot: true, wings: true, hover: 19, shadow: [17, 4, 0.25], attack: { up: [-70, 20], hit: [44, 60], fol: [28, 44] } },
-  'zhou:tuxingsun': { file: 'tuxingsun', height: 71, side: 'zhou', foot: true, shadow: [19, 5, 0.3], attack: { up: [-40, -30], hit: [30, 40], fol: [20, 30] } },
+  'zhou:tuxingsun': { file: 'tuxingsun', height: 71, side: 'zhou', foot: true, legs: true, freeArm: true, staff: [1.6, 305.2], earth: true, shadow: [19, 5, 0.3] },
   'zhou:dengchanyu': { file: 'dengchanyu', height: 112, side: 'zhou', shadow: [30, 6, 0.4], attack: { up: [-70, -10], hit: [22, 10], fol: [12, 6] } },
   'zhou:yangjian': { file: 'yangjian', height: 103, side: 'zhou', foot: true, legs: true, freeArm: true, capeMax: 9, shadow: [30, 5, 0.35], level: ['hound'], roll: { hound: [1.2, 0] }, limits: { head: [-3, 3], arm: [-6, 8], cloak: [-3, 4] }, attack: { up: [-6, 0], hit: [8, 0], fol: [4, 0] } },
   'zhou:huangfeihu': { file: 'huangfeihu', height: 112, side: 'zhou', shadow: [32, 6, 0.4], attack: { up: [-40, 55], hit: [30, 85], fol: [22, 80] } },
@@ -241,6 +241,7 @@ export async function loadKeyFigures(keys = Object.keys(KEY_FIGURES), { base = B
   const TAU = Math.PI * 2, frac = (v) => v - Math.floor(v);
   const seen = new Map();
   const lastSt = new Map(), strikes = new Map();
+  const planted = new Map();   // unit id -> the feet ({ foot, v }) that came down since art/index.js last asked (KEY_FIGURES earth: 土行孙's churned earth, render-spike)
   const diveAt = new Map();   // a flyer's dive (雷震子's thunderDive, from art/index.js onEvent via live.dive): the art clock when the rules began it
   const windAt = new Map(), stoneAt = new Map();   // 袁洪's wind ([out|back, since]) and stone (since) by unit id
   const gaitAt = new Map();   // unit id -> { d: ground covered (px), x, y } (legs figures)
@@ -334,7 +335,10 @@ export async function loadKeyFigures(keys = Object.keys(KEY_FIGURES), { base = B
         if (figs[key].F.legs || figs[key].F.wheels || figs[key].F.wings || figs[key].F.robe) { const G0 = gaitAt.get(u.id) || { d: 0, x, y, t: now, v: 0, acc: 0, c: 0, cv: 0 }, dd = Math.hypot(x - G0.x, y - G0.y), dt = Math.min(0.1, Math.max(0, now - G0.t));
           G0.d += dd < 40 ? dd : 0; G0.x = x; G0.y = y; G0.t = now;
           // the gait's phase, accumulated at each moment's own step (a step that grows with speed must not jump the feet)
-          { const LG = legGeom(figs[key]); if (LG && dd < 40) G0.ph = (G0.ph || 0) + dd / (2 * legStep(LG, o.v || 0).S * figs[key].scale); }
+          { const LG = legGeom(figs[key]); if (LG && dd < 40) { const p0 = G0.ph || 0; G0.ph = p0 + dd / (2 * legStep(LG, o.v || 0).S * figs[key].scale);
+            // a foot comes down where its stance begins (legsPose: the near foot at each whole cycle, the far foot half a cycle on)
+            if (figs[key].F.earth && (o.v || 0) > 12 && u.state !== 'stun') { const L0 = planted.get(u.id) || [];
+              if (Math.floor(G0.ph) > Math.floor(p0)) L0.push({ foot: 'N', v: o.v || 0 }); if (Math.floor(G0.ph + 0.5) > Math.floor(p0 + 0.5)) L0.push({ foot: 'F', v: o.v || 0 }); if (L0.length) planted.set(u.id, L0.slice(-4)); } } }
           // his acceleration (smoothed) and the cloth's spring: cape, plume and tassel are blown back with speed, swing on a start or a stop, and settle
           if (dt > 0) { const v1 = o.v || 0, a1 = (v1 - G0.v) / dt; G0.acc += (a1 - G0.acc) * Math.min(1, dt / 0.12); G0.v = v1;
             const tgt = 16 * Math.min(1, v1 / 260) - 0.025 * G0.acc; G0.cv += (90 * (tgt - G0.c) - 11 * G0.cv) * dt; G0.c += G0.cv * dt; }
@@ -365,6 +369,8 @@ export async function loadKeyFigures(keys = Object.keys(KEY_FIGURES), { base = B
     /** a named point of the figure (the atlas json's anchors: 'eye', 'head') as it was in this figure's last draw, in the context's px; null if none */
     /** a flyer's dive began now (art/index.js on the rules' generalSkill thunderDive): his stoop is keyed to it (flyPose, o.dive) */
     dive(id, t) { if (id != null) diveAt.set(id, t); },
+    /** the feet ({ foot: 'N' | 'F', v: his speed, px/s }) of this unit that came down since the last call (figures with KEY_FIGURES earth); art/index.js turns each into a footPlant for the effects */
+    planted(id) { const L0 = planted.get(id); if (!L0) return NOFEET; planted.delete(id); return L0; },
     point(key, name) { let f = figs[key]; if (f && f._swap && figs[f._swap]) f = figs[f._swap]; const a = f && f._Mr && (f.meta.anchors || []).find((q) => q.name === name), m = a && f._Mr[a.id]; return m ? apply(m, a.pt[0], a.pt[1]) : null; },
     count: (key, state) => ((figs[key] ? figs[key].states : STATES)[state] || []).length,
     /** paint frame i of a state with the ground point at (x, y). flip -1 faces left. px multiplies the game scale. */
@@ -482,6 +488,7 @@ function godStrike(F, base, s, foot) {
 // speed. His blow (o.strike, the clock drawUnit keeps from his casts): gather (weight back, arm drawn up), the thrust with a lunge that his
 // back foot holds against, follow-through, recovery. Angles: parts' turns from the painting, degrees, + clockwise facing right.
 const D2R_ = Math.PI / 180;
+const NOFEET = [];
 function legGeom(fig) {
   if (fig._legs !== undefined) return fig._legs; const B = fig.rider.byId;
   if (!['N', 'F'].every((s) => B['thigh' + s] && B['shin' + s] && B['foot' + s])) return (fig._legs = null);
@@ -649,6 +656,28 @@ function legsPose(fig, P, u, now, o) {
   if (B.dogForeA) { const dp = frac((o.gait || 0) / 70 + 0.3), dw = Math.min(1, v / 60), A = 28 * dw, ph = dp * Math.PI * 2;   // 哮天犬 trots: the diagonals together
     R.dogForeA = A * Math.sin(ph); R.dogHindB = A * Math.sin(ph); R.dogForeB = -A * Math.sin(ph); R.dogHindA = -A * Math.sin(ph);
     R.dogTail = 10 * Math.sin(now * 7) * (1 - dw) + 14 * dw + 6 * Math.sin(ph * 2); R.$off = { ...(R.$off || {}), hound: [0, -7 * dw * Math.abs(Math.sin(ph))] }; }
+  // 土行孙 (KEY_FIGURES staff; rigs by lab tx_rig2.py): his long iron staff is a walking staff. In the walk its foot is planted with
+  // the near foot and the body passes it (the staff turns back about the fist through the stance), then it is swung forward with the
+  // next step; at rest it stands. His blow is a swing: the staff's foot drawn back, then swept forward and up from under the fist, the
+  // arm lifting into it, the body driving after it. The belly (the skirt below the belt) and the coiled 捆仙绳 swing after the body.
+  if (fig.F.staff && B.weapon) { const q = frac(phase), sa = 7 * walk * (0.6 + 0.4 * gw);
+    const plant = q < d ? -1 + 2 * q / d : 1 - 2 * easeS((q - d) / (1 - d));
+    R.arm = strike ? -6 * Math.max(0, -armK) - 16 * Math.max(0, l) : (R.arm || 0) * 0.4 - 2 * walk * Math.max(0, -plant);
+    // upright in the world whatever his lean (the body's and the arm's turns taken off), turning only with its plant
+    R.weapon = strike ? (armK < 0 ? -22 * armK : -62 * Math.max(0, l)) : -((R.torso || 0) + R.arm) + sa * plant + (walk ? 0 : 0.6 * Math.sin(now * 1.3 + (u.id || 0)));
+    if (R.$off) delete R.$off[B.weapon ? 'weapon' : 'arm'];
+    // its foot kept on the ground: where the lean, the arm and its own turn put it (the cut's frame, + clockwise), and the hips' sink
+    // under him, against where it stands in the painting; lifted as it swings forward. It slides along its own length in his fist
+    if (!strike) { const rot = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+      const a1 = (R.arm || 0) * D2R_, a2 = (R.weapon || 0) * D2R_, t = (R.torso || 0) * D2R_, Ba = B.arm.at, Bw = B.weapon.at, tip = fig.F.staff;
+      const f1 = rot(Bw, a1), f2 = rot(tip, a1 + a2), foot = rot([Ba[0] + f1[0] + f2[0], Ba[1] + f1[1] + f2[1]], t);
+      const drop = G.L * walk * (0.07 + 0.14 * r + 0.04 * (1 - r) * Math.cos(4 * Math.PI * phase));
+      const lw = Math.max(0, foot[1] + drop - (Ba[1] + Bw[1] + tip[1])) + G.L * 0.1 * walk * (q < d ? 0 : Math.sin(Math.PI * (q - d) / (1 - d))), pa = t + a1;
+      const ax = Math.cos(pa + a2), lam = lw / Math.max(0.5, ax); if (lw > 0) R.$off = { ...(R.$off || {}), weapon: [lam * Math.sin(a2), -lam * Math.cos(a2)] }; }
+    if (strike) { R.torso = (R.torso || 0) + 4 * Math.max(0, l); R.$run = 0.08 * Math.max(0, l); } }
+  if (B.rope) R.rope = -0.45 * ((R.torso || 0) - 4) + 0.3 * cl + walk * (1.6 + 1.4 * g) * Math.sin(phase * Math.PI * 4 - 1.2) + (strike ? -3 * torK : 0);
+  if (B.hem) R.hem = 0.25 * cl + walk * (1.2 + g) * Math.sin(phase * Math.PI * 4 - 0.6) + (strike ? 2 * Math.max(0, l) : 0);
+  if (fig.F.staff && walk) R.$sq = { ...(R.$sq || {}), torso: [1, 1 - 0.012 * walk * Math.cos(phase * Math.PI * 4 - 0.8)] };   // his belly settles a beat after each footfall
   const run = (R.$run || 0) * fig.F.height / fig.scale, tor = (R.torso || 0) * D2R_, c = Math.cos(-tor), sn = Math.sin(-tor);
   // the hips: lower while he walks (lower still in a run, so the leg reaches the longer step), lowest at each contact of a walk and
   // tallest over the planted foot; in a run they compress over the stance and a flight between the steps lifts him ($bob: - is up)

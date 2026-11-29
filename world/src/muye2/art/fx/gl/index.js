@@ -32,6 +32,7 @@ import { createQuality } from './quality.js';
 import { createTreasures } from './treasures.js';
 import { createGods } from './gods.js';
 import { createWonders } from './wonders.js';
+import { createEarth } from './earth.js';
 
 // the heavy blows (pattern ids of content/bosses.js) and how heavy
 const HEAVY = { pairedWhips: 1, threeWhips: 1, goldWall: 1.3, greatAxe: 0.9 };   // (pearlRing's pearls carry it: the god's ring over a 232 band covered the screen)
@@ -49,6 +50,8 @@ export function createGLFx(ctx, { elementOf = () => 'ink', kick = () => {} } = {
   const warmQ = [], warm = (im) => { if (im) warmQ.push(im); };
   const Q = createQuality(ctx), impact = createImpact(post, Q), omen = createOmen(post, Q), wonders = createWonders(), _warm = wonders.loaded.then(() => warm(wonders.image)), godsSheet = createWonders('gods'), _warmG = godsSheet.loaded.then(() => warm(godsSheet.image)), seal = createSeal(ctx, impact, omen, wonders), treasures = createTreasures(ctx, ink, wonders, (a) => kick(a), godsSheet, (s) => hard(0, s), warm);
   const gods = createGods(ctx, wonders, { ink, kick: (a) => kick(a), hold: (s) => hard(0, s), gw: godsSheet });
+  // 土行孙's churned earth at his feet (earth.js; the footPlant events of figures-key's walk)
+  const earth = createEarth(ctx);
   ink.quality = Q;
   let zNow = 1, G = null, wx = null, wAmt = 1, wWind = 0, lastBoss = { t: -9, x: 0, y: 0 }, clock = 0, blowsAt = -9, holdUntil = 0;
   const q = new URLSearchParams(globalThis.location ? location.search : ''); if (q.get('fxweather')) wx = q.get('fxweather');   // for review: ?fxweather=snow
@@ -145,7 +148,7 @@ export function createGLFx(ctx, { elementOf = () => 'ink', kick = () => {} } = {
     hard(second ? 14 : 22 * power, second ? 0.05 : 0.09);
   }
   function onEvent(e, game) {
-    if (game) G = game; treasures.onEvent(e); gods.onEvent(e, G);
+    if (game) G = game; treasures.onEvent(e); gods.onEvent(e, G); earth.onEvent(e, G);
     const t = e.type;
     if ((t === 'arrive' && e.tier !== 'lieutenant' && !MEISHAN_SIX[e.kind] && (e.tier || e.kind)) || t === 'boss') {
       if (clock - lastBoss.t < 2 && Math.hypot(e.x - lastBoss.x, e.y - lastBoss.y) < 200) return;      // 'arrive' and 'boss' come together
@@ -176,7 +179,7 @@ export function createGLFx(ctx, { elementOf = () => 'ink', kick = () => {} } = {
   return {
     onEvent,
     drawGround(V, dt) { clock += dt; post.poll(); if (warmQ.length && ctx.prewarm) ctx.prewarm(warmQ.shift()); zNow = V.z / V.dpr; Q.frame(omen.live + impact.live + seal.live > 0); for (let i = 0; i < plan.length; i++) if (plan[i][0] <= clock) { const f = plan[i][1]; plan.splice(i--, 1); f(); }
-      if (ink.live && !OFF.has('ink')) ink.draw(); if (impact.live) impact.drawGround(V, dt); if (seal.live) seal.drawGround(V, dt); if (blow.live) blow.drawGround(V, dt); ctx.alphaMul = treasures.duck(); treasures.drawGround(V, dt, G); gods.drawGround(V, dt, G); eyeRims(V); ctx.alphaMul = 1; },
+      if (ink.live && !OFF.has('ink')) ink.draw(); if (impact.live) impact.drawGround(V, dt); if (seal.live) seal.drawGround(V, dt); if (blow.live) blow.drawGround(V, dt); ctx.alphaMul = treasures.duck(); treasures.drawGround(V, dt, G); gods.drawGround(V, dt, G); earth.drawGround(V, dt); eyeRims(V); ctx.alphaMul = 1; },
     /** the duel's boss in the ground pass: called by fx/index.js after its own strokes, so his warnings lie over the player's */
     drawDuel(V, dt) { if (!OFF.has('duel')) treasures.duelDraw(V, 'ground', dt); },
     /** how strongly the player's side is drawn now (1 outside a duel): fx/index.js ducks its own strokes by it */
@@ -187,7 +190,7 @@ export function createGLFx(ctx, { elementOf = () => 'ink', kick = () => {} } = {
     setWeather(kind, amount = 1, wind = 0) { wx = kind || null; wAmt = amount; wWind = wind; },
     hold: () => Math.max(0, holdUntil - clock),
     useFigures: (f) => { drawAgain = f; treasures.useTip(f && f.heroWeapon); treasures.useFigures(f); },
-    reset() { ink.reset(); blow.reset(); voice.reset(); impact.reset(); omen.reset(); seal.reset(); treasures.reset(); gods.reset(); plan.length = 0; inked.length = 0; },
+    reset() { ink.reset(); blow.reset(); voice.reset(); impact.reset(); omen.reset(); seal.reset(); treasures.reset(); gods.reset(); earth.reset(); plan.length = 0; inked.length = 0; },
     /** the great moments this module plays itself: the stroke effects stand aside for them */
     owns: (e) => (e.type === 'evolve' && e.id === 'seal') || gods.owns(e),
     /** whether the painted wonder of this treasure is drawn here (the stroke effects then leave out their own) */

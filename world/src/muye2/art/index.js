@@ -483,6 +483,7 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
                 game.campaign.duel.chestAt = u.chestAt; }   // the same on the duel, for the effects through his fall hold (they read the rules' state, not art.duelFallen())
               // a general's weapon tip (KEY_FIGURES anchors 'tip': 雷震子's club head), in world units, for render-spike's bolt off it; null with no tip
               if (e.type === P_ALLY) { const pt = live.point(lk, 'tip'); u.tipAt = pt ? [x + (pt[0] - sx(x)) / z, y + (pt[1] - sy(y)) / (KY * z)] : null; }
+              if (e.type === P_ALLY && live.planted && fx && fx.onEvent) for (const P of live.planted(u.id)) { const f = P.foot, a1 = live.point(lk, 'toe' + f), a2 = live.point(lk, 'heel' + f); if (a1 && a2) fx.onEvent({ type: 'footPlant', id: u.id, kind: u.general || u.kind, foot: f, x: x + ((a1[0] + a2[0]) / 2 - sx(x)) / z, y: y + ((a1[1] + a2[1]) / 2 - sy(y)) / (KY * z), len: Math.hypot(a1[0] - a2[0], a1[1] - a2[1]) / z, v: P.v }, game); }   // 土行孙's feet coming down (KEY_FIGURES earth), for render-spike's churned earth: the sole's middle in world units, its length
               if (DC) { const r = DC.kinds['live:' + lk] || (DC.kinds['live:' + lk] = { drawn: 0, generated: 0, tall: 0, standIn: 0 }); r.drawn++; r.generated++;   // live key figures: drawn from their generated parts; tall when the drawn box stands above a shadow
                 if (bx && bx[3] - bx[1] > 24 * z) r.tall++; }
               continue; } }
