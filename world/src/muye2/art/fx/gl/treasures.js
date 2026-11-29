@@ -68,6 +68,8 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     // rank 5, the blessed host (神兵): its skill as the work of immortals, laid over the stroke version
     if (e.type === 'squadSkill' && e.blessed) hosts.push({ id: e.id, at: clock, x: e.x, y: e.y, d: e.dir || 0, el: e.element, targets: e.targets, v: hosts.length % 3 });
     // the eight new treasures (SPEC-CAMPAIGN 2.3)
+    // 遁龙桩: where each post came down (lotusDraw stands one post per drop)
+    if (e.type === 'cast' && !e.weapon && e.id === 'lotus' && e.shape === 'drop') for (const p of e.targets || [{ x: e.x, y: e.y }]) lotusDrops.push({ x: p.x, y: p.y, at: clock });
     // 九龙神火罩: the hood dropped over each target (hoodsDraw)
     if (e.type === 'cast' && !e.weapon && e.id === 'fireCover' && e.shape === 'drop') for (const [i, p] of (e.targets || [{ x: e.x, y: e.y }]).entries()) { const r = e.radius || 78; if (hoods.filter((q) => clock - q.at < 1).length >= HOODS || hoods.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < (q.r + r) * 1.2)) continue; hoods.push({ at: clock + i * 0.03, x: p.x, y: p.y, delay: e.delay || 0.5, r, ev: !!e.evolved, v: i }); }
     if (e.type === 'cast' && !e.weapon && NEW8[e.id]) { const ev = !!e.evolved, d = e.dir || 0;
@@ -321,13 +323,18 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // the hold, drawn from the rules' bind zones (src lotus, z.unit the held foe, life the hold): the post stands just behind him; three gold
   // rings close round his body in 0.15 s, their far halves behind him and their near halves over him, so he is seen bound to it; at the
   // end the rings spring open and the post lifts away (the last 0.25 s). The units in front of the post are drawn again over it.
+  // (the lead, after it landed: the rule holds every foe within the drop's reach, one bind zone each, and each stood a post, so one cast in a
+  // crowd planted three or four) one post per drop, at the held foe nearest where it came down; the rings close round every held foe
+  const lotusDrops = [];
   function lotusDraw(c, V) { const zs = G0 && G0.zones; if (!zs || !LP) return; const z0 = V.z, H = c.canvas.height, Wc = c.canvas.width, Mp = LP.m['lotus-post'], Mr = LP.m['lotus-ring'];
+    while (lotusDrops.length && clock - lotusDrops[0].at > 8) lotusDrops.shift();
+    const bearer = new Set(); for (const d of lotusDrops) { let best = null, bd = 1e9; for (const q of zs) { if (q.dead || q.src !== 'lotus' || q.kind !== 'bind' || !q.unit) continue; const dd = Math.hypot(q.unit.x - d.x, q.unit.y - d.y); if (dd < bd && dd < 140) { bd = dd; best = q; } } if (best) bearer.add(best); }
     for (const q of zs) { if (q.dead || q.src !== 'lotus' || q.kind !== 'bind' || !q.unit) continue; const f = q.unit, t = q.t || 0, life = q.life || 2, out = Math.max(0, (t - (life - 0.25)) / 0.25), a = 1 - out * out; if (a <= 0.01) continue;
       const px = f.x + 16, py = f.y - 8, kp = ((q.evolved ? 120 : 108) * z0) / Mp.h, yo = out * out * 420 * z0;
-      c.setTransform(kp, 0, 0, kp, V.sx(px), V.sy(py) - yo); c.globalAlpha = a; c.drawImage(LP.img['lotus-post'], -Mp.cx, -Mp.cy);
+      const post = bearer.has(q) || !lotusDrops.length; if (post) { c.setTransform(kp, 0, 0, kp, V.sx(px), V.sy(py) - yo); c.globalAlpha = a; c.drawImage(LP.img['lotus-post'], -Mp.cx, -Mp.cy); }
       const close = Math.min(1, t / 0.15), wide = ((f.r || 12) * 2 + 30) * z0 * (1.7 - 0.7 * close) * (1 + 0.4 * out), kr = wide / Mr.w, X = V.sx(f.x + 6), Yf = V.sy(f.y);
       const rings = [16, 31, 46].map((hgt) => Yf - hgt * z0);
-      for (const half of [0, 1]) { if (half === 1 && figs) frontOf(c, { x: px, y: py }, 40, (Mp.h * kp) / z0);
+      for (const half of [0, 1]) { if (half === 1 && figs) frontOf(c, { x: px, y: py }, 40, post ? (Mp.h * kp) / z0 : 60);
         for (const RY of rings) { c.scissor(half ? [0, Math.max(0, RY), Wc, H] : [0, 0, Wc, Math.max(0, RY)]); c.setTransform(kr, 0, 0, kr * 0.8, X, RY); c.globalAlpha = a; c.drawImage(LP.img['lotus-ring'], -Mr.cx, -Mr.cy); }
         c.scissor(null); } }
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
@@ -960,5 +967,5 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   function drawLast(V) { if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; finale.drawWard(c, V, G0); c.restore(); }
   return { useTip: (f) => { tipFn = typeof f === 'function' ? f : null; }, useFigures: (f) => { figs = typeof f === 'function' ? f : null; duel.useFigures(f); }, setSkyFoot: (px) => duel.setSkyFoot(px), onEvent, drawGround, drawOver, drawLast, duelDraw, duck: duel.duck, has, duelOwns: duel.owns, wonders: W, setUnroll: (u) => duel.setUnroll(u),
     /** resolves once the spoils' paintings and the duel sheet have loaded (and are queued for upload) */
-    loaded: Promise.all([spoilsIn, duelIn]).catch(() => true), reset() { finale.reset(); duel.reset(); prints.length = 0; souls.clear(); revealed.clear(); revealFew = []; covers.clear(); hoods.length = 0; lastAct = breakAt = -9; actStarts.length = 0; columns.length = 0; talismans.length = 0; whipMarks.length = 0; silks.length = 0; lanes.clear(); thrusts.length = 0; blows.length = 0; news.length = 0; hosts.length = 0; manifests.length = 0; dives.length = 0; sigs.length = 0; tracks.clear(); }, get live() { return covers.size + columns.length + silks.length + lanes.size; } };
+    loaded: Promise.all([spoilsIn, duelIn]).catch(() => true), reset() { finale.reset(); duel.reset(); prints.length = 0; lotusDrops.length = 0; souls.clear(); revealed.clear(); revealFew = []; covers.clear(); hoods.length = 0; lastAct = breakAt = -9; actStarts.length = 0; columns.length = 0; talismans.length = 0; whipMarks.length = 0; silks.length = 0; lanes.clear(); thrusts.length = 0; blows.length = 0; news.length = 0; hosts.length = 0; manifests.length = 0; dives.length = 0; sigs.length = 0; tracks.clear(); }, get live() { return covers.size + columns.length + silks.length + lanes.size; } };
 }
