@@ -69,7 +69,7 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     if (e.type === 'squadSkill' && e.blessed) hosts.push({ id: e.id, at: clock, x: e.x, y: e.y, d: e.dir || 0, el: e.element, targets: e.targets, v: hosts.length % 3 });
     // the eight new treasures (SPEC-CAMPAIGN 2.3)
     // 九龙神火罩: the hood dropped over each target (hoodsDraw)
-    if (e.type === 'cast' && !e.weapon && e.id === 'fireCover' && e.shape === 'drop') for (const [i, p] of (e.targets || [{ x: e.x, y: e.y }]).entries()) { const r = e.radius || 78; if (hoods.filter((q) => clock - q.at < 1).length >= HOODS || hoodByHero(p, r) || hoods.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < (q.r + r) * 1.2)) continue; hoods.push({ at: clock + i * 0.03, x: p.x, y: p.y, delay: e.delay || 0.5, r, ev: !!e.evolved, v: i }); }
+    if (e.type === 'cast' && !e.weapon && e.id === 'fireCover' && e.shape === 'drop') for (const [i, p] of (e.targets || [{ x: e.x, y: e.y }]).entries()) { const r = e.radius || 78; if (hoods.filter((q) => clock - q.at < 1).length >= HOODS || hoods.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < (q.r + r) * 1.2)) continue; hoods.push({ at: clock + i * 0.03, x: p.x, y: p.y, delay: e.delay || 0.5, r, ev: !!e.evolved, v: i }); }
     if (e.type === 'cast' && !e.weapon && NEW8[e.id]) { const ev = !!e.evolved, d = e.dir || 0;
       if (e.shape === 'drop') for (const [i, p] of (e.targets || [{ x: e.x, y: e.y }]).entries()) news.push({ id: e.id, at: clock + i * 0.04, x: p.x, y: p.y, delay: e.delay || 0.3, r: e.radius || 60, ev, v: i % 2, lv: e.level || 1, n: i });
       else news.push({ id: e.id, at: clock, x: e.x, y: e.y, d, R: e.radius || 160, ang: ((e.angle || 120) * Math.PI) / 180, L: e.length || 400, w: e.width || 40, life: e.life || 0.8, sweep: e.sweep || 0, ev, v: news.length % 2 }); }
@@ -766,16 +766,21 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // (round 1: nine evolved hoods at once, and one at every thrust of 三昧火龙, walled off the fight, as the dragons did on 2026-11-26)
   // a budget like the dragons' acts: at most HOODS hoods begun in any second, none beside another; the rest of the covers get the sign only
   const hoods = [], HOODS = 2;
-  // (round 2: in 三昧火龙 a hood dropped just above him stood over his head) none where its body would stand behind him or its rim at his
-  // head, nor hard beside him (round 3: one landed against his horse)
-  const hoodByHero = (p, r) => { const h = G0 && G0.hero; if (!h) return false; const dy = p.y - h.y; return Math.abs(p.x - h.x) < r * 1.2 + 50 && dy > -240 && dy < (2.4 * r) / 0.62; };
+  // (round 2: in 三昧火龙 a hood dropped just above him stood over his head; round 3, one against his horse. The lead, after it landed: a wide
+  // keep-out round him hid the hood whenever the foes swarmed him, which in play is most of the time.) No hood only where its drawn picture
+  // would overlap his own drawn figure, his box from the figures' drawer plus 10 css px: that covers standing behind his head. A hood
+  // that comes to overlap him as he rides on fades out in 0.1 s; anywhere else it shows, and he is drawn over it in any case.
+  let heroBox = null, heroBoxAt = -1;
+  function hoodOnHero(c, V, x0, y0, x1, y1) { if (!figs || !G0 || !G0.hero) return false;
+    if (heroBoxAt !== frame) { heroBoxAt = frame; c.scissor([0, 0, 0, 0]); try { heroBox = figs(c, G0.hero); } catch (e) { heroBox = null; } c.scissor(null); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
+    const b = heroBox, m = 10 * (V.dpr || 1); return !!b && x0 < b.right + m && x1 > b.left - m && y0 < b.bottom + m && y1 > b.top - m; }
   function hoodsDraw(c, V) { const z = V.z; hoods.sort((p, q) => p.y - q.y);
     for (let i = 0; i < hoods.length; i++) { const o = hoods[i], s0 = clock - o.at - o.delay; if (s0 > 0.8) { hoods.splice(i--, 1); continue; } if (!FC || s0 < -0.16) continue;
       const M = FC.m['firecover-cover'], X = V.sx(o.x), Y = V.sy(o.y), k = Math.min((1.9 * o.r * z) / M.w, (Y - c.canvas.height * 0.1) / M.h); let yo = 0, sq = 1, a = 1;
       if (s0 < 0) { const u = 1 + s0 / 0.16; yo = (1 - u * u) * 640 * z; }
       else { if (s0 < 0.08) sq = 0.9 + 0.1 * (s0 / 0.08); const l = Math.max(0, (s0 - 0.5) / 0.3); yo = l * l * 560 * z; a = 1 - l * l; }
-      // he rides on in the half second it falls: a hood he comes into (by the same test as at the cast) fades out in 0.1 s; he is drawn over it whole in any case
-      const dtc = clock - (o.seenAt ?? clock); o.seenAt = clock; o.hx = Math.max(0, Math.min(1, (o.hx || 0) + (hoodByHero(o, o.r) ? 1 : -1) * dtc * 10)); const onHero = 1 - o.hx;
+      // over his drawn figure: none (from its first frame), or fading out in 0.1 s if he rides into it; he is drawn over it whole in any case
+      const hw = (M.w * k) / 2, yT = Y - M.cy * k, yB = Y + (M.h - M.cy) * k, yM = yT + (yB - yT) * 0.42, on = hoodOnHero(c, V, X - hw * 0.94, yM, X + hw * 0.94, yB) || hoodOnHero(c, V, X - hw * 0.6, yT, X + hw * 0.6, yM),   /* its shape: the body, then the narrower dome and pearl */ dtc = clock - (o.seenAt ?? clock); o.seenAt = clock; o.hx = Math.max(0, Math.min(1, (o.hx ?? (on ? 1 : 0)) + (on ? 1 : -1) * dtc * 10)); const onHero = 1 - o.hx;   /* (judged where it stands, not where it falls) */
       if (a * onHero <= 0.004) continue; c.setTransform(k, 0, 0, k * sq, X, Y - yo); c.globalAlpha = a * onHero; c.drawImage(FC.img['firecover-cover'], -M.cx, -M.cy);
       // tongues of flame licking out under the rim while it stands shut
       if (s0 >= 0.04 && s0 < 0.55) { const F = FC.m['firecover-flame'], u = (s0 - 0.04) / 0.51, fa = Math.min(1, u * 5) * Math.min(1, (1 - u) * 4);
