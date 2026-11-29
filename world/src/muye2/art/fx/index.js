@@ -596,7 +596,8 @@ export async function loadFx({ ky = 0.62, horizon = 0.52 } = {}) {
           spr(z.t > 0.35 ? C('fl_dry', slot + j) : C('fl', (slot + j) % 2), Xj, Yj, 0, 0.55, 0.55 * Math.sin(PI * u), (z.t > 0.35 ? 0.5 : 0.85) * a * veil(Xj, Yj)); }
         spr(C('scorch', id), X, Y, id, r / 100, r / 100, 0.4 * a * v, KY); }
       else if ((z.kind === 'bind' || z.kind === 'wall') && (z.shape === 'lane' || z.len)) { const L = z.len || 240, X1 = sx(z.x + Math.cos(z.dir) * L), Y1 = sy(z.y + Math.sin(z.dir) * L);
-        if (z.kind === 'bind') chord(C('vine', id), X, Y - 6 * F.z, X1, Y1 - 6 * F.z, 200, 1.1, a * v, 0, clamp(z.t / 0.15), false);
+        // (捆仙绳 is painted whole by fx/gl/treasures.js ropeDraw: the stroke vine only without GL)
+        if (z.kind === 'bind' && !(glfx && z.src === 'rope')) chord(C('vine', id), X, Y - 6 * F.z, X1, Y1 - 6 * F.z, 200, 1.1, a * v, 0, clamp(z.t / 0.15), false);
         else { const n = Math.max(3, Math.round(L / 34)), up = z.t < 0.12 ? ease(z.t / 0.12) : 1; for (let j = 0; j < n; j++) { const f = (j + 0.5) / n, Xj = sx(z.x + Math.cos(z.dir) * L * f), Yj = sy(z.y + Math.sin(z.dir) * L * f); spr(C('slab', j + id), Xj, Yj, 0, 2.2, 2.4 * up * a, veil(Xj, Yj)); } } }
       else if (z.kind === 'hold') { const pull = 1 - 0.12 * ease(clamp(z.t / 0.3)), k = (r / 100) * pull; spr(C('cinch', id), X, Y - 14 * F.z, id, k, k, 0.9 * a * v, KY); }
       else if (z.kind === 'halo') spr(C('halo_' + TROOP[z.src], 0), X, Y, z.t * 0.2, r / 100, r / 100, 0.55 * v, KY); }

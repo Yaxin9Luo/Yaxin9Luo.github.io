@@ -151,6 +151,37 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     if (!us.length) return; us.sort((p, q) => (p === g.hero) - (q === g.hero) || p.y - q.y); const m0 = c.alphaMul; c.alphaMul = 1;
     try { for (const u of us.slice(0, 48)) figs(c, u); } catch (e) { /* a unit the figures cannot draw again is left as drawn */ } c.alphaMul = m0; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
   }
+  // ---------------------------------------------------------------- 捆仙绳 (the treasures audit: its effect drew nothing; the rules hold the
+  // foes in a lane 'bind' zone that ropesDraw skips). A painted rope (baked/rope/: a braided cord of golden-ochre silk, red tassels;
+  // gen/ropepics.prep.mjs), drawn from the rules' own lane bind zones (src rope):
+  //   the throw: the rope flies out along the lane at waist height in 0.14 s, lies taut a moment, and is gone by 0.5 s
+  //   the hold: as it passes each foe on the lane that the rules hold (f.stun), three coils tighten round his waist and stay as long as he
+  //     is held; a knot on the first one held
+  let RP = null;
+  // (each picture its own literal new URL(…, import.meta.url): vite rewrites a templated or folder one, and in a build inlines the small
+  // json as a data URI, so no picture's address may be built from the json's)
+  const ROPE_JSON = new URL('../baked/rope/rope.json', import.meta.url).href, ROPE_JSON_PICS = { 'rope-span': new URL('../baked/rope/rope-span.webp', import.meta.url).href, 'rope-coil': new URL('../baked/rope/rope-coil.webp', import.meta.url).href, 'rope-knot': new URL('../baked/rope/rope-knot.webp', import.meta.url).href };
+  fetch(ROPE_JSON).then((r) => r.json()).then(async (m) => { const img = {}; for (const n of Object.keys(m)) { if (!ROPE_JSON_PICS[n]) continue; img[n] = await createImageBitmap(await (await fetch(ROPE_JSON_PICS[n])).blob()); warm(img[n]); } RP = { m, img }; }).catch((e) => console.warn('treasures: the rope did not load', e));
+  function rpic(c, n, X, Y, rot, kx, ky, a, ax = null, ay = null) { const M = RP.m[n], cs = Math.cos(rot), sn = Math.sin(rot); if (a <= 0.004) return;
+    c.setTransform(cs * kx, sn * kx, -sn * ky, cs * ky, X, Y); c.globalAlpha = Math.min(1, a); c.drawImage(RP.img[n], -(ax ?? M.cx), -(ay ?? M.cy)); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
+  function ropeDraw(c, V) { const zs = G0 && G0.zones; if (!zs || !RP) return; const z0 = V.z, WAIST = 42;
+    for (const z of zs) { if (z.dead || z.kind !== 'bind' || z.src !== 'rope' || z.shape !== 'lane') continue; const t = z.t || 0, life = z.life || 1, L = z.len || 240, cs = Math.cos(z.dir), sn = Math.sin(z.dir), out = Math.min(1, (life - t) / 0.25);
+      // the throw
+      if (t < 0.5) { const g = Math.min(1, t / 0.14), fa = 1 - Math.max(0, (t - 0.32) / 0.18), X0 = V.sx(z.x), Y0 = V.sy(z.y) - WAIST * z0, X1 = V.sx(z.x + cs * L * g), Y1 = V.sy(z.y + sn * L * g) - WAIST * z0, len = Math.hypot(X1 - X0, Y1 - Y0);
+        // (round 1: one straight quad read as a stiff pole) laid in twelve pieces along a path that snakes in flight and pulls straight as
+        // it tightens, thinner
+        if (len > 2) { const M = RP.m['rope-span'], N = 12, amp = 14 * z0 * (1 - Math.min(1, Math.max(0, (t - 0.1) / 0.16))), ux = (X1 - X0) / len, uy = (Y1 - Y0) / len, ky = (6.5 * z0) / (M.h * 0.6);
+          const P = (s) => { const w = amp * Math.sin(Math.PI * 2 * s + t * 30) * Math.sin(Math.PI * s); return [X0 + (X1 - X0) * s - uy * w, Y0 + (Y1 - Y0) * s + ux * w]; };
+          for (let i = 0; i < N; i++) { const s0 = i / N, s1 = (i + 1) / N, [ax, ay] = P(s0), [bx, by] = P(s1), sl = Math.hypot(bx - ax, by - ay) || 1, rot = Math.atan2(by - ay, bx - ax), sx0 = M.w * s0, sw = M.w / N + 1, kx = (sl * 1.04) / (M.w / N), cs2 = Math.cos(rot), sn2 = Math.sin(rot);
+            c.setTransform(cs2 * kx, sn2 * kx, -sn2 * ky, cs2 * ky, ax, ay); c.globalAlpha = fa; c.drawImage(RP.img['rope-span'], sx0, 0, sw, M.h, 0, -M.cy, sw, M.h); } c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; } }
+      // the hold: coils round each foe on the lane that the rules hold
+      let first = true; for (const f of G0.foes || []) { if (f.state === 'dead' || !(f.stun > 0)) continue; const dx = f.x - z.x, dy = f.y - z.y, al = dx * cs + dy * sn, pe = Math.abs(-dx * sn + dy * cs);
+        if (al < -(f.r || 12) || al > L + (f.r || 12) || pe > (z.w || 30) / 2 + (f.r || 12)) continue;
+        const ta = t - 0.12 - (al / L) * 0.14; if (ta < 0) continue; const M = RP.m['rope-coil'], wid = Math.max(2.4 * (f.r || 14), 46) * (f.heavy ? 1.3 : 1) * z0, tight = 1 + 0.4 * (1 - Math.min(1, ta / 0.12)), k = (wid * tight) / M.w;
+        const X = V.sx(f.x), Y = V.sy(f.y) - (f.heavy ? 1.3 : 1) * WAIST * z0;
+        rpic(c, 'rope-coil', X, Y, 0, k, k, Math.min(1, ta / 0.08) * out, M.cx, M.h * 0.34);
+        if (first) { first = false; const Kn = RP.m['rope-knot'], kk = (wid * 0.42) / Kn.w; rpic(c, 'rope-knot', X + wid * 0.32, Y - 4 * z0, 0, kk, kk, Math.min(1, ta / 0.1) * out); } } }
+  }
   function sealsGround(c, V) { const z = V.z;
     for (const o of news) { if (o.id !== 'seal') continue; const t = clock - o.at; if (t < 0 || t > o.delay) continue; const u = t / o.delay, k = (o.r / 80) * z * (0.4 + 0.6 * u); W.draw(c, `wscorch_${o.v}`, V.sx(o.x), V.sy(o.y), 0, k, k * 0.7, 0.15 + 0.35 * u * u); }
     for (let i = 0; i < prints.length; i++) { const o = prints[i], t = clock - o.at; if (t > 1) { prints.splice(i--, 1); continue; } const a = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4, X = V.sx(o.x), Y = V.sy(o.y), k = (o.r / 70) * z * (o.ev ? 1.15 : 1);
@@ -680,7 +711,7 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       if (ev) { const sw = Math.sin(clock * 1.4) * 0.03; W.draw(c, 'wflag', V.sx(h.x - 165), V.sy(h.y - 50), sw, 0.46 * V.z, 0.46 * V.z, 0.95); } return; }   // the banner: over the crowd, and on screen when he is high in the view
     if (ev) for (let j = 0; j < 8; j++) { const b = (j / 8) * TAU + clock * 0.25, Xf = V.sx(h.x + Math.cos(b) * r * 1.05), Yf = V.sy(h.y + Math.sin(b) * r * 1.05) - 16 * V.z; W.draw(c, `wlotus_${j % 2}`, Xf, Yf, 0, 0.7 * V.z, 0.7 * V.z, 0.95 * veil(V, Xf, Yf)); } }
   function drawGround(V, dt, G) { clock += dt; frame++; if (G) G0 = G; watchCovers(G); watchLanes(G); if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; coverGround(c, V); silksDraw(c, V, 'ground'); lanesDraw(c, V); thrustsDraw(c, V); hostsDraw(c, V, 'ground');   /* 火尖枪's thrusts with their lanes, under the figures */ generalsDraw(c, V, G, 'ground'); pearlsDraw(c, V, G, 'ground'); lightsGround(c, V); sealsGround(c, V); towerDraw(c, V, 'ground'); ropesDraw(c, V, G0); spoilsDraw(c, V, G0, 'ground'); wearyDraw(c, V, G0, 'ground'); finale.drawGround(c, V, G0, dt); bannerDraw(c, V, G, 'ground'); bannerDraw(c, V, G, 'over'); ringsGround(c, V, G0); lastingDraw(c, V, G0, 'ground'); c.restore(); }
-  function drawOver(V, dt, G) { if (!W.ready) return; const c = ctx, cv = ctx.canvas; covMax = COVER * (cv && cv.width ? cv.width * cv.height : 2880 * 1800); cov = 0; budgetOn = true; c.save(); c.globalCompositeOperation = 'source-over'; silksDraw(c, V, 'over'); blowsDraw(c, V); arrowsDraw(c, V, G); newsDraw(c, V, G); towerDraw(c, V, 'over'); budgetOn = false; sigsDraw(c, V); lastingDraw(c, V, G0, 'over'); statesDraw(c, V, G0); hostsDraw(c, V, 'over'); generalsDraw(c, V, G, 'over'); budgetOn = true; ringsOver(c, V); spoilsDraw(c, V, G0, 'over'); wearyDraw(c, V, G0, 'over'); antidoteDraw(c, V, G0); finale.drawOver(c, V, G0); columnsOver(c, V); budgetOn = false; c.restore(); }
+  function drawOver(V, dt, G) { if (!W.ready) return; const c = ctx, cv = ctx.canvas; covMax = COVER * (cv && cv.width ? cv.width * cv.height : 2880 * 1800); cov = 0; budgetOn = true; c.save(); c.globalCompositeOperation = 'source-over'; silksDraw(c, V, 'over'); blowsDraw(c, V); arrowsDraw(c, V, G); newsDraw(c, V, G); towerDraw(c, V, 'over'); ropeDraw(c, V); budgetOn = false; sigsDraw(c, V); lastingDraw(c, V, G0, 'over'); statesDraw(c, V, G0); hostsDraw(c, V, 'over'); generalsDraw(c, V, G, 'over'); budgetOn = true; ringsOver(c, V); spoilsDraw(c, V, G0, 'over'); wearyDraw(c, V, G0, 'over'); antidoteDraw(c, V, G0); finale.drawOver(c, V, G0); columnsOver(c, V); budgetOn = false; c.restore(); }
   // drawn after every other effect, the impact's and the omen's included: the finale's ward (its cords are the fight's instruction)
   // the duel's boss, drawn after the player's side in each layer (index.js calls it: his warnings over the player's effects)
   function duelDraw(V, layer, dt = 0) { if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; if (layer === 'ground') duel.drawGround(c, V, G0, dt); else duel.drawOver(c, V, G0); c.restore(); }
