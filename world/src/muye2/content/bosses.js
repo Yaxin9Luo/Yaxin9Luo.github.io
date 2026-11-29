@@ -149,7 +149,7 @@ bosses.push(
       {id: 'wingBeatBack', read: true, from: 2, shape: 'wings', axis: 1, warn: 1.4, angle: 90, radius: 520, dmg: 7, cd: 1e9, within: 2000}],
     text: T('His duel: three phases. On 金鸡岭 he rides with the great blade, his five lights and a red light that swallows your shots. Then the five lights fill the sky: the yellow seizes, the white throws your soldiers aside. Last he shows his true form, the peacock: a fan of five colours, a rain of feathers, wings that beat at you twice, the second time where you went. A light that catches you takes away your treasures of its element for a while.', '与他单挑，共三段。金鸡岭上他持大刀，放五色神光，红光吞去你的箭矢与法宝。随后五色神光漫天：黄光一刷将人拿住，白光一刷把你的兵马扫开。最后他现出孔雀原形：五色尾屏、漫天翎羽、双翅扇来两次，第二次扇向你躲去之处。被哪一道光刷中，你那一行的法宝便暂时失灵。')},
   {id: 'yuanhong', element: 'metal', name: T('Yuan Hong', '袁洪'), title: T('the White Ape of Plum Mountain, with the iron staff and the Eight-Nine Arts', '梅山白猿，宾铁棍，八九玄功'), treasure: T('Eight-Nine Arts', '八九玄功'), ch: 88,
-    ai: 'named', tier: 'big', duel: {afterWard: true, minT: [35, 45, 50], layer: .4, fall: 'bound'}, phases: [1, .66, .33], hp: 600000, weary: 115, armour: 62, speed: 104, dmg: 12, r: 31, xp: 0, elite: true, heavy: true, boss: true, named: true,
+    ai: 'named', tier: 'big', duel: {afterWard: true, whole: true, minT: [35, 45, 50], layer: .4, fall: 'bound'}, phases: [1, .66, .33], hp: 600000, weary: 115, armour: 62, speed: 104, dmg: 12, r: 31, xp: 0, elite: true, heavy: true, boss: true, named: true,
     // the finale (SPEC-CAMPAIGN 1.16): the six of 梅山 come with him at once, and while any lives he takes `kin` of every blow;
     // when the last of them falls his duel begins (1.17; duel-events.md "袁洪's duel"): 梅山, 八九玄功, 山河社稷图 (ch. 88-93)
     retinue: [{kind: 'wulong'}, {kind: 'changhao'}, {kind: 'daili'}, {kind: 'jindasheng'}, {kind: 'zhuzizhen'}, {kind: 'yangxian'}], kin: .2,
@@ -183,19 +183,48 @@ bosses.push(
 
   // the final boss: 纣王 (research notes section 1; the lead's decision of 2026-11-25). PLACEHOLDER numbers.
   {id: 'zhouwang', element: 'earth', name: T('King Zhou of Shang', '纣王'), title: T('on the Carefree Horse, with the gold-backed blade, who once held up a fallen beam', '骑逍遥马，提金背刀，托梁换柱'), treasure: T('the Gold-backed Blade', '金背刀'), ch: 95,
-    ai: 'named', tier: 'final', phases: [1, .6, .25], hp: 280000, cap: 1 / 135, weary: 165, armour: 70, speed: 104, dmg: 32, r: 35, xp: 0, elite: true, heavy: true, boss: true, named: true,
+    ai: 'named', tier: 'final', duel: {afterWard: true, whole: true, company: {hp: 4.5, keep: [350, 400]}, minT: [40, 50, 60], layer: .4, fall: 'tower', hold: {enter: 4, beat: 3.5, fall: 6, seated: 3.5}, last: {at: .1, speed: .8, cd: .8, souls: 2}}, phases: [1, .66, .33], hp: 280000, cap: 1 / 135, weary: 165, armour: 70, speed: 104, dmg: 32, r: 35, xp: 0, elite: true, heavy: true, boss: true, named: true,
     retinue: [{kind: 'lurenjie'}, {kind: 'leikun'}, {kind: 'leipeng'}, {kind: 'daji'}, {kind: 'ximei'}, {kind: 'wanggui'}],      // all ride out of the gate with him (1.16)
+    // when the last of his three generals falls his duel begins (1.17; duel-events.md "纣王's duel"): 午门, 垓心, 摘星楼 (ch. 95-97).
+    // The three foxes fight beside him in it (the user, 2026-11-29). Blows tuned 2026-11-29 (about ×0.7 of the first values, the warnings unchanged: duel-events.md).
+    // `hold`: his staging (a longer entrance, longer phase beats, the tower: seated in the fire `seated` s, then it falls; the lead);
+    // `last`: 「次後來氣力難撐」(96) at 10% a held beat, then he slows, comes sooner, and the souls thicken
     patterns: [
-      pat('goldBlade', 'cone', {dmg: 40, cd: 5}),
+      // 金背刀「刀擺似飛龍」(96), then the jointed whip where the hero is and where he is going
+      pat('goldBlade', 'cone', {then: 'bambooWhip', thenAfter: .5, dmg: 3, cd: 5}),
+      // 一刀抵三 (95): he guards and blows from the front are turned aside
       {id: 'holdThree', shape: 'guard', warn: .6, life: 3, cut: 140, cd: 14, within: 520},
-      pat('unhorsingShout', 'cone', {dmg: 10, unhorse: 2, cd: 11, angle: 36, radius: 400}),
-      pat('pillar', 'one', {great: true, dmg: 44, cd: 7, from: 1, radius: 110, warn: 1.35, leaves: {kind: 'pillar', life: 8, r: 60}}),
-      pat('bambooWhip', 'pair', {dmg: 40, cd: 4.5, from: 1})],
-    text: T('When 袁洪 has fallen and his remnant fled, the gate of 朝歌 opens and he rides out with all he has left: 鲁仁杰, 雷鹍 and 雷鹏 (while any of the three lives he takes half), the three fox-spirits on their peach-blossom horses, and the last of the 御林军, rank after rank, the second rank held back for his last stand. They are the last: none come after them. Hemmed in, he grows fiercer and brings down a beam. Killing him wins: he withdraws into the Star-plucking Tower as it burns.', '袁洪倒下、残军溃逃之后，朝歌城门大开，他带着最后的一切冲出城来：鲁仁杰、雷鹍、雷鹏护驾（三将有一个在，他便只受一半伤害），三妖骑桃花马随驾，最后的御林军一排接一排，第二排留待他困兽之斗时才出。这便是最后一批，再无后援。困在垓心，越战越勇，托梁换柱。击杀即胜：他退入摘星楼，楼焚。')},
+      // 「喝聲：『著！』將官落馬」(96)
+      pat('unhorsingShout', 'cone', {dmg: 1.5, unhorse: 2, cd: 11, angle: 36, radius: 400}),
+      // 托梁換柱 (1, 95, 97): a beam brought down; the pillar stands a while
+      pat('pillar', 'one', {great: true, dmg: 3.5, cd: 7, from: 1, radius: 110, warn: 1.35, leaves: {kind: 'pillar', life: 8, r: 60}}),
+      // 竹節鋼鞭 / 打將鞭 (30, 95)
+      pat('bambooWhip', 'pair', {dmg: 3, cd: 4.5}),
+      // 摘星楼一摔 (30): he seizes one of his own guard and hurls him where the hero is (the player's men are never taken: the user)
+      {id: 'towerThrow', from: 1, great: true, shape: 'circles', warn: 1.3, count: 1, radius: 110, thrown: ['goldMelon', 'axeGuard', 'yulin', 'zhendian'], dmg: 3.5, cd: 7, within: 900},
+      // 虿盆's wronged souls (97): they rise at the arena's edge and drift across; they hurt the hero and cling to him (they slow
+      // 纣王 a moment and are spent: lead him into them); they hold nobody (the user, 2026-11-29)
+      {id: 'wrongedSouls', read: true, from: 2, shape: 'souls', warn: 1.2, count: 4, radius: 60, speed: 130, aim: 180, cling: .5, clingT: 1.2, dmg: 0, cd: 10, within: 2000, leaves: {kind: 'soul', r: 55, dmg: 4}},
+      // 摘星楼 (97): his eyes open and the yang breath bursts outward, band after band, open on the far side, scattering the souls; then the fire falls
+      {id: 'yangQi', then: 'towerFire', thenAfter: 1, read: true, from: 2, great: true, clears: 'soul', shape: 'rings', warn: 1.1, bands: [[80, 190], [190, 310], [310, 440], [440, 580]], gap: .55, dmg: 5, cd: 9, within: 2000},
+      // the tower burning (97): rows of fire across the arena
+      {id: 'towerFire', read: true, from: 2, shape: 'rows', warn: 1.2, count: 6, gap: 1.1, dmg: 4, cd: 8, within: 2000},
+      // CANDIDATES (A's, from the book; the lead shows them to the user in play): each is this one row, drop it to drop it
+      // 日月龍鳳旗開 (95): the royal banners sweep across in ranks, always left to right (`dir` 0: render-spike)
+      {id: 'dragonBanners', then: 'goldBlade', thenAfter: .9, read: true, shape: 'rows', dir: 0, warn: 1.15, count: 6, gap: 1, dmg: 2.5, cd: 8, within: 2000},
+      // 「砍將傷軍如雪片」(96): blade-light falling like snow, turning round him
+      {id: 'snowBlades', read: true, shape: 'sweep', warn: 1.1, count: 7, step: .4, gap: .22, length: 760, width: 110, dmg: 2.5, cd: 8, within: 2000},
+      // 三十五騎「把紂王圍在垓心」(95): he cuts outward through the ring of riders, band after band
+      {id: 'ringOfRiders', read: true, from: 1, great: true, shape: 'rings', warn: 1.1, bands: [[80, 190], [190, 310], [310, 440], [440, 580]], gap: .55, dmg: 3, cd: 9, within: 2000},
+      // 妲己, 胡喜媚, 王贵人 ride across on their demon wind (96): a lane for each fox still standing; none standing, none comes.
+      // Last in the list, so first in his turn whenever it is ready (he scans from the last row): it was starved behind his arena patterns.
+      // From 午门 on (the plan had 垓心): the foxes often fall early in 垓心, and the lead wants it seen twice while two stand (2026-11-29)
+      {id: 'foxBlades', then: 'towerThrow', thenAfter: .8, read: true, shape: 'four', foxes: true, warn: 1.1, spacing: 260, width: 110, gap: .3, dmg: 3, cd: 7, within: 2000}],
+    text: T('When 袁洪 has fallen, the gate of 朝歌 opens and he rides out with all he has left: 鲁仁杰, 雷鹍 and 雷鹏 (while any of the three lives he takes half), the three fox-spirits on their peach-blossom horses, and the last of the 御林军, rank after rank. When the last of the three generals falls, the guard breaks and his duel begins, he whole again, the foxes still standing at his side: before the 午门 he fights with the gold-backed blade and the jointed whip under the royal banners, and the foxes ride across on their demon wind; surrounded, he brings down a beam and hurls one of his own guard at you; last, at the Star-plucking Tower, the wronged souls of the 虿盆 drift across (they cling to him and slow him: lead him into them), his yang breath bursts out and scatters them, and fire falls from the tower. Near the end his strength fails. He is not slain: robed and crowned, the jade tablet in his hands, he sits in the fire until the tower falls.', '袁洪倒下之后，朝歌城门大开，他带着最后的一切冲出城来：鲁仁杰、雷鹍、雷鹏护驾（三将有一个在，他便只受一半伤害），三妖骑桃花马随驾，最后的御林军一排接一排。三将尽殁，御林军溃散，与他单挑开始，他重回全盛，未死的三妖仍在身旁：午门前他提金背刀、挥竹节钢鞭，日月龙凤旗开，三妖驾妖风横冲而过；困在垓心，他托梁换柱，抓起自己的御林军向你掷来；最后在摘星楼，虿盆的冤魂飘过（冤魂扯住他，他便慢下来：引他撞上去），他二目一睁阳气冲出，将阴魂扑散，楼上火落如雨。将尽之时气力难撑。他不是被斩：自服衮冕，手执碧圭，端坐火中，直到摘星楼塌倒。')},
   officer('lurenjie', 'Lu Renjie', '鲁仁杰', T('Grand General of the 御林军, with the spear', '纣王驾下总督兵马大将军，用枪'), 94, [pat('guardSpear', 'charge', {dmg: 30, cd: 6})], {hp: 27000, armour: 48, guard: true}),
   officer('leikun', 'Lei Kun', '雷鹍', T('the king\'s left wing', '纣王左翼'), 95, [pat('leftWing', 'pair', {dmg: 28, cd: 5.5})], {hp: 24000, armour: 46, guard: true}),
   officer('leipeng', 'Lei Peng', '雷鹏', T('the king\'s right wing', '纣王右翼'), 95, [pat('rightWing', 'blast', {dmg: 28, cd: 7})], {hp: 24000, armour: 46, guard: true}),
-  officer('daji', 'Daji', '妲己', T('the nine-tailed fox, with two blades, on a peach-blossom horse', '九尾狐，双刀，骑桃花马'), 96, [pat('twinBlades', 'pair', {dmg: 30, cd: 5})], {hp: 27000, armour: 46}),
-  officer('ximei', 'Hu Ximei', '胡喜媚', T('the pheasant spirit, with two swords, on a peach-blossom horse', '九头雉鸡精，两口宝剑，骑桃花马'), 96, [pat('twinSwords', 'cone', {dmg: 30, cd: 6})], {hp: 24000, armour: 46}),
-  officer('wanggui', 'Lady Wang', '王贵人', T('the jade-pipa spirit, with the embroidered blade, on a peach-blossom horse', '玉石琵琶精，绣鸾刀，骑桃花马'), 96, [pat('embroideredBlade', 'charge', {dmg: 30, cd: 6})], {hp: 24000, armour: 46}),
+  officer('daji', 'Daji', '妲己', T('the nine-tailed fox, with a sword, on a peach-blossom horse', '九尾狐，持剑，骑桃花马'), 96, [pat('twinBlades', 'pair', {dmg: 6, cd: 5})], {hp: 27000, armour: 46}),
+  officer('ximei', 'Hu Ximei', '胡喜媚', T('the pheasant spirit, with a feather fan, on a peach-blossom horse', '九头雉鸡精，执羽扇，骑桃花马'), 96, [pat('twinSwords', 'cone', {dmg: 6, cd: 6})], {hp: 24000, armour: 46}),
+  officer('wanggui', 'Lady Wang', '王贵人', T('the jade-pipa spirit, with her pipa, on a peach-blossom horse', '玉石琵琶精，抱琵琶，骑桃花马'), 96, [pat('embroideredBlade', 'charge', {dmg: 6, cd: 6})], {hp: 24000, armour: 46}),
 );

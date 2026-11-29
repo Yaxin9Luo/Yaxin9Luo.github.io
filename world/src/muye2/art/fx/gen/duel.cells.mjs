@@ -536,4 +536,188 @@ export function duel({cell, PAINT, pts, off, part, spline}) {
   cell('yrimS', [-10, -40, 1210, 40], 'x', (st, {R}) => {
     for (let k = 0; k < 4; k++) { const t0 = R(0, .1), t1 = R(.9, 1); st('wash', 'big', pts((t) => [1200 * (t0 + (t1 - t0) * t), 8 + R(-3, 3) + 3 * Math.sin(t * 7 + k)], 16), {w: R(12, 18), c: PAINT.azurite, a: R(.25, .4), pr: [.3, 1, 1, .9, .4]}); }
     st('thick', 'big', pts((t) => [1200 * t, -8 + 1.5 * Math.sin(t * 6)], 30), {w: 8, c: PAINT.goldLeaf, pr: [1, 1, 1, .95, .9, .85, .7]}); }, 'duel');
+
+  // ---- 纣王 (render-spike, 2026-11-29; zhouwang-fx-plan.md). 午门 imperial lacquer (vermilion, gold leaf, ink); 垓心 takes 袁洪's ink
+  // edges (yedge/yedgeL/yrim/yrimL); 摘星楼 takes the lead-white ones (yedgeW/yrimW) and 闻仲's fire (dband, dflame, dfire).
+  //   zedge/zedgeL, zrim/zrimL  午门's warning edges: ink outside, gold leaf, vermilion inside when lit
+  //   zblade     the gold-backed blade's crescent, an ink trail behind it         zwhip   the jointed steel whip, gold at its joints
+  //   zshout     one broad dry ink arc of the shout                                 zbanner a royal banner band: vermilion silk, gold border, a sun or moon, a gold dragon stroke
+  //   zsnow      blade light like snow: lead-white crescents and flakes             zpillar a palace pillar, vermilion lacquer, gold capital and base (upright)
+  //   zwind_0/1  the foxes' demon wind: plum and grey dry strokes                   zdust   a dust band with hoof strokes and spear glints
+  //   zsoul      a wronged soul: a pale hooded wisp, lead white and blue-grey (upright)
+  //   zbeam      a burning beam: ink timber, cinnabar fire along its edges          zash    an ash burst with embers      zember  a drift of embers
+  //   zyang      a wave of yang light: dry orpiment and lead-white strokes, warm, painted
+  const edge2 = (name, bands) => cell(name, [-10, -96, 1210, 96], 'x', (st, {R}) => { for (const s2 of [-1, 1]) for (const [c, y, w, a] of bands) {
+      let t0 = R(0, .02); while (t0 < .98) { const t1 = Math.min(1, t0 + R(.32, .5)), ph = R(0, 6);
+        st('thick', 'big', pts((t) => [1200 * (t0 + (t1 - t0) * t), s2 * y + 3 * Math.sin((t0 + (t1 - t0) * t) * 11 + ph)], 20), {w: R(w * .9, w * 1.1), c: PAINT[c], a, pr: [1, .95, .85, .7, .55, .4]}); if (t1 >= 1) break; t0 = t1 - R(.03, .08); } }
+    for (const x of [0, 1200]) st('thick', 'big', [[x, -84], [x, 0], [x, 84]], {w: bands[0][2] * .8, c: PAINT[bands[0][0]], a: bands[0][3], pr: [.6, 1, .6]}); }, 'duel');
+  edge2('zedge', [['ink', 78, 13, .8], ['vermilion', 62, 4, .9]]);
+  edge2('zedgeL', [['ink', 80, 22, .92], ['goldLeaf', 62, 15, 1], ['vermilion', 49, 5, .95]]);
+  const rim1 = (name, bands) => cell(name, [-10, -40, 1210, 40], 'x', (st, {R}) => { for (const [c, y, w, a] of bands) { let t0 = R(0, .02); while (t0 < .98) { const t1 = Math.min(1, t0 + R(.32, .5)), ph = R(0, 6);
+      st('thick', 'big', pts((t) => [1200 * (t0 + (t1 - t0) * t), y + 3 * Math.sin((t0 + (t1 - t0) * t) * 11 + ph)], 20), {w: R(w * .9, w * 1.1), c: PAINT[c], a, pr: [1, .95, .85, .7, .55, .4]}); if (t1 >= 1) break; t0 = t1 - R(.03, .08); } } }, 'duel');
+  rim1('zrim', [['ink', -10, 13, .8], ['vermilion', 8, 4, .9]]);
+  rim1('zrimL', [['ink', -14, 22, .92], ['goldLeaf', 4, 14, 1], ['vermilion', 16, 5, .95]]);
+
+  cell('zblade', [-10, -130, 830, 40], 'x', (st, {R}) => {
+    const arc = (k, d = 0) => pts((t) => [800 * t, d - 100 * Math.sin(t * Math.PI) * k], 30);
+    for (let k = 0; k < 8; k++) { const d = R(6, 26); st('chalk', 'drag', arc(.95, d), {w: R(4, 8), c: PAINT.ink, a: R(.35, .6), pr: [.05, .2, .5, .8, 1, .7, .2]}); }
+    st('thick', 'big', arc(1), {w: 30, c: PAINT.goldLeaf, pr: [.05, .25, .55, .85, 1, 1, .8, .3]}); st('pigment', 'line', arc(1, -8), {w: 4, c: PAINT.leadWhite, pr: [0, .3, .8, 1, 1, .5]});
+    st('pigment', 'line', arc(1, 10), {w: 3, c: PAINT.gold, pr: [0, .3, .8, 1, .8, .3]});
+  }, 'duel');
+  cell('zwhip', [-10, -40, 1010, 40], 'x', (st, {R}) => {
+    // thirteen joints of a bamboo-jointed steel whip, iron grey with a lit edge, gold at each joint, a slight sag
+    for (let k = 0; k < 13; k++) { const x0 = k * 76, x1 = x0 + 66, y = 10 * Math.sin((k / 12) * Math.PI);
+      st('thick', 'big', [[x0, y], [x1, y + 1]], {w: 22 - k * .6, c: PAINT.inkMid, pr: [1, 1]}); st('pigment', 'line', [[x0 + 4, y - 7], [x1 - 4, y - 6]], {w: 3, c: PAINT.bluePale, pr: [1, 1]});
+      st('thick', 'big', [[x1 + 2, y - 12], [x1 + 2, y + 12]], {w: 9, c: PAINT.goldLeaf, pr: [1, 1]}); }
+  }, 'duel');
+  cell('zshout', [-10, -60, 610, 60], 'x', (st, {R}) => {
+    // one arc of the shout laid flat along +x (the renderer bends it round him): a broad dry ink stroke, its hairs running out
+    st('thick', 'big', pts((t) => [600 * t, 4 * Math.sin(t * 7)], 20), {w: 26, c: PAINT.ink, a: .8, pr: [.3, 1, 1, .8, .5, .2, .05]});
+    for (let k = 0; k < 18; k++) { const d = (R(-1, 1) + R(-1, 1)) * 16, t0 = R(0, .15), t1 = R(.6, 1); st('chalk', 'drag', pts((t) => [600 * (t0 + (t1 - t0) * t), d], 16), {w: R(8, 15), c: PAINT[k % 3 ? 'inkMid' : 'ink'], a: R(.7, .95), pr: [.4, 1, 1, .8, .4, .1]}); }
+  }, 'duel');
+  cell('zbanner', [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    // a long banner of vermilion silk streaming along the row: gold-leaf border, a gold dragon stroke along it, a sun disc, a fringe
+    const rr = () => R(0, 1), wave = (x) => 8 * Math.sin(x / 140);
+    for (let y = -54; y <= 54; y += 9) st('wash', 'big', pts((t) => [20 + 1160 * t, y + wave(1160 * t)], 20), {w: 12, c: PAINT[Math.abs(y) > 40 ? 'redDeep' : 'vermilion'], a: .85, pr: [.4, 1, 1, 1, 1, .8]});
+    for (const s2 of [-1, 1]) st('thick', 'big', pts((t) => [20 + 1160 * t, s2 * 62 + wave(1160 * t)], 30), {w: 8, c: PAINT.goldLeaf, pr: [1, 1, 1, 1, 1, 1]});
+    st('thick', 'big', pts((t) => [120 + 900 * t, 20 * Math.sin(t * TAU * 2.2) + wave(120 + 900 * t)], 40), {w: 7, c: PAINT.goldLeaf, pr: [.3, 1, 1, 1, .9, .7, .4]});
+    for (let k = 0; k < 9; k++) { const x = 160 + k * 100; st('pigment', 'line', [[x, 20 * Math.sin(((x - 120) / 900) * TAU * 2.2) + wave(x)], [x + 14, 20 * Math.sin(((x - 120) / 900) * TAU * 2.2) + wave(x) - 12]], {w: 3, c: PAINT.goldLeaf, pr: [1, .3]}); }
+    fill(st, blob(1080, wave(1080), 26, 26, 16), PAINT.orpiment, {w: 7, R: rr}); st('pigment', 'line', pts((t) => [1080 + Math.cos(t * TAU) * 27, wave(1080) + Math.sin(t * TAU) * 27], 16), {w: 3, c: PAINT.gold, pr: [1, 1, 1, 1]});
+    for (let x = 30; x < 1180; x += 22) st('pigment', 'line', [[x, 66 + wave(x)], [x + 2, 84 + wave(x)]], {w: 2.5, c: PAINT.goldLeaf, pr: [1, .4]});
+  }, 'duel');
+  cell('zsnow', [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    for (let k = 0; k < 24; k++) { const x = R(20, 1180), y = R(-60, 60), r = R(14, 26), a0 = R(0, TAU); st('thick', 'big', pts((t) => [x + Math.cos(a0 + t * 2.2) * r, y + Math.sin(a0 + t * 2.2) * r * .5], 10), {w: R(4, 7), c: PAINT.leadWhite, pr: [.1, .7, 1, .6, .1]}); }
+    for (let k = 0; k < 60; k++) { const x = R(0, 1200), y = R(-80, 80); st('chalk', 'drag', [[x, y], [x + R(2, 6), y + R(2, 6)]], {w: R(3, 6), c: PAINT[k % 5 ? 'leadWhite' : 'bluePale'], a: R(.6, .95), pr: [1, .5]}); }
+  }, 'duel');
+  cell('zpillar', [-70, -560, 70, 20], '', (st, {R}) => {
+    // a lacquered palace pillar standing: vermilion shaft in long strokes, lit left edge, shadowed right, a gold capital and base,
+    // an ink contour
+    const rr = () => R(0, 1);
+    fill(st, [[-34, -40], [34, -40], [30, -500], [-30, -500]], PAINT.vermilion, {w: 9, R: rr});
+    for (let k = 0; k < 6; k++) st('wash', 'big', pts((t) => [16 + k * 3, -50 - 440 * t], 8), {w: 7, c: PAINT.redDeep, a: .5, pr: [.5, 1, 1, .5]});
+    st('wash', 'big', pts((t) => [-22, -60 - 420 * t], 8), {w: 8, c: PAINT.redHot, a: .55, pr: [.5, 1, 1, .5]});
+    fill(st, [[-46, -500], [46, -500], [40, -540], [-40, -540]], PAINT.goldLeaf, {w: 7, R: rr}); fill(st, [[-48, 0], [48, 0], [40, -40], [-40, -40]], PAINT.goldLeaf, {w: 7, R: rr});
+    for (const y of [-520, -20]) st('pigment', 'line', [[-44, y], [44, y]], {w: 2.5, c: PAINT.gold, pr: [1, 1]});
+    st('pigment', 'line', [[-34, -40], [-30, -500]], {w: 3, c: PAINT.inkMid, pr: [1, 1]}); st('pigment', 'line', [[34, -40], [30, -500]], {w: 3.5, c: PAINT.ink, pr: [1, 1]});
+  }, 'duel');
+  for (let v = 0; v < 2; v++) cell(`zwind_${v}`, [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    const bend = v ? -1 : 1, path = (d, t0, t1) => pts((t) => { const u = t0 + (t1 - t0) * t; return [1200 * u, d + bend * 30 * Math.sin(u * Math.PI * 1.5)]; }, 26);
+    for (let k = 0; k < 30; k++) { const d = (R(-1, 1) + R(-1, 1)) * 28, t0 = R(0, .15), t1 = R(.55, 1); st('chalk', 'drag', path(d, t0, t1), {w: R(8, 15), c: k % 3 ? ['#7A3557', '#5E2843'] : PAINT.inkMid, a: R(.75, .95), pr: [1, 1, .9, .7, .45, .2, .05]}); }
+    for (let k = 0; k < 5; k++) { const u = R(.2, .9), x = 1200 * u, y = R(-30, 30); st('pigment', 'line', [[x, y], [x + R(40, 70), y - 6]], {w: 3, c: PAINT.leadWhite, pr: [.3, 1, .2]}); }
+  }, 'duel');
+  cell('zdust', [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    // a dust band: ochre dry strokes driven along +x in clumps, a few struck-up streaks, spear glints
+    // (scenes' 垓心 earth is mid ochre, L 49: ochre dust sank into it) pale dust, white-ochre over a little ink, with dark hoof ticks
+    for (let k = 0; k < 46; k++) { const x = R(0, 1150), y = (R(-1, 1) + R(-1, 1)) * 32; st('chalk', 'drag', [[x, y], [x + R(60, 140), y + R(-10, 6)]], {w: R(14, 28), c: PAINT[k % 4 ? 'white' : 'ochreHi'], a: R(.55, .85), pr: [.3, 1, .7, .15]}); }
+    for (let k = 0; k < 10; k++) { const x = R(20, 1150), y = R(-30, 30); st('chalk', 'drag', [[x, y], [x + R(30, 60), y - R(20, 40)]], {w: R(6, 10), c: PAINT.inkMid, a: .7, pr: [1, .5, .1]}); }
+    for (let k = 0; k < 14; k++) { const x = R(30, 1150), y = R(-44, 44); st('pigment', 'big', [[x, y], [x + 9, y - 3]], {w: 5, c: PAINT.ink, a: .8, pr: [1, .5]}); }
+    for (let k = 0; k < 8; k++) { const x = R(40, 1160), y = R(-50, 50); st('pigment', 'line', [[x, y], [x + 40, y - 14]], {w: 3, c: PAINT.leadWhite, pr: [.4, 1, .3]}); }
+  }, 'duel');
+  cell('zsoul', [-70, -210, 70, 30], '', (st, {R}) => {
+    // a wronged soul: a pale head and veil streaming down into a curling tail, built of washed strokes; two faint ink eyes
+    const rr = () => R(0, 1);
+    for (let k = 0; k < 9; k++) { const o = (k - 4) * 5, ph = R(0, 6); st('wash', 'big', pts((t) => [o * (1 - t * .7) + 18 * Math.sin(t * 4.2 + ph * .2) * t, -150 + 170 * t], 16), {w: R(8, 13), c: PAINT[k % 3 ? 'leadWhite' : 'bluePale'], a: R(.55, .8), pr: [1, 1, .85, .6, .35, .12]}); }
+    fill(st, blob(0, -158, 26, 30, 14), PAINT.leadWhite, {brush: 'wash', w: 8, a: .9, R: rr});
+    for (const x of [-8, 8]) st('wash', 'big', [[x, -160], [x + .5, -154]], {w: 5, c: PAINT.inkPale, a: .75, pr: [1, 1]});
+    for (let k = 0; k < 6; k++) { const a = R(-2.6, -.5); st('chalk', 'drag', [[Math.cos(a) * 26, -158 + Math.sin(a) * 30], [Math.cos(a) * 40, -158 + Math.sin(a) * 44]], {w: R(3, 6), c: PAINT.bluePale, a: .6, pr: [1, .2]}); }
+  }, 'duel');
+  cell('zbeam', [-10, -90, 810, 50], 'x', (st, {R}) => {
+    // a burning beam: dark timber in heavy ink strokes with charred notches, flame tongues licking up from its top edge
+    for (let k = 0; k < 3; k++) st('thick', 'big', pts((t) => [20 + 760 * t, (k - 1) * 10 + 3 * Math.sin(t * 5 + k)], 16), {w: 20, c: PAINT[k === 1 ? 'ink' : 'inkMid'], pr: [.6, 1, 1, 1, 1, .7]});
+    for (let k = 0; k < 7; k++) { const x = R(60, 740); st('thick', 'big', [[x, -16], [x + 8, -2], [x - 2, 14]], {w: 4, c: PAINT.redHot, pr: [1, 1, .4]}); }
+    for (let k = 0; k < 22; k++) { const x = R(30, 770), h = R(28, 70), l = R(-14, 6); st('thick', 'big', pts((t) => [x + l * t + 6 * Math.sin(t * 5), -18 - h * t], 8), {w: R(10, 18), c: PAINT[k % 3 ? 'vermilion' : 'orpiment'], a: R(.8, 1), pr: [1, .9, .6, .3, .05]}); }
+    for (let k = 0; k < 12; k++) { const x = R(30, 770); st('chalk', 'drag', [[x, 22], [x + R(-6, 6), R(32, 44)]], {w: R(5, 9), c: PAINT.vermilion, a: .75, pr: [1, .3]}); }
+  }, 'duel');
+  // zpyre_{0,1,2} upright: 纣王's end, the fire he sits inside (the lead, 11-29: "one body of fire, not a fence of flames"). A
+  // single burning mass whose bases merge behind the dais, its hot core low and orpiment (no white root; the dais hides it), tongues
+  // rising from both sides and leaning in over the middle, crossing high above him, a darker smoky heart where his head is (the
+  // 冕旒's strings read as strings against it); ink smoke and sparks going up off the top. Pivot at the middle of its foot; he sits
+  // about 0.47 units a cell unit (his crown near y = -350, the tongues crossing near -600, the tallest tips near -760)
+  for (let v = 0; v < 3; v++) cell(`zpyre_${v}`, [-360, -960, 360, 30], '', (st, {R}) => {
+    // (trial 1: long thin blades on a striped block, a sheaf of grass; trial 2 in the game: a flat vermilion skirt wider than the
+    // dais, no darks) the foot is the dais' width, the body tongues rise at the sides and arch in, the middle stays deep and dark
+    const lick = (x0, y0, L, lean, A, ph, hook) => pts((t) => [x0 + lean * t * t + A * Math.sin(t * Math.PI * 1.6 + ph) * t + hook * t * t * t, y0 - L * t], 22);
+    // the low mass across the foot: short broad licks, ox-blood under, cinnabar over (the dais hides most of it)
+    const low = []; for (let k = 0; k < 18; k++) { const x0 = R(-230, 230), L = R(110, 220) * (1 - Math.abs(x0) / 520); low.push(lick(x0, -R(0, 20), L, -x0 * R(.05, .2), R(8, 16) * (k % 2 ? 1 : -1), R(0, 6), 0)); }
+    // the side bodies: broad tongues rooted at either side, leaning in, the inner ones taller, crossing over the middle
+    // (trial 3: straight leaning tongues crossed like spears) each side tongue bends in and then rises, its tip near the middle, so the
+    // two sides close over him as one flame's point
+    const bend = (x0, y0, L, xt, A, ph) => pts((t) => { const e = t * t * (3 - 2 * t); return [x0 + (xt - x0) * e + A * Math.sin(t * Math.PI * 1.7 + ph) * t * (1 - t) * 2, y0 - L * t]; }, 24);
+    const side = []; for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const u = (k + R(.2, .8)) / 6, x0 = s * (100 + 170 * u), L = (640 - 280 * u) * R(.88, 1.06), xt = s * R(10, 60) + s * 90 * u;
+      side.push(bend(x0, -R(10, 70), L, xt, R(18, 34) * (k % 2 ? 1 : -1), R(0, 6))); }
+    // two or three tongues straight up the middle, tallest, rooted behind his head's height so the heart stays dark
+    const mid = []; for (let k = 0; k < 3; k++) mid.push(lick(R(-60, 60), -R(380, 460), R(260, 330), R(-40, 40), R(14, 24) * (k % 2 ? 1 : -1), R(0, 6), R(-20, 20)));
+    // the heart behind him, under the tongues: a deep-red wash
+    st('wash', 'big', pts((t) => [R(-6, 6), -60 - 500 * t], 10), {w: 260, c: PAINT.redDeep, a: .8, pr: [.5, 1, 1, .9, .6, .2]});
+    // each tongue: a dark contour first (ox-blood, wide), then cinnabar narrower inside it, so every tongue is drawn, not a flat sheet
+    const all = [...side, ...mid];
+    for (const q of low) st('pigment', 'big', q, {w: R(70, 96), c: PAINT.redDeep, a: .92, pr: [.15, .8, 1, .9, .6, .15]});
+    for (const q of low) st('pigment', 'big', part(q, 0, .8), {w: R(40, 60), c: PAINT.redHot, a: .9, pr: [.15, .85, 1, .8, .4]});
+    for (const q of all) st('pigment', 'big', q, {w: R(54, 72), c: PAINT.redDeep, a: .95, pr: [.1, .7, 1, .95, .75, .45, .2, .03]});
+    for (const q of all) st('pigment', 'big', part(q, .02, .96), {w: R(26, 38), c: PAINT[R(0, 1) > .45 ? 'red' : 'redHot'], a: .95, pr: [.1, .75, 1, .85, .6, .35, .12, .02]});
+    // dry edges on the flanks
+    for (const q of all) for (const d of [-18, 18]) st('chalk', 'drag', part(off(q, d), .2, .85), {w: R(4, 7), c: PAINT[d < 0 ? 'redHot' : 'redDeep'], a: .6, pr: [.2, .8, 1, .6, .2]});
+    // (in the game, round 4: the side tongues covered the heart, and the 冕's board and strings framed bright fire) smoke in the
+    // heart laid over the tongues where his head and crown sit, so they stand against dark
+    for (let k = 0; k < 3; k++) st('wash', 'big', pts((t) => [R(-14, 14) + 10 * Math.sin(t * 4 + k), -230 - 290 * t], 10), {w: R(150, 200), c: PAINT[k ? 'redDeep' : 'inkMid'], a: k ? .5 : .32, pr: [.1, .7, 1, 1, .7, .2]});
+    // torn-off licks above the crossing
+    for (let k = 0; k < 4; k++) { const x = R(-120, 120), y = -R(680, 780), l = R(50, 90); st('pigment', 'big', lick(x, y, l, R(-20, 20), 8, R(0, 6), 0), {w: R(16, 24), c: PAINT.redHot, a: .9, pr: [.2, 1, .7, .3, .05]}); }
+    // the heat low in the foot (behind the dais): cinnabar-hot, orpiment and gold flicks; gold up the side tongues' lower bodies; no white
+    for (let k = 0; k < 34; k++) { const x = (R(-1, 1) + R(-1, 1)) * 120, y = -R(0, 110), l = R(35, 95);
+      st('pigment', 'big', lick(x, y, l, -x * .1, 5, R(0, 6), 0), {w: R(12, 22), c: PAINT[k % 3 ? 'orpiment' : 'goldHi'], a: R(.7, .9), pr: [.3, 1, .6, .2]}); }
+    for (const q of side) st('chalk', 'drag', part(off(q, R(-8, 8)), .05, .5), {w: R(8, 13), c: PAINT.goldHi, a: .7, pr: [.2, .9, .7, .2]});
+    for (const q of all) st('chalk', 'drag', part(q, .74, 1), {w: R(5, 8), c: PAINT.goldHi, a: .7, pr: [.3, .9, .5, .1]});
+    // ink smoke climbing off the top into the dark: thin wisps in loose bundles, curling as they rise, fading out
+    for (let k = 0; k < 5; k++) { const x = R(-160, 160), y = -R(600, 700), dir = R(-1, 1), ph = R(0, 6);
+      for (let j = 0; j < 4; j++) { const dx = R(-22, 22), ph2 = ph + R(-.6, .6);
+        st('wash', 'big', pts((t) => [x + dx + dir * 110 * t * t + 26 * Math.sin(t * 5 + ph2) * t, y - 280 * t], 16), {w: R(16, 30), c: PAINT[j % 2 ? 'inkMid' : 'inkPale'], a: R(.16, .24), pr: [.1, .5, .9, 1, .8, .5, .2, .05]}); } }
+    // sparks flung up
+    for (let k = 0; k < 26; k++) { const x = R(-240, 240), y = -R(600, 940), l = R(8, 16), b = R(-.5, .5); st('thick', 'big', pts((t) => [x + l * b * t, y - l * t], 4), {w: R(3, 5.5), c: PAINT[k % 3 ? 'redHot' : 'goldHi'], pr: [.5, 1, .6, .1]}); }
+  }, 'duel');
+  cell('zash', [-200, -200, 200, 200], '', (st, {R}) => {
+    for (let k = 0; k < 40; k++) { const a = R(0, TAU), r0 = R(0, 40), r1 = r0 + R(60, 150); st('chalk', 'drag', [[Math.cos(a) * r0, Math.sin(a) * r0], [Math.cos(a) * r1, Math.sin(a) * r1 * .8]], {w: R(18, 34), c: PAINT[k % 3 ? 'inkPale' : 'inkMid'], a: R(.6, .85), pr: [1, .8, .4, .1]}); }
+    for (let k = 0; k < 40; k++) { const a = R(0, TAU), r = R(30, 190), x = Math.cos(a) * r, y = Math.sin(a) * r; const l = R(8, 16); st('thick', 'big', [[x, y], [x + R(-3, 3), y - l * .5], [x + R(-4, 4), y - l]], {w: R(3, 5), c: PAINT[k % 3 ? 'vermilion' : 'orpiment'], pr: [.5, 1, .1]}); }
+  }, 'duel');
+  cell('zember', [-200, -200, 200, 200], '', (st, {R}) => {
+    // a drift of embers: short tapered fire flecks rising, a few longer sparks
+    for (let k = 0; k < 60; k++) { const x = R(-190, 190), y = R(-190, 190), l = R(9, 18), b = R(-.4, .4); st('thick', 'big', pts((t) => [x + l * b * t + 2 * Math.sin(t * 3 + k), y - l * t], 5), {w: R(3, 5), c: PAINT[k % 4 ? 'vermilion' : 'orpiment'], pr: [.5, 1, .7, .3, .05]}); if (k % 5 === 0) st('chalk', 'drag', [[x, y + 4], [x - l * b * 2, y + 14]], {w: 2.5, c: PAINT.vermilion, a: .5, pr: [.8, .1]}); }
+  }, 'duel');
+  cell('zyang', [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    // yang light as pigment: dry orpiment strokes across the band, lead white at its leading edge, never a soft glow
+    for (let k = 0; k < 34; k++) { const d = (R(-1, 1) + R(-1, 1)) * 34, t0 = R(0, .2), t1 = R(.6, 1); st('chalk', 'drag', pts((t) => [1200 * (t0 + (t1 - t0) * t), d], 14), {w: R(9, 18), c: PAINT[k % 3 ? 'orpiment' : 'goldLeaf'], a: R(.75, .95), pr: [.2, .8, 1, .7, .3]}); }
+    for (let k = 0; k < 12; k++) { const x = R(900, 1180), y = R(-60, 60); st('chalk', 'drag', [[x, y], [x + R(20, 50), y]], {w: R(5, 9), c: PAINT.leadWhite, a: .9, pr: [.3, 1, .3]}); }
+  }, 'duel');
+
+  // ---- 纣王's foxes (the user, 11-29: they keep their paintings' weapons; their blows are drawn in his duel, in his phase's medium)
+  //   zsword   妲己's sword cut: a narrow steel crescent, lead white on its edge, a plum fox-fire trail behind it
+  //   zfan     胡喜媚's feather fan: a sweep of pheasant feathers fanned along +x, ochre and dull gold barred with ink, malachite eyes
+  //   zstring  王贵人's 琵琶 string struck: a taut line along +x shaking, lead white with a gold core, the shake dying out along it
+  cell('zsword', [-10, -100, 830, 40], 'x', (st, {R}) => {
+    const arc = (k, d = 0) => pts((t) => [800 * t, d - 80 * Math.sin(t * Math.PI) * k], 30);
+    for (let k = 0; k < 7; k++) { const d = R(8, 30); st('chalk', 'drag', arc(.95, d), {w: R(4, 8), c: ['#7A3557', '#5E2843'], a: R(.35, .6), pr: [.05, .2, .5, .8, 1, .7, .2]}); }
+    st('thick', 'big', arc(1), {w: 14, c: PAINT.inkMid, pr: [.05, .25, .55, .85, 1, 1, .8, .3]}); st('thick', 'big', arc(1, -5), {w: 8, c: PAINT.leadWhite, pr: [0, .3, .8, 1, 1, .6, .2]});
+    st('pigment', 'line', arc(1, -9), {w: 2.5, c: PAINT.bluePale, pr: [0, .3, .8, 1, .8, .3]});
+  }, 'duel');
+  cell('zfan', [-10, -240, 560, 240], 'x', (st, {R}) => {
+    // (round 1: flat slats) nine pheasant feathers fanned from the left, each a rachis with dry barbs brushed out both ways (ochre,
+    // barred in ink every few), a round malachite eye with an ink pupil at its tip
+    const rr = () => R(0, 1);
+    for (let k = 0; k < 9; k++) { const a = (k / 8 - .5) * 0.8, L = R(440, 500), ca = Math.cos(a), sa = Math.sin(a), P = (u, o = 0) => [ca * L * u - sa * o, sa * L * u + ca * o];
+      // (round 2: spokes) a soft washed vane under the barbs, then the barbs brushed heavier
+      st('wash', 'big', pts((u) => P(.08 + .84 * u), 12), {w: 34, c: PAINT[k % 2 ? 'ochre' : 'ochreHi'], a: .55, pr: [.3, .9, 1, 1, .8, .5]});
+      for (let u = .1; u < .9; u += .028) { const w = 30 * (1 - u * .45), bar = Math.floor(u / .028) % 5 === 0; for (const s2 of [-1, 1]) st('chalk', 'drag', [P(u), P(u + .035, s2 * w)], {w: R(6, 9), c: bar ? PAINT.ink : PAINT[k % 2 ? 'ochre' : 'ochreHi'], a: bar ? .7 : R(.75, .95), pr: [1, .7, .2]}); }
+      st('pigment', 'line', pts((u) => P(.04 + .86 * u), 8), {w: 2.2, c: PAINT.gold, pr: [1, 1, 1, .6]});
+      const [ex, ey] = P(.93); fill(st, blob(ex, ey, 13, 11, 12), PAINT.green, {w: 6, R: rr}); fill(st, blob(ex, ey, 5, 4, 8), PAINT.ink, {w: 4, R: rr}); }
+  }, 'duel');
+  // (the lead, round 2: the shaking string read as a bolt) a 琵琶 string is straight and taut: zline the string itself, zspindle its
+  // vibration as a standing wave (a slim lens, nodes at both ends), its height animated by the renderer
+  cell('zline', [-10, -16, 1210, 16], 'x', (st, {R}) => {
+    st('pigment', 'line', [[0, 0], [1200, 0]], {w: 6, c: PAINT.gold, a: .95, pr: [1, 1]}); st('pigment', 'line', [[0, -1.5], [1200, -1.5]], {w: 2.5, c: PAINT.leadWhite, pr: [1, 1]});
+    for (const x of [0, 1200]) st('thick', 'big', [[x, -7], [x, 7]], {w: 7, c: PAINT.ink, pr: [1, 1]});
+  }, 'duel');
+  cell('zspindle', [-10, -40, 1210, 40], 'x', (st, {R}) => {
+    const rr = () => R(0, 1), lens = [...pts((t) => [1200 * t, -30 * Math.sin(Math.PI * t)], 24), ...pts((t) => [1200 * (1 - t), 30 * Math.sin(Math.PI * (1 - t))], 24)];
+    fill(st, lens, PAINT.leadWhite, {brush: 'wash', w: 10, a: .45, R: rr});
+    for (const s2 of [-1, 1]) st('pigment', 'line', pts((t) => [1200 * t, s2 * 30 * Math.sin(Math.PI * t)], 30), {w: 2.2, c: s2 < 0 ? PAINT.leadWhite : PAINT.gold, a: .85, pr: [.2, .8, 1, 1, .8, .2]});
+  }, 'duel');
 }

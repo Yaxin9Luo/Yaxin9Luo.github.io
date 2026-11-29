@@ -49,7 +49,7 @@ export function createYuanhong(h) {
     if (wide) { const n = edgeOf(lit, true); rims(c, V, l, n, (lit ? 0.95 : 0.3) * a); if (!lit) return;
       const u = (h.now() * 1.4) % 1; c.globalCompositeOperation = 'screen'; const C = cell(n), z = V.z, k = (90 / 144) * z, nx = -Math.sin(l.rot), ny = Math.cos(l.rot), hw = l.ws / 2;
       if (C) for (const s2 of [-1, 1]) D(c, n, l.X0 + nx * hw * s2, l.Y0 + ny * hw * s2, l.rot, l.Ls / C[7], -s2 * k, 0.7, Math.max(0, u - 0.18), u); c.globalCompositeOperation = 'source-over'; return; }
-    const n = edgeOf(lit, false); alongLane(c, n, l, (lit ? 0.95 : 0.3) * a); if (!lit) return;
+    const n = edgeOf(lit, false); h.laneT(c, V, n, l, (lit ? 0.95 : 0.3) * a); if (!lit) return;
     const u = (h.now() * 1.4) % 1; c.globalCompositeOperation = 'screen'; alongLane(c, n, { ...l, X0: l.X0, Y0: l.Y0 }, 0.7, 144, Math.max(0, u - 0.18), u); c.globalCompositeOperation = 'source-over'; }
   function warn(c, V, o, firstLeft) { const z = V.z, now = h.now(), lit = o.left <= (firstLeft.get(o.pat) ?? 0) + 0.3, soon = clamp(1 - o.left / 1.2), pulse = lit ? 0.85 + 0.15 * Math.sin(now * TAU * (o.left < 0.4 ? 7 : 2.5)) : 1;
     if (o.kind === 'hill') { hillDraw(c, V, o); return; }
@@ -61,7 +61,7 @@ export function createYuanhong(h) {
       if (p > 0.02) { const lp = { ...l, Ls: l.Ls * p }; alongLane(c, f, lp, f === 'yqi' ? 0.45 : 0.22, 144, 0, p); }
       return; }
     if (o.shape === 'ring') { const w = (o.r || 232) - (o.r0 || 0), rm = ((o.r || 232) + (o.r0 || 0)) / 2, ph = h.phase();
-      ringOf(c, V, edgeOf(lit, false), o.x, o.y, rm, w, (lit ? 0.92 : 0.32) * pulse, null, 0, 30);
+      h.ringT(c, V, edgeOf(lit, false), o.x, o.y, rm, w, (lit ? 0.92 : 0.32) * pulse, null, 0, 30);
       if (lit) ringOf(c, V, 'yiron', o.x, o.y, rm, w * 0.7, 0.18 * (0.5 + 0.5 * o.p), null, 0, 30); return; }
     // circles: clearWind's round the hero (phase 1), mountainsRise's on the scroll (phase 2)
     const r = o.r || 70;
@@ -69,7 +69,7 @@ export function createYuanhong(h) {
       // the hill to come, in ink only
       if (lit) { const X = V.sx(o.x), Y = V.sy(o.y), k = (r * 2.4 * z) / 290; D(c, 'yhillL', X, Y, 0, k, k, 0.3 * o.p * veil(V, X, Y)); } return; }
     // (round 4: 40-wide rings came out as hairlines) the ring as wide as a lane, and on the dark disc the wind turning inside it
-    ringOf(c, V, edgeOf(lit, false), o.x, o.y, r, 64, (lit ? 0.95 : 0.3) * pulse, null, 0, 22);
+    h.ringT(c, V, edgeOf(lit, false), o.x, o.y, r, 64, (lit ? 0.95 : 0.3) * pulse, null, 0, 22);
     if (lit && o.pat === 'clearWind') for (let j = 0; j < 2; j++) ringOf(c, V, windOf(j), o.x, o.y, r * (0.62 - j * 0.2) * (1 - 0.3 * o.p), 50, 0.7, (now * (j ? -3 : 3)) % TAU, 1.0, 12); }
 
   // a hill of the 山河社稷图 standing for its life: rising out of the silk, its foot ringed with the hurting edge (fire's band, faint),
@@ -176,7 +176,7 @@ export function createYuanhong(h) {
     const CX = V.sx(cx), CY = V.sy(cy), W = c.canvas.width, H = c.canvas.height;
     // (the lead's joint look: he fell at the top of the arena and the gourd went under the HUD) above him to the side away from the
     // build panel's halo (top left), never above a third of the view (the boss bar), kept inside the view
-    const side = CX - 220 * z < W * 0.32 ? 1 : -1, gx = Math.max(W * 0.3, Math.min(W * 0.92, CX + side * 220 * z)), gy = Math.max(H * 0.36, CY - (0.6 * body + 40) * z), mx = gx + 30 * z, my = gy - 50 * z;
+    const side = CX - 220 * z < W * 0.32 ? 1 : -1, gx = Math.max(W * 0.3, Math.min(W * 0.92, CX + side * 220 * z)), gy = Math.max(Math.max(H * 0.36, h.top(c) + H * 0.12), CY - (0.6 * body + 40) * z), mx = gx + 30 * z, my = gy - 50 * z;
     if (t > 0.9 && t < 2.6) { const a = clamp((t - 0.9) / 0.3) * (1 - clamp((t - 2.2) / 0.4)); D(c, 'ygourd', gx, gy + 80 * z, Math.sin(t * 3) * 0.06 - 0.3, 1.25 * z, 1.25 * z, a);
       c.globalCompositeOperation = 'screen'; D(c, 'whalo_gold', mx, my, 0, 0.7 * z, 0.7 * z, a * (0.6 + 0.4 * Math.sin(t * 9))); c.globalCompositeOperation = 'source-over'; }
     if (t > 1.3 && t < 2.3) { const a = clamp((t - 1.3) / 0.2) * (1 - clamp((t - 2.0) / 0.3)), P = cell('dpillar'), L = Math.hypot(mx - CX, my - CY), rot = Math.atan2(my - CY, mx - CX) + Math.PI / 2;

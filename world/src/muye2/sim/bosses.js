@@ -13,6 +13,10 @@ function ringClose(f, h) {
 const LIGHT_ELS = ['wood', 'fire', 'earth', 'metal', 'water'];      // as sim/field.js's ELS
 /** The ground a pattern covers: the duel's arena, or a circle of the duel's size round the hero outside one. */
 function arenaOf(g) { const d = g.campaign && g.campaign.duel; return d ? d : {x: g.hero.x, y: g.hero.y, r: CAMPAIGN.duel.r}; }
+/** 纣王's foxes still standing beside him (his retinue that does not ward him), in the row's order. */
+export function foxesOf(g, f) { return g.foes.filter(o => o.retinue === f.id && o.state !== 'dead' && !o.flee && !BY.foe[o.kind].guard); }
+/** Whether a pattern can be cast now: `foxes` needs a fox standing (with all three down it is gone: the lead, 2026-11-29). */
+export function canCast(g, f, A) { return !(A.foxes && !foxesOf(g, f).length); }
 /** A named foe begins one of his patterns: the ground is marked for `warn` seconds, then it strikes. */
 export function startPattern(g, f, A) {
   if (A.then && f.duelFoe) { f.comboK = BY.foe[f.kind].patterns.findIndex(p => p.id === A.then); f.comboT = A.thenAfter || .5; }      // a follow-up where the dodge lands
@@ -21,7 +25,7 @@ export function startPattern(g, f, A) {
   // a light that takes an element shows which before it strikes: each lane or band its own, in the order the lights go (孔宣's duel)
   let lightI = 0;
   const lightEl = () => f.duelFoe && A.effect === 'light' ? LIGHT_ELS[(g.lightN + lightI++) % LIGHT_ELS.length] : null;
-  const warn = (z, more) => { z.lightEl = lightEl(); if (z.lightEl) more = {...more, element: z.lightEl}; z.order = more && more.order || 0; z.pattern = A.id; z.dmg = (A.dmg || 0) * k; z.P = A; z.great = !!A.great; g.events.push({type: 'warn', kind: A.id, shape: z.shape, by: f.kind, id: f.id, time: z.life, x: z.x, y: z.y, hidden: f.glareT > 0 && !(f.eyeUntil > g.t), ...more}); return z; };
+  const warn = (z, more) => { z.k = k; z.lightEl = lightEl(); if (z.lightEl) more = {...more, element: z.lightEl}; z.order = more && more.order || 0; z.pattern = A.id; z.dmg = (A.dmg || 0) * k; z.P = A; z.great = !!A.great; g.events.push({type: 'warn', kind: A.id, shape: z.shape, by: f.kind, id: f.id, time: z.life, x: z.x, y: z.y, hidden: f.glareT > 0 && !(f.eyeUntil > g.t), ...more}); return z; };
   // 张奎 goes under the earth and comes up where the blow falls; 袁洪 goes on the wind and comes back beside the hero
   if (A.burrow) { f.under = true; f.ex = h.x; f.ey = h.y; setState(f, 'under'); g.events.push({type: 'burrow', id: f.id, x: f.x, y: f.y}); }
   if (A.vanish) { f.gone = true; setState(f, 'gone'); g.events.push({type: 'transform', id: f.id, form: 'wind', time: A.warn, x: f.x, y: f.y}); }
@@ -42,7 +46,8 @@ export function startPattern(g, f, A) {
       break;
     }
     case 'rows': {                                          // the 雷部's rows straight across the arena (or round the hero): the odd ones, then the even
-      const C = arenaOf(g), w = 2 * C.r / A.count, across = rand(g) < .5 ? 0 : Math.PI / 2, c = Math.cos(across), sn = Math.sin(across);
+      const C = arenaOf(g), w = 2 * C.r / A.count, across = A.dir ?? (rand(g) < .5 ? 0 : Math.PI / 2),      // (`dir`: always that way)
+        c = Math.cos(across), sn = Math.sin(across);
       for (let i = 0; i < A.count; i++) {
         const off = -C.r + (i + .5) * w, x = C.x - c * C.r - sn * off, y = C.y - sn * C.r + c * off;
         const z = addZone(g, 'warn', 'shang', f.kind, x, y, 0, A.warn + (i % 2) * A.gap);
@@ -52,13 +57,15 @@ export function startPattern(g, f, A) {
       break;
     }
     case 'four': {                                          // 邓忠, 辛环, 张节, 陶荣 ride across side by side, with gaps between them
+      // (纣王's foxes: a lane for each fox still standing, `who` her kind and `unit` her id)
       const C = arenaOf(g), side = dir + Math.PI / 2, c = Math.cos(dir), sn = Math.sin(dir), pc = Math.cos(side), ps = Math.sin(side);
-      const on = Math.floor(rand(g) * A.count);               // one of them rides at the hero, which one is not known
-      for (let i = 0; i < A.count; i++) {
+      const riders = A.foxes ? foxesOf(g, f) : null, n = riders ? riders.length : A.count;
+      const on = Math.floor(rand(g) * n);                     // one of them rides at the hero, which one is not known
+      for (let i = 0; i < n; i++) {
         const off = (i - on) * A.spacing, x = h.x - c * C.r + pc * off, y = h.y - sn * C.r + ps * off;
         const z = addZone(g, 'warn', 'shang', f.kind, x, y, 0, A.warn + i * A.gap);
         z.shape = 'lane'; z.dir = dir; z.len = 2 * C.r; z.w = A.width;
-        warn(z, {dir, length: 2 * C.r, width: A.width, order: i, who: A.who ? A.who[i % A.who.length] : ''});
+        warn(z, {dir, length: 2 * C.r, width: A.width, order: i, who: riders ? riders[i].kind : A.who ? A.who[i % A.who.length] : '', ...(riders ? {unit: riders[i].id} : {})});
       }
       break;
     }
@@ -109,7 +116,20 @@ export function startPattern(g, f, A) {
           } else { const a = h.moving ? h.head : dir + Math.PI; x += Math.cos(a) * A.ahead; y += Math.sin(a) * A.ahead; }
         }
         else if (i > 0) { const near = A.radius * (A.near || 1.6), a = rand(g) * TAU, d = near + rand(g) * (A.scatter - near); x += Math.cos(a) * d; y += Math.sin(a) * d; }
-        warn(addZone(g, 'warn', 'shang', f.kind, x, y, A.radius, A.warn), {radius: A.radius, order: i});
+        // (纣王's throw: the man he hurls, `who` his kind, from where he stands)
+        warn(addZone(g, 'warn', 'shang', f.kind, x, y, A.radius, A.warn), {radius: A.radius, order: i, ...(A.thrown ? {who: A.thrown[Math.floor(rand(g) * A.thrown.length)], fromX: f.x, fromY: f.y} : {})});
+      }
+      break;
+    }
+    case 'souls': {                                         // 虿盆's wronged souls: they rise at the arena's edge and drift straight across, the first through the hero
+      const C = arenaOf(g), last = BY.foe[f.kind].duel && BY.foe[f.kind].duel.last, n = A.count + (f.lastStand && last ? last.souls : 0);
+      for (let i = 0; i < n; i++) {
+        const a = rand(g) * TAU, x = C.x + Math.cos(a) * C.r * .92, y = C.y + Math.sin(a) * C.r * .92;
+        const off = i ? A.aim * (rand(g) * 2 - 1) : 0, ta = Math.atan2(h.y - y, h.x - x), tx = h.x - Math.sin(ta) * off, ty = h.y + Math.cos(ta) * off;
+        const d2 = Math.atan2(ty - y, tx - x), life = 2 * C.r * .92 / A.speed;
+        const z = addZone(g, 'warn', 'shang', f.kind, x, y, A.radius, A.warn + i * .15);
+        z.vx = Math.cos(d2) * A.speed; z.vy = Math.sin(d2) * A.speed; z.drift = life;
+        warn(z, {radius: A.radius, order: i, dir: d2, speed: A.speed, life});
       }
       break;
     }
@@ -182,7 +202,7 @@ export function stepNamed(g, f, row, d, dt) {
   for (let k = 0; k < pats.length; k++) f.pcd[k] -= dt;
   for (let k = pats.length - 1; k >= 0; k--) {
     const A = pats[k];
-    if (f.pcd[k] > 0 || (d > A.within && f.forced !== k) || (A.from && f.phase < A.from) || (A.shape === 'summon' && !A.count && g.foes.some(o => o.kind === A.kind && o.state !== 'dead'))) continue;
+    if (f.pcd[k] > 0 || (d > A.within && f.forced !== k) || (A.from && f.phase < A.from) || (A.shape === 'summon' && !A.count && g.foes.some(o => o.kind === A.kind && o.state !== 'dead')) || !canCast(g, f, A)) continue;
     f.forced = -1; f.pcd[k] = A.cd * f.cdK; if (f.used) f.used[k] = g.t; else if (f.duelFoe) { f.used = pats.map(() => -1e9); f.used[k] = g.t; } startPattern(g, f, A);
     return true;
   }

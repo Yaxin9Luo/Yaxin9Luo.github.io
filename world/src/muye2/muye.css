@@ -700,6 +700,25 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
   #top .tools button{white-space:nowrap;font-size:12px}
   #timeline{width:calc(100vw - 28px)}
   .seg span{display:none}      /* the names ran into each other and onto the build panel: each stretch's herald names it */
+  /* the life bar gives way before the level does (the lead's round, 2026-11-29: 「Lv 66」 ran 36 px over it at 360 in English):
+     #hp shrank below its content and the level was drawn over the track. The track shrinks instead; English drops the word "health" */
+  #top .side.left>#hp{flex:0 1 auto}
+  #hp .track{flex:0 1 auto;width:54px;min-width:24px}
+  #spirit{flex:none}
+  html[lang="en"] #hp-label{display:none}
+  html.test-run #timer::before{margin-right:5px;padding:0 4px;font-size:11px}
+  /* the build column on a phone: no row words (each mark's words are on it), smaller marks, a closer wash. It covered 37-41% of
+     the screen in a late run, more with its paper */
+  #build{left:6px;padding:4px 6px 6px;gap:3px}
+  #build::before{inset:-8px -16px -14px -12px}
+  #build .brow>span,#build .reach{display:none}
+  #build .brow{min-height:24px;gap:8px}
+  #build .brow.troops,#build .brow.gens{gap:10px}
+  #build .sign{width:22px;height:22px;font-size:12px}
+  #build .sign b{min-width:13px;height:13px;border-radius:7px;font-size:10px;line-height:13px;right:-5px;bottom:-4px}
+  #build .sign em{min-width:13px;height:13px;font-size:10px;line-height:13px;left:-6px;top:-6px}
+  #build .sset,#build .sset.many{max-width:160px;min-height:22px;gap:5px 6px}
+  #build .sign.spoil.pic,#build .sset.many .sign.spoil,#build .sset.many .sign.spoil.pic{width:22px;height:22px;font-size:11px}
 }
 
 /* ---------- a duel (SPEC-CAMPAIGN 1.17, 3.7): his title card, the wider bar with the phase and the poise strip, the clock held ---------- */
@@ -779,9 +798,12 @@ html[lang="en"] #timer.held::after{content:"held";width:auto;padding:0 5px;font:
   #bossbar.duel{width:calc(100vw - 24px);top:72px}
   #bossbar.duel small{display:none}
   #bossbar.duel .bphase{font-size:12px}
+  #bossbar.duel .who{flex-wrap:wrap;row-gap:6px}
+  #bossbar.duel .bphase{flex-basis:100%;margin-left:0}      /* the phase on its own line under his name: on one line it was cut mid-word at 360 in English (「Phase on…」) */
+  #bossbar.duel .bphase b{display:none}      /* its words and 「3 / 3」 say which: 「The Scroll of Mountains and Rivers」 fits a line at 320 only without 「Phase three」 */
   #bossbar .poise .pnote{min-width:0}
-  #bossbar.on.duel~#banner{top:182px}
-  html.duel #build{top:calc(176px + var(--ail-rows,0) * 33px)}
+  #bossbar.on.duel~#banner{top:201px}      /* 19 px lower than before: the phase's own line */
+  html.duel #build{top:calc(195px + var(--ail-rows,0) * 33px)}
   #build{transition:opacity .4s}
   html.duel-fall #build{opacity:.12}      /* his fall is framed in the middle: for its 3 s the build column and its paper give way */      /* the bar covers the build column's first row: it steps down for the duel */
 }

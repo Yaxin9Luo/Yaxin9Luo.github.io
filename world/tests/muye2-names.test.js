@@ -120,6 +120,23 @@ test('?boss= reads every name and each staged boss reaches his fight within 10 s
   }
 });
 
+// &duel=1 (the page's stageOpts) puts 袁洪 and 纣王 straight into their duels: with each build his duel begins within 10 s
+// of game time, his bar is the one bar, and (纣王) no guard comes out of the gate while his foxes stay (duel-events.md).
+test('?boss=…&duel=1 reaches 袁洪\'s and 纣王\'s duels within 10 s', async () => {
+  const {testRunFrom, stageOpts} = await import('../src/muye2/ui/testrun.js');
+  for (const boss of ['yuanhong', 'zhouwang']) for (const build of ['run', 'top', 'weak']) {
+    const r = testRunFrom(new URLSearchParams(`boss=${boss}&build=${build}&duel=1`)), g = sim.createGame(7, {});
+    const staged = sim.stageBoss(g, r.boss, r.build, stageOpts(r)) || {};
+    assert.equal(staged.duel, true, `${boss} ${build}: staged straight into the duel`);
+    let at = -1, guards = 0; const t0 = g.t;
+    for (let i = 0; i < 60 * 10 && at < 0; i++) { sim.step(g, {dx: 0, dy: 0}, 1 / 60); if (g.events.some(e => e.type === 'duelBegin')) at = g.t - t0; guards += g.events.filter(e => e.type === 'host' || e.type === 'sortie' || e.type === 'hostReserve').length; g.events.length = 0; if (g.phase === 'offer') { g.phase = 'fight'; g.offer = null; } }
+    assert.ok(at >= 0 && at <= 10, `${boss} ${build}: his duel began ${at < 0 ? 'not at all' : `after ${at.toFixed(1)} s`}`);
+    const u = g.foes.find(f => f.kind === boss); assert.equal(g.campaign.bar, u.id, `${boss} ${build}: his bar is the one bar`);
+    if (boss === 'zhouwang') { assert.equal(guards, 0, `纣王 ${build}: no guard comes out`); assert.equal(g.campaign.toCome, 0);
+      assert.equal(g.foes.filter(f => f.retinue === u.id && f.hp > 0 && f.state !== 'dead' && ['daji', 'ximei', 'wanggui'].includes(f.kind)).length, 3, `纣王 ${build}: his three foxes stay`); }
+  }
+});
+
 // The bars never read pixels back inside a frame (render-spike's trace, 2026-11-29: boxOf drew a boss's sheet into a canvas
 // and called getImageData on his first bar, 30-880 ms as he entered). A frame of bars.draw over a small boss and a great one,
 // with sheets the bars must measure themselves, makes no getImageData call; the measure goes to a worker or is not made.

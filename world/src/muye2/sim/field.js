@@ -169,6 +169,7 @@ export function stepZones(g, dt) {
       const sh = z.great ? shock(g, z.x, z.y, (z.shape === 'lane' ? z.w : z.r) * CAMPAIGN.shock.blow.reach, CAMPAIGN.shock.blow.strength) : null;
       g.events.push({type: 'land', id: z.pattern || z.src, shape: z.shape, x: z.x, y: z.y, radius: z.r, inner: z.r0, dir: z.dir, length: z.len, width: z.w, angle: z.angle, gap: z.gap, order: z.order || 0, side: 'shang', great: !!z.great, shock: sh});
       const P = z.P;
+      if (P && P.clears) for (const s of g.zones) if (s.kind === P.clears && !s.dead && inZone(z, s.x, s.y, s.r)) { s.dead = true; g.events.push({type: 'soulGone', x: s.x, y: s.y, by: z.pattern}); }      // 纣王's yang breath scatters the souls it passes
       if (P && P.leaves) leave(g, z, P.leaves);
       if (!z.dmg) continue;
       if (inZone(z, h.x, h.y, HERO.r * .5) && hurtHero(g, z.dmg, z.src, z.x, z.y, z.pattern || z.src) && P) {
@@ -202,7 +203,7 @@ export function stepZones(g, dt) {
 }
 
 // ------------------------------------------------------------------------------------------- the later bosses' marks (SPEC 1.11)
-const LASTING = new Set(['fire', 'plague', 'bone', 'wind', 'pillar', 'hill']), soul = [], ELS = ['wood', 'fire', 'earth', 'metal', 'water'];
+const LASTING = new Set(['fire', 'plague', 'bone', 'wind', 'pillar', 'hill', 'soul']), soul = [], ELS = ['wood', 'fire', 'earth', 'metal', 'water'];
 /** What a struck hero suffers, by the pattern's `effect`. */
 function strike(g, P, z) {
   const h = g.hero;
@@ -229,12 +230,14 @@ function strike(g, P, z) {
 }
 /** A blow that leaves something lasting on the ground where it fell. */
 function leave(g, z, L) {
-  const o = addZone(g, L.kind, 'shang', z.src, z.x, z.y, L.r || z.r, L.life);
+  const o = addZone(g, L.kind, 'shang', z.src, z.x, z.y, L.r || z.r, z.drift || L.life);
   if (z.shape === 'lane') { o.shape = 'lane'; o.dir = z.dir; o.len = z.len; o.w = z.w; }
-  o.dmg = (L.dmg || 0) * (z.dmg && z.P && z.P.dmg ? z.dmg / z.P.dmg : 1); o.slow = L.slow || 0; o.hold = L.hold || 0; o.dps = L.push || 0; o.pattern = z.pattern;
+  if (z.drift) { o.vx = z.vx; o.vy = z.vy; }                  // a wronged soul drifts on across the arena (its zone moves: draw it from g.zones)
+  // (the blow's own scale `z.k`, so a part that strikes nothing itself, as a soul's rising, still grows with the clock)
+  o.dmg = (L.dmg || 0) * (z.k ?? (z.dmg && z.P && z.P.dmg ? z.dmg / z.P.dmg : 1)); o.slow = L.slow || 0; o.hold = L.hold || 0; o.dps = L.push || 0; o.pattern = z.pattern;
   if (L.delay) o.tick = L.delay;                           // it first strikes this long after it lands (a hill of the 山河社稷图)
   o.P = L;
-  g.events.push({type: 'land', id: z.pattern + ':' + L.kind, shape: o.shape, x: o.x, y: o.y, radius: o.r, dir: o.dir, length: o.len, width: o.w, side: 'shang', life: L.life, kind: L.kind});
+  g.events.push({type: 'land', id: z.pattern + ':' + L.kind, shape: o.shape, x: o.x, y: o.y, radius: o.r, dir: o.dir, length: o.len, width: o.w, side: 'shang', life: o.life, kind: L.kind, ...(z.drift ? {vx: o.vx, vy: o.vy} : {})});
 }
 /** Lasting ground of the Shang, each step: fire burns, plague drags and weakens, the bone banner seizes, wind pushes, a fallen beam blocks. */
 function lasting(g, z, dt) {
@@ -245,6 +248,16 @@ function lasting(g, z, dt) {
     z.tick += .5;
     if (on) hurtHero(g, z.dmg, z.src, z.x, z.y, z.kind === 'hill' ? 'hill' : '');      // lasting ground, not the warned blow itself (a hill says so)
     for (const a of g.allies) if (a.state !== 'dead' && a.state !== 'away' && inZone(z, a.x, a.y, 0)) hurtAlly(g, a, z.dmg * .5, z.src);
+  } else if (z.kind === 'soul') {      // 纣王's wronged souls: they drift, hurt the hero (no one else), and cling to 纣王, slowing him a moment; they hold nobody (the user)
+    z.x += z.vx * dt; z.y += z.vy * dt;
+    z.tick -= dt;
+    if (on && z.tick <= 0) { z.tick = .5; hurtHero(g, z.dmg, z.src, z.x, z.y, z.pattern); }
+    const d = g.campaign && g.campaign.duel, f = d && g.foes.find(o => o.id === d.id && o.state !== 'dead');
+    if (f && d.stage === 'fight' && Math.hypot(f.x - z.x, f.y - z.y) < z.r + f.r) {
+      const P = BY.foe[f.kind].patterns.find(p => p.id === z.pattern);
+      f.cling = P ? P.cling : .5; f.clingT = P ? P.clingT : 1; z.dead = true;
+      g.events.push({type: 'soulCling', id: f.id, x: z.x, y: z.y, time: f.clingT, slow: f.cling});
+    }
   } else if (z.kind === 'plague') {
     if (on) { h.drag = Math.min(h.drag, 1 - z.slow); h.dragT = .1; h.weak = Math.max(h.weak, z.P.weak || 0); h.weakT = .1; }
   } else if (z.kind === 'bone') {

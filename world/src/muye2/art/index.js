@@ -22,6 +22,9 @@
 //   5. Standing scenery in front of the hero goes thin, so a pine never hides him.
 import { loadGround, LANDMARKS } from './ground/ground.js';
 import { SCENE_OF } from './ground/layout.js';
+// the last boss (纣王, CAMPAIGN.final) once the boss before him is down (his rest, the sortie, a staged ?boss= start): his arena loads in the
+// 25 s rest before the gate opens, not as he lands (he is not in CAMPAIGN.stretches, whose last big boss is 袁洪)
+const finalDue = (cg) => { const fin = CAMPAIGN && CAMPAIGN.final; return fin && cg && cg.bigDown && cg.bigDown[fin.after] ? fin.kind : null; };
 import { buildSprites, FLASH } from './sprites/sprites.js';
 import { createWarmQueue } from './warmqueue.js';
 import { SCHEDULE, BY, CAMPAIGN } from '../content.js';
@@ -87,7 +90,7 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
   onProgress(total, total);
 
   // ---- the view
-  let W = 1440, H = 900, D = 1, z = 1, ox = 0, oy = 0, now = 0, lastAlpha = 1, liveWarm = false, runs = 0, heroPhase = 0, heroAt = null, heroO = {}, warmKeys = new Set(), coming = [], comingAt = -99, brings = [], held = [], bringsAt = -99, castAt = -9, castReach = 0, castHeavy = false, warns = new Map(), lastGame = null, hitT = 9, lastFlash = 0, marchLen = 0;
+  let W = 1440, H = 900, D = 1, z = 1, ox = 0, oy = 0, now = 0, lastAlpha = 1, liveWarm = false, runs = 0, heldWas = null, heroPhase = 0, heroAt = null, heroO = {}, warmKeys = new Set(), coming = [], comingAt = -99, brings = [], held = [], bringsAt = -99, castAt = -9, castReach = 0, castHeavy = false, warns = new Map(), lastGame = null, hitT = 9, lastFlash = 0, marchLen = 0;
   const sx = (x) => ox + x * z, sy = (y) => oy + y * KY * z;
   const V = { W: 1440, H: 900, z: 1, dpr: 1, cx: 0, cy: 0, hw: 0, hh: 0, sx, sy };
   function view(cam) { z = cam.zoom * D; ox = (W / 2 + (cam.shakeX || 0)) * D - cam.x * z; oy = (H * 0.52 + (cam.shakeY || 0)) * D - cam.y * KY * z;
@@ -208,6 +211,8 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
       default: return (F.idle || F.walk)[0];
     }
   }
+  // those riding off on a wind at a duel's fall (纣王's foxes): faded out over the hold's last half second, so they are gone, not popped, at the win
+  function windFade(g) { const d = g && g.campaign && g.campaign.duel; return d && d.stage === 'fall' ? clamp(d.beat / 0.5) : g && g.phase === 'won' ? 0 : 1; }
   // is this named foe calling its wall? (the rules give the foe no pattern id; the warning's zone has it)
   function wall(u) { if (!lastGame) return false; for (const zo of lastGame.zones) if (!zo.dead && zo.side === 'shang' && zo.pattern === 'goldWall') return true; return false; }
   function heroFrame(S, h, dt) {
@@ -337,8 +342,9 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
         const save = heroPhase, f = heroFrame(S, u, 0); heroPhase = save; box = spriteBox(S, f, X, Y, u.facing < 0 ? -1 : 1); sprite(ctx, S, f, X, Y, u.facing < 0 ? -1 : 1, 1, 0); }
     } else {
       const ally = (g.allies || []).includes(u);
+      if (u.wind && (g.phase === 'won' || !windFade(g))) return null;   // (as in the unit list: once the run is won those riding off on a wind are gone)
       if (live) { const lk = ally ? generalKey(u) : 'shang:' + u.kind; if (lk === NONE) return null;
-        if (lk && live.has(lk)) box = live.drawUnit(ctx, lk, u, X, Y, z * duelGrow(g, u, lk), now, x, y, 1, false, faceOf(u, 0), { warn: u.state === 'windup' ? warns.get(u.id) : null, fallen: (fallOf(g, u) || {}).s, eye: eyeOpen(lk) }); }
+        if (lk && live.has(lk)) box = live.drawUnit(ctx, lk, u, X, Y, z * duelGrow(g, u, lk), now, x, y, u.wind ? windFade(g) : 1, false, faceOf(u, 0), { warn: u.state === 'windup' ? warns.get(u.id) : null, fallen: (fallOf(g, u) || {}).s, eye: eyeOpen(lk) }); }
       if (!box) { keyFor(u, ally); let key = vKey, S = PUP[key] ? sprites.get(key, vVar) : null;
         if (!S) { key = !ally ? (u.elite && PUP['shang:moliqing'] ? 'shang:moliqing' : 'shang:spear') : 'zhou:spears'; S = sprites.get(key, PUP[key] && PUP[key].tiers ? '1' : ''); }
         if (!S) return null; const f = frameOf(S, u, key, x, y); if (!f) return null; const fl = u.facing < 0 ? -1 : 1; box = spriteBox(S, f, X, Y, fl); sprite(ctx, S, f, X, Y, fl, 1, 0); }
@@ -350,6 +356,8 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
   // For art/fx: the hero's weapon this frame, { tipX, tipY } in device px of its striking end (the bow: the grip), id, since (seconds since
   // the weapon's cast event), blowAt (seconds after the cast when the blow frame lands: 0, the blow lands on the cast). null when 武王 is not drawn live.
   drawUnitAgain.heroWeapon = () => (live && live.tip && lastGame && lastGame.hero && lastGame.hero.state !== 'afoot' ? live.tip : null);
+  // the fallen duel boss as art keeps him through his fall hold (the rules may have let him go), for the effects to draw him again over their fire
+  drawUnitAgain.duelFallen = () => (fallen && fallen.u.id != null ? fallen.u : null);
   if (fx && fx.useFigures) { try { fx.useFigures(drawUnitAgain); } catch (e) { console.warn('muye art: fx.useFigures failed', e); } }
 
   const art = {
@@ -371,13 +379,14 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
     /** warmed(game): resolves once the ground is wholly ready for the campaign's next stage-final boss: his scene laid and uploaded, his
      *  arena's atlas in and every warm-up step drawn. A staged start (?boss=) holds its clock on it; frames must keep being drawn meanwhile. */
     warmed: (game) => { const cg = game && game.campaign, st = CAMPAIGN && CAMPAIGN.stretches; if (!cg || !ground.warmed) return Promise.resolve(true); const si = Math.min((st ? st.length : 1) - 1, cg.stretch ?? cg.scene ?? 0), big = st && st[si] && st[si].big;
-      return Promise.all([ground.warmed(big ? big.kind : 'wenzhong', SCENE_OF[cg.scene] || 'xiqi'), figsReady(game), fx && fx.shadersReady ? fx.shadersReady() : true]); },   // and the figures (figsReady) and the effects' shaders (render-spike)
+      return Promise.all([ground.warmed(finalDue(cg) || (big ? big.kind : 'wenzhong'), SCENE_OF[cg.scene] || 'xiqi'), figsReady(game), fx && fx.shadersReady ? fx.shadersReady() : true]); },   // and the figures (figsReady) and the effects' shaders (render-spike)
     paperAt: (k) => ground.paperAt(k),
     reset() { apes.length = 0; heroPhase = 0; heroAt = null; castAt = -9; warns.clear(); lastGame = null; hitT = 9; lastFlash = 0; if (fx && fx.reset) fx.reset(); },
     /** The page calls this ahead of a named foe's arrival (cp.next): his key figure's parts are uploaded a few a frame before he comes. kind: a foe kind ('wenzhong') or a key ('shang:wenzhong'). */
     warm(kind) { const k = String(kind).includes(':') ? String(kind) : 'shang:' + kind; if (live && live.has(k)) warmKeys.add(k); },
     onEvent(e, game) { if (e.type === 'warn' && e.kind === 'apeShadows' && e.who === 'ape') apes.push({ x: e.fromX ?? e.x, y: e.fromY ?? e.y, face: Math.cos(e.dir || 0) >= 0 ? 1 : -1, life: e.time || 1.1, at: now, v: (e.order || 0) === 2 ? 1 : 0, id: 950000 + apeN++ });
-      if (ground.setArena) { if (e.type === 'arena') ground.setArena({ x: e.x, y: e.y, r: e.r, phase: e.phase || 0, kind: e.kind || String(e.scene || '').split(':')[0] }); else if (e.type === 'duelPhase') ground.arenaBeat(e.hold); else if (e.type === 'duelEnd') ground.setArena(null); }   /* the duel's arena (ground/ground.js; rules: duel-events.md) */ if (e.type === 'cast' && e.weapon) { castAt = now; castReach = e.length || e.radius || 0; castHeavy = !!e.heavy; } if (e.type === 'warn' && e.id != null) warns.set(e.id, { shape: e.shape, time: e.time, kind: e.kind }); if (fx && fx.onEvent) fx.onEvent(e, game); },   // the hero's weapon struck: his arm's beat keys off it
+      if (e.type === 'generalSkill' && e.id === 'thunderDive' && live && live.dive) live.dive(e.by, now);   // 雷震子's dive: his stoop is keyed to it (figures.js flyPose)
+      if (ground.setArena) { if (e.type === 'arena') ground.setArena({ x: e.x, y: e.y, r: e.r, phase: e.phase || 0, last: !!e.last, kind: e.kind || String(e.scene || '').split(':')[0] }); else if (e.type === 'duelPhase') ground.arenaBeat(e.hold); else if (e.type === 'towerFall' && ground.towerFall) ground.towerFall(e.hold); else if (e.type === 'land' && e.kind === 'ringOfRiders' && ground.riderJolt) ground.riderJolt(e.x, e.y, e.radius || 0); else if (e.type === 'duelEnd') ground.setArena(null); }   /* the duel's arena (ground/ground.js; rules: duel-events.md) */ if (e.type === 'cast' && e.weapon) { castAt = now; castReach = e.length || e.radius || 0; castHeavy = !!e.heavy; } if (e.type === 'warn' && e.id != null) warns.set(e.id, { shape: e.shape, time: e.time, kind: e.kind }); if (fx && fx.onEvent) fx.onEvent(e, game); },   // the hero's weapon struck: his arm's beat keys off it
     /** the effects' camera kick for a heavy blow, [dx, dy] in CSS px; [0, 0] when idle or without art/fx */
     kick: () => (fx && fx.kick ? fx.kick() : NO_KICK),
     /** seconds the page should hold the rules still now (a held frame on a great blow), 0 if none */
@@ -415,7 +424,7 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
         const [k, v] = brings[0], S = sprites.get(k, v) || sprites.ensureStep(k, v, 5); if (S) { brings.shift(); if (ctx.prewarm) ctx.prewarm(S.img); } }
       else if (sprites.ensureStep && comingKinds(game.t).length) {
         const k = coming[0], S = sprites.get(k, '') || sprites.ensureStep(k, '', 5); if (S) { coming.shift(); if (ctx.prewarm) ctx.prewarm(S.img); } }
-      if (game !== lastGame) { lastGame = game; runs++; if (ground.setSeed && game.seed != null) ground.setSeed(game.seed); if (fx && fx.onEvent) fx.onEvent({ type: 'game' }, game); }      // the field of this run comes from its seed (ground/layout.js)                 // art/fx reads zones, pickups and shots from the game it was last handed
+      if (game !== lastGame) { lastGame = game; runs++; if (ground.dropArena) ground.dropArena(); if (ground.setSeed && game.seed != null) ground.setSeed(game.seed); if (fx && fx.onEvent) fx.onEvent({ type: 'game' }, game); }      // the field of this run comes from its seed (ground/layout.js)                 // art/fx reads zones, pickups and shots from the game it was last handed
       const h = game.hero, hx = h.px + (h.x - h.px) * alpha, hy = h.py + (h.y - h.py) * alpha; heroAt = [hx, hy];
       /* the campaign's scene and march drive the ground (rules: sim/campaign.js; scene 0..3 -> ground/layout.js SCENE_OF) */
       ground.holdWarm = ground.follow !== false && runs > 1 && game.t < 90 && !(game.phase === 'offer' && game.t >= 5);   /* a ride-out (a new game after the title's) before the duel's warm-up is done: the rest (an atlas going up costs 170-450 ms a frame in play) waits for an offer's paused screen after 0:05, not past 1:30; the title has the time */
@@ -424,8 +433,11 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
         else { marchLen = 0; ground.march(null); ground.setStretch(sc); if (game.t > 60 && cg.scene < 2) ground.preload(SCENE_OF[cg.scene + 1]); }
         for (const m of game.landmarks || []) if (m.taken) ground.setSpent(String(m.id).split(':').pop());
         if (ground.setGate) for (const gt of game.gates || []) ground.setGate(String(gt.id).split(':').pop(), !!gt.open);
+        if (heldWas === 'tower' && !art.heldEnd && ground.dropArena) ground.dropArena(); heldWas = art.heldEnd;   /* the page's held end (main.js art.heldEnd) let go: the kept tower arena goes with it (a new game drops it too) */
+        ground.skyFoot = (+art.skyFoot || 0) * D;   /* the page's duel framing (main.js): the foot of the strip it keeps under the boss bar for the sky band, CSS px from the view's top; 0 when no duel is framed */
+        if (fx && fx.setSkyFoot) fx.setSkyFoot(ground.skyFoot);   /* the same line for the effects (render-spike): nothing of theirs in the strip */
         if (ground.setArena) { const du = cg.duel; const st = CAMPAIGN && CAMPAIGN.stretches, si = Math.min((st ? st.length : 1) - 1, (cg.march > 0 ? cg.marchTo : cg.stretch ?? cg.scene) || 0), big = st && st[si] && st[si].big;
-          ground.preloadDuel(big ? big.kind : 'wenzhong');   /* the stretch's boss: 闻仲's from the title and camp screens, before the ride; each later one under its march's mist */   /* the duel's 0.9 MB atlas: loaded 20 s into the run, not with the scene */
+          ground.preloadDuel(finalDue(cg) || (big ? big.kind : 'wenzhong'));   /* the stretch's boss: 闻仲's from the title and camp screens, before the ride; each later one under its march's mist */   /* the duel's 0.9 MB atlas: loaded 20 s into the run, not with the scene */
           if (ground.setOccluders && ground.arenaState()) { const oc = [[hx, hy]]; for (const f of game.foes) if (f.state !== 'dead') oc.push([f.x, f.y]); for (const m of game.allies || []) oc.push([m.x, m.y]);   /* rim pieces fade while a figure or a warning is behind them */
             for (const zo of game.zones || []) if (!zo.dead && zo.side === 'shang') { if (zo.shape === 'lane' || zo.kind === 'lane') { const L = zo.len || 400; for (let t = 0; t <= L; t += 80) oc.push([zo.x + Math.cos(zo.dir) * t, zo.y + Math.sin(zo.dir) * t]); } else oc.push([zo.x, zo.y]); } ground.setOccluders(oc); }
           if (du && !ground.arenaState()) ground.setArena({ x: du.x, y: du.y, r: du.r, phase: du.phase || 0, kind: du.kind }); else if (!du && ground.arenaState() && ground.arenaState().k >= 1) ground.setArena(null);
@@ -440,7 +452,8 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
       ctx.globalAlpha = 1;
       for (const p of ground.props) if (p.x + (p.r > 100 ? p.r : 0) > x0 && p.x - (p.r > 100 ? p.r : 0) < x1 && p.y > y0 && p.y < y1 + 300) put(p.y, P_PROP, p, 0);
       if (!fx) for (const p of game.pickups || []) if (!p.dead && p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) put(p.y - 2, P_PICK, p, 0);
-      for (const f of game.foes) if (f.x > x0 - 200 && f.x < x1 + 200 && f.y > y0 && f.y < y1 + 120) put(f.state === 'dead' ? f.y - 14 : f.y, P_FOE, f, 0);
+      // the foes; once the run is won those riding off on a wind (纣王's foxes: rules set flee + wind at his fall and the field is not stepped after the win) are gone, not frozen mid-ride
+      for (const f of game.foes) if (!(f.wind && game.phase === 'won') && f.x > x0 - 200 && f.x < x1 + 200 && f.y > y0 && f.y < y1 + 120) put(f.state === 'dead' ? f.y - 14 : f.y, P_FOE, f, 0);
       { const ghost = trackFall(game); if (ghost) put(ghost.y - 14, P_FOE, ghost, 0); }
       for (const zo of game.zones || []) if (!zo.dead && zo.pattern === 'thirdEye') { eyeAt.set('thirdEye', now); break; }   // the brow eye's pattern on the ground (eyeOpen)   // the fallen duel boss, held after the rules let him go
       for (const a of game.allies || []) if (a.x > x0 && a.x < x1 && a.y > y0 && a.y < y1) put(pocket && a.y > hy && (a.y - hy) * KY < 80 && Math.abs(a.x - hx) < 84 ? hy + HERO_FRONT - 1 : a.y, P_ALLY, a, 0);   // his own men never stand over him either
@@ -460,7 +473,7 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
           if (live) { const lk = e.type === P_ALLY ? generalKey(u) : 'shang:' + u.kind;
             if (lk === NONE) continue;
             if (lk && live.has(lk)) { const x = u.px + (u.x - u.px) * alpha, y = u.py + (u.y - u.py) * alpha;
-              const bx = live.drawUnit(ctx, lk, u, sx(x), sy(y), z * duelGrow(game, u, lk), now, x, y, fa ? fa.a : u.state === 'dead' ? clamp((0.62 - u.stateT) / 0.3) : 1, true, faceOf(u, dt), { warn: u.state === 'windup' ? warns.get(u.id) : null, fallen: fa ? fa.s : null, eye: eyeOpen(lk) });
+              const bx = live.drawUnit(ctx, lk, u, sx(x), sy(y), z * duelGrow(game, u, lk), now, x, y, fa ? fa.a : u.state === 'dead' ? clamp((0.62 - u.stateT) / 0.3) : u.wind ? windFade(game) : 1, true, faceOf(u, dt), { warn: u.state === 'windup' ? warns.get(u.id) : null, fallen: fa ? fa.s : null, eye: eyeOpen(lk) });
               if (game.campaign && game.campaign.duel && game.campaign.duel.id === u.id) { const pe = live.point(lk, 'eye');   // his brow eye in world units, for the effects (render-spike's flare)
                 u.eyeAt = pe ? [x + (pe[0] - sx(x)) / z, y + (pe[1] - sy(y)) / (KY * z)] : null;
                 // his chest (KEY_FIGURES anchors 'chest': the peacock's breast, where render-spike's taking binds him), on the unit drawn:
@@ -468,6 +481,8 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
                 const pc = live.point(u.form === 'peacock' && live.figs[lk].F.forms && live.has(live.figs[lk].F.forms.peacock) ? live.figs[lk].F.forms.peacock : lk, 'chest');
                 u.chestAt = pc ? [x + (pc[0] - sx(x)) / z, y + (pc[1] - sy(y)) / (KY * z)] : null;
                 game.campaign.duel.chestAt = u.chestAt; }   // the same on the duel, for the effects through his fall hold (they read the rules' state, not art.duelFallen())
+              // a general's weapon tip (KEY_FIGURES anchors 'tip': 雷震子's club head), in world units, for render-spike's bolt off it; null with no tip
+              if (e.type === P_ALLY) { const pt = live.point(lk, 'tip'); u.tipAt = pt ? [x + (pt[0] - sx(x)) / z, y + (pt[1] - sy(y)) / (KY * z)] : null; }
               if (DC) { const r = DC.kinds['live:' + lk] || (DC.kinds['live:' + lk] = { drawn: 0, generated: 0, tall: 0, standIn: 0 }); r.drawn++; r.generated++;   // live key figures: drawn from their generated parts; tall when the drawn box stands above a shadow
                 if (bx && bx[3] - bx[1] > 24 * z) r.tall++; }
               continue; } }

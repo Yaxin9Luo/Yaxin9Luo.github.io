@@ -322,8 +322,58 @@ export function createSound({context = null, bank: shared = null} = {}) {
     // 思水即水: painted rivers rush across the arena (two waves, as the rows land)
     riversRun: pan => { if (once('yhRiver', .25)) { play('whoosh', undefined, {bus: 'blows', gain: .3, rate: .45, pan}); [220, 185, 150].forEach((f, i) => play('drop', f, {bus: 'blows', gain: .16, at: .05 + i * .07, pan})); play('wind', undefined, {bus: 'blows', gain: .2, rate: .7, pan}); } },
   };
+  /** 纣王's attacks (duel-events.md, 纣王 FINAL). His blade and whip are bronze and iron, low; his foxes come on a demon
+      wind, each with her own blade; the souls of the 虿盆 are thin and cold; in the tower his yang breath climbs A minor. */
+  const SNOW = [83, 81, 79, 77, 76, 74, 72], foxWho = [], FOXES = ['daji', 'ximei', 'wanggui'];      // snow falls down G Mixolydian, B to C
+  const BLOWS_ZW = {
+    // 金背刀「刀擺似飛龍」: a heavy arc and the gold back's ring
+    goldBlade: pan => { if (once('zwBlade', .4)) { play('whoosh', undefined, {bus: 'blows', gain: .3, rate: .45, pan}); play('shing', undefined, {bus: 'blows', gain: .2, rate: .5, at: .06, pan}); play('clash', 560, {bus: 'blows', gain: .32, at: .1, pan}); play('drum', 52, {bus: 'blows', gain: .38, at: .1, pan}); } },
+    // 「喝聲：『著！』」: a shout, two low brass blasts on the great drum
+    unhorsingShout: pan => { if (once('zwShout', .6)) { play('horn', [mf(43), .3, 1.4], {bus: 'blows', gain: .2, pan}); play('horn', [mf(50), .3, 1.3], {bus: 'blows', gain: .14, pan}); play('drum', 52, {bus: 'blows', gain: .4, pan}); play('rumble', undefined, {bus: 'blows', gain: .16, pan}); } },
+    // 竹節鋼鞭: each of the two whips falls with its joints knocking
+    bambooWhip: pan => { if (once('zwWhip', .07)) { play('whip', undefined, {bus: 'blows', gain: .7, rate: .8, pan}); play('wood', 380, {bus: 'blows', gain: .2, at: .03, pan}); play('wood', 300, {bus: 'blows', gain: .16, at: .07, pan}); } },
+    // 托梁換柱: a palace beam brought down (the pillar it leaves stands silent)
+    pillar: pan => { if (once('zwBeam', .4)) { play('wood', 110, {bus: 'blows', gain: .42, pan}); play('drumMass', 40, {bus: 'blows', gain: .45, pan}); play('rumble', undefined, {bus: 'blows', gain: .28, pan}); play('clash', 300, {bus: 'blows', gain: .18, at: .05, pan}); } },
+    // 摘星楼一摔: the thrown guard comes down (his flight is voiced from the warning: see zwThrow)
+    towerThrow: pan => { if (once('zwThrown', .4)) { play('drum', 52, {bus: 'blows', gain: .45, pan}); play('tramp', undefined, {bus: 'blows', gain: .3, rate: .8, pan}); play('clash', 900, {bus: 'blows', gain: .18, at: .02, pan}); play('rumble', undefined, {bus: 'blows', gain: .2, pan}); } },
+    // his foxes ride their lanes on the demon wind, each with the weapon in her painting (her kind from the lane's warning),
+    // placed at her own lane: 妲己 one sword; 胡喜媚 her feather fan's stroke; 王贵人, the 玉石琵琶精, one plucked string,
+    // B5, sharp and cold: the one pitched sound among his blows
+    foxBlades: (pan, e) => { const o = e.order ?? 0; if (!once('zwFox' + o, .3)) return; const who = foxWho[o];
+      play('wind', undefined, {bus: 'blows', gain: .26, rate: 1.5, pan});
+      if (who === 'ximei') { play('whoosh', undefined, {bus: 'blows', gain: .26, rate: .9, pan}); play('paper', undefined, {bus: 'blows', gain: .2, rate: .8, at: .04, pan}); }
+      else if (who === 'wanggui') { play('se', mf(83), {bus: 'blows', gain: .24, pan}); play('harm', mf(95), {bus: 'blows', gain: .05, pan}); }
+      else play('shing', undefined, {bus: 'blows', gain: .24, rate: 1.25, pan}); },
+    // 日月龍鳳旗: the banners sweep across in two ranks: a flap and a drum, the second rank a fourth up
+    dragonBanners: (pan, e) => { if (once('zwBanner' + (e.order ?? 0), .3)) { play('wind', undefined, {bus: 'blows', gain: .3, rate: .7, pan}); play('drum', 70, {bus: 'blows', gain: .34, pan}); play('harm', mf(e.order ? 67 : 62), {bus: 'blows', gain: .1, pan}); } },
+    // 「如雪片」: seven lanes of blade-light, each a step lower, like snow coming down
+    snowBlades: (pan, e) => { const o = Math.min(6, e.order ?? 0); if (once('zwSnow' + o, .3)) { play('chime', mf(SNOW[o]), {bus: 'blows', gain: .16, pan}); play('shing', undefined, {bus: 'blows', gain: .16, rate: 1.5, pan}); } },
+    // he cuts outward through the ring of riders: hooves and a blade on each band, each band a little higher
+    ringOfRiders: (pan, e) => { const o = Math.min(3, e.order ?? 0); if (once('zwRing' + o, .3)) { play('gallop', undefined, {bus: 'blows', gain: .36, rate: 1.1, pan, len: .4}); play('clash', [500, 600, 700, 800][o], {bus: 'blows', gain: .42, pan}); } },
+    // a wronged soul rises at the arena's edge (each 0.15 s after the last): thin and cold
+    wrongedSouls: pan => { if (once('zwSoul', .1)) play('soul', undefined, {bus: 'blows', gain: .1, rate: vary(1, .08), pan}); },
+    // 陽氣沖出: band after band of yang light, climbing A C E A; the first on a low bronze
+    yangQi: (pan, e) => { const o = Math.min(3, e.order ?? 0); if (!once('zwYang' + o, .3)) return; if (!o) { play('bellDark', mf(45), {bus: 'blows', gain: .2, pan}); play('drumMass', 40, {bus: 'blows', gain: .28, pan}); }
+      play('harm', mf([57, 60, 64, 69][o]), {bus: 'blows', gain: .08, pan, bend: 1}); play('whoosh', undefined, {bus: 'blows', gain: .12, rate: .5, pan}); },
+    // the tower burning: rows of fire, burning beams and embers
+    towerFire: pan => { if (once('zwFire', .3)) { play('fireBig', undefined, {bus: 'blows', gain: .28, pan}); play('tear', undefined, {bus: 'blows', gain: .14, rate: .7, pan}); play('drum', 60, {bus: 'blows', gain: .34, pan}); } },
+  };
+  /** 纣王's warnings that are voiced from the warning itself: 一刀抵三 (a guard: no land, the three weapons ring off his
+      blade as it closes) and the guard he hurls (seized and flung in an arc from where he stands, landing at `time`). */
+  const zwWarn = (e, hero) => {
+    const at = Math.max(0, e.time || 0);
+    if (e.kind === 'holdThree') { if (once('zwHold', 1)) [[700, 0], [900, .12], [1150, .24]].forEach(([f, d]) => play('clash', f, {bus: 'blows', gain: .5, at: at + d})); return; }
+    if (e.kind === 'towerThrow') { if (!once('zwThrow', .5)) return; const x = e.fromX ?? e.x, pan = hero && x != null ? clamp((x - hero.x) / 420, -1, 1) * .7 : 0;
+      play('groan', undefined, {bus: 'blows', gain: .14, rate: 1.4, pan, at: Math.max(0, at - .9)}); play('whoosh', undefined, {bus: 'blows', gain: .26, rate: .55, pan, at: Math.max(0, at - .5)}); return; }
+    if (e.kind === 'foxBlades') foxWho[e.order ?? 0] = e.who;
+  };
+  /** A soul clings to him (he slows): a soul sinking and a low bending tone. A soul scattered by his yang breath: a flick of light. */
+  const soulCling = pan => { if (once('zwCling', .3)) { play('soul', undefined, {bus: 'blows', gain: .2, rate: .7, pan}); play('harm', mf(52), {bus: 'blows', gain: .12, pan, bend: -3}); play('drumSoft', 70, {bus: 'blows', gain: .2, pan}); } };
+  const soulGone = pan => { if (once('zwGone', .08)) { play('harm', mf(76), {bus: 'blows', gain: .1, pan, bend: 3}); play('whoosh', undefined, {bus: 'blows', gain: .1, rate: 1.6, pan}); } };
+  /** A soul's cold, every 0.5 s while the hero stands in it: a thin falling tone, no duck (like a hill's burn). */
+  const soulSting = () => { if (once('soulSting', .45)) { play('harm', mf(76), {gain: .14, bus: 'alert', bend: -4}); play('drumSoft', 70, {gain: .18, bus: 'alert'}); } };
   /** Whose attacks are whose: each duel's memory set carries only its own boss's. */
-  const BLOWS_BY = {wenzhong: BLOWS_WZ, kongxuan: BLOWS_KX, yuanhong: BLOWS_YH}, BLOWS = Object.assign({}, ...Object.values(BLOWS_BY));
+  const BLOWS_BY = {wenzhong: BLOWS_WZ, kongxuan: BLOWS_KX, yuanhong: BLOWS_YH, zhouwang: BLOWS_ZW}, BLOWS = Object.assign({}, ...Object.values(BLOWS_BY));
   /** A shot swallowed (孔宣's red light, or 混元伞): a small dark gulp, at most eight a second. */
   const gulp = pan => { if (once('gulp', .12)) { play('drop', 180, {bus: 'blows', gain: .2, rate: vary(1, .1), pan}); play('thup', undefined, {gain: .1, rate: .6, pan}); } };
 
@@ -368,11 +418,12 @@ export function createSound({context = null, bank: shared = null} = {}) {
       try {
         if (duel) {
           const mine = part === 'all' ? BLOWS : BLOWS_BY[part] || {};
-          for (const id in mine) for (const shape of ['wall', 'circle']) for (const order of [0, 1, 2, 3, 4]) { step(); riders.length = 0; riders.push('dengzhong'); blowAt.clear(); mine[id](0, {shape, order}); }
+          for (const id in mine) for (const shape of ['wall', 'circle']) for (const order of [0, 1, 2, 3, 4, 5, 6]) { step(); riders.length = 0; riders.push('dengzhong'); blowAt.clear(); mine[id](0, {shape, order}); }
           for (const id in CHARGES) if (part === 'all' || CHARGE_OF[id] === part) { step(); blowAt.clear(); CHARGES[id](0, 0); }
           if (mine.fourGenerals) for (const w of ['xinhuan', 'zhangjie', 'taorong']) { step(); riders.length = 0; riders.push(w); mine.fourGenerals(0, {}); }
           if (part === 'all' || part === 'wenzhong') { step(); api.fallPillars(); }
           if (part === 'all' || part === 'yuanhong') { for (let k = 0; k < 4; k++) { step(); blowAt.set('yhHillCast', fakeT); hillK = k; BLOWS_YH.mountainsRise(0); } for (const who of ['', 'ape', 'ape']) { step(); apeAt = -9; apeN = who ? 1 : 0; apeStrike({who, fromX: 0, x: 0, time: 0}, null); } step(); apeN = 2; apeStrike({who: 'ape', time: 0}, null); }
+          if (part === 'all' || part === 'zhouwang') { for (const kind of ['holdThree', 'towerThrow']) { step(); blowAt.clear(); zwWarn({kind, time: 1}, null); } for (const who of FOXES) { step(); blowAt.clear(); foxWho[0] = who; BLOWS_ZW.foxBlades(0, {order: 0}); } foxWho.length = 0; for (const c of [soulCling, soulGone, soulSting, () => api.towerFall()]) { step(); c(0); } }
         }
         music.wanted(part === 'all' ? 'all' : field ? 'field' : part);
         if (!field) return list;
@@ -406,7 +457,7 @@ export function createSound({context = null, bank: shared = null} = {}) {
       switch (e.type) {
         case 'kill': if (alive()) { const t = now(); kills = kills * Math.exp(-(t - killsAt) * .5) + 1; killsAt = t; } if (live.delete(e.id)) setBoss(); return;      // a boss killed outside the campaign's rules sends no bossDown
         case 'spoilStrike': api.spoilStrike(e.id, pan); return;
-        case 'warn': if (e.kind === 'fourGenerals' && e.who) { riders.push(e.who); if (riders.length > 8) riders.shift(); } if (CHARGES[e.kind]) CHARGES[e.kind](pan, Math.max(0, e.time || 0)); if (e.kind === 'apeShadows') apeStrike(e, hero); return;
+        case 'warn': if (e.kind === 'fourGenerals' && e.who) { riders.push(e.who); if (riders.length > 8) riders.shift(); } if (CHARGES[e.kind]) CHARGES[e.kind](pan, Math.max(0, e.time || 0)); if (e.kind === 'apeShadows') apeStrike(e, hero); if (e.by === 'zhouwang') zwWarn(e, hero); return;
         case 'bleed': case 'held': case 'soulLost': case 'glare': case 'dazzle': case 'lightTaken': case 'cured': case 'freed': api.afflict(e.type); return;
         case 'lightReturned': api.lightReturned(); return;
         case 'stretch': stretchNo = e.index || 0; stretchCall(stretchNo); if (STRETCH_DUEL[stretchNo]) api.prepareDuel(STRETCH_DUEL[stretchNo]); return;
@@ -431,7 +482,10 @@ export function createSound({context = null, bank: shared = null} = {}) {
         case 'rout': api.rout(); return;
         // a stage-final boss's duel (duel-events.md): his theme, phases 0..2 here as 1..3; his fall
         case 'duelBegin': duelKind = e.kind; bank.hold = true; api.prepareDuel(e.kind); api.duel(e.kind); return;
-        case 'duelPhase': api.duelPhase((e.phase || 0) + 1); return;
+        case 'duelPhase': api.duelPhase(e.last ? 4 : (e.phase || 0) + 1); return;      // 纣王's last beat at 10% (`last`): his fourth loop
+        case 'towerFall': api.towerFall(pan); return;
+        case 'soulCling': soulCling(pan); return;
+        case 'soulGone': soulGone(pan); return;
         case 'duelFall': api.duelEnd(); if (duelKind === 'wenzhong') api.fallPillars(); return;      // 绝龙岭 is his alone
         case 'duelEnd': { bank.hold = false; const k = e.kind || duelKind; if (NEXT_DUEL[k]) api.prepareDuel(NEXT_DUEL[k]); api.freeDuel(k); return; }
         case 'land': if (e.side === 'shang' && e.id && BLOWS[e.id]) BLOWS[e.id](pan, e); return;
@@ -576,6 +630,16 @@ export function createSound({context = null, bank: shared = null} = {}) {
     /** He gets there first: a short mocking chatter and a horn bent up, nothing more. */
     peachTaunt(pan = 0) { for (let i = 0; i < 5; i++) play('wood', [520, 640, 560, 700, 600][i], {gain: .16, at: i * .06, pan}); play('horn', [mf(52), .5, .9], {gain: .14, at: .3, pan, bend: 4}); },
     /** His fall (绝龙岭): his qilin collapses at 0.7 s; 云中子's fire pillars rise round him one by one and close on him; his soul goes up. */
+    /** 摘星楼塌倒，如天崩地裂 (towerFall, 3.5 s into his fall): the great beams give one after another, the bronze and the
+        massed drums, the tower's fire roaring up, the ground shaking a long while. */
+    towerFall(pan = 0) {
+      duck(6, 1.2, 1.2);
+      play('clash', 250, {gain: .32, pan, bus: 'moment'}); play('drumMass', 36, {gain: .7, bus: 'moment'}); play('nao', 46, {gain: .4, bus: 'moment'});
+      [140, 110, 90, 72].forEach((f, i) => play('wood', f, {gain: .36 - i * .04, at: .12 + i * .17, pan: pan + (i % 2 ? .2 : -.2), bus: 'moment'}));
+      play('rumble', undefined, {gain: .45, bus: 'moment'}); play('rumble', undefined, {gain: .35, rate: .7, at: .5, bus: 'moment'});
+      play('fireBig', undefined, {gain: .32, at: .2, pan, bus: 'moment'}); play('pillar', undefined, {gain: .3, at: .3, pan, bus: 'moment'});
+      play('drumMass', 40, {gain: .5, at: .9, bus: 'moment'});
+    },
     fallPillars() {
       // 0.7 s in, the 墨麒麟 goes down under him: a heavy body on the ground, a skid of dust
       play('drum', 52, {gain: .5, at: .7, bus: 'moment'}); play('drumSoft', 70, {gain: .35, at: .74, bus: 'moment'}); play('rumble', undefined, {gain: .3, at: .7, bus: 'moment'}); play('whoosh', undefined, {gain: .16, rate: .45, at: .75, bus: 'moment'});
@@ -646,6 +710,7 @@ export function createSound({context = null, bank: shared = null} = {}) {
     /** A telegraph on the ground: two hard knocks of wood, high, where nothing else in the mix sits. */
     warn() { if (!alive() || now() - warnAt < .33) return; const c = takeCur(e => e.type === 'warn'), pan = c ? c.pan * .6 : 0; warnAt = now(); duckDuel(12, .28, .35); if (buses) duckBus('blows', BLOWS_GAIN, 14, .28, .35); for (const at of [0, .11]) play('wood', 1400, {gain: .9, at, pan, bus: 'alert'}); },
     hurt() {
+      if (takeCur(e => e.type === 'hurt' && e.pattern === 'wrongedSouls')) { soulSting(); return; }      // a soul's cold, every 0.5 s: no duck
       if (takeCur(e => e.type === 'hurt' && e.pattern === 'hill')) { if (once('hillBurn', .45)) { play('tear', undefined, {gain: .14, rate: .7, bus: 'alert'}); play('drumSoft', 70, {gain: .22, bus: 'alert'}); } return; }      // a hill's ground, every 0.5 s: a short burn, no duck
       duck(6, .25, .4); duckCasts(5, .25, .35); duckDuel(14, .28, .45); if (buses) duckBus('blows', BLOWS_GAIN, 8, .25, .35);      // in a duel, a hit stops the theme for a breath
       const k = music && music.duelState ? 1.4 : 1;      // in a duel the theme is fuller: a hit lands about 3 dB harder

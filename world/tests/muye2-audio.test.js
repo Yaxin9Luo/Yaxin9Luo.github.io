@@ -186,12 +186,37 @@ test('every duel theme runs entrance → phases → fall from its events', () =>
   }
 });
 
-test('纣王\'s victory waits for his fall to play out', () => {
+test('纣王\'s victory waits for his fall to play out (held 6 s), and no field cue comes back after it', () => {
   const {S, ctx} = sound();
-  S.event({type: 'duelBegin', id: 1, kind: 'zhouwang'}); S.event({type: 'duelFall', id: 1}); ctx.endAll();
-  const before = ctx.started.length; S.won();
+  S.event({type: 'stretch', index: 3}); S.event({type: 'duelBegin', id: 1, kind: 'zhouwang'}); S.event({type: 'duelFall', id: 1, how: 'tower', hold: 6});
+  assert.equal(S.music.cue, null, 'nothing resumes under his fall: his fall ends the run');
+  ctx.endAll(); const before = ctx.started.length; S.won();
   const first = Math.min(...ctx.started.slice(before));
-  assert.ok(first >= ctx.currentTime + 10.5, `the victory starts ${(first - ctx.currentTime).toFixed(1)} s after his fall began`);
+  assert.ok(first >= ctx.currentTime + 5.9 && first <= ctx.currentTime + 6.3, `the victory starts ${(first - ctx.currentTime).toFixed(1)} s after his fall began`);
+});
+
+test('纣王 as the contract has it: the last beat, his attacks, the souls, the tower', () => {
+  const {S, ctx} = sound(), M = S.music, hero = {x: 0, y: 0};
+  S.event({type: 'duelBegin', id: 1, kind: 'zhouwang'});
+  S.event({type: 'duelPhase', id: 1, phase: 1}); S.event({type: 'duelPhase', id: 1, phase: 2}); assert.equal(M.cue, 'zhouwang3');
+  S.event({type: 'duelPhase', id: 1, phase: 2, last: true, hold: 3.5}); assert.equal(M.cue, 'zhouwang4', 'the last beat at 10% brings his fourth loop');
+  const n = () => ctx.started.length, sounds = f => { ctx.currentTime += 5; ctx.endAll(); const k = n(); f(); return n() - k; };
+  for (const id of ['goldBlade', 'unhorsingShout', 'bambooWhip', 'pillar', 'towerThrow', 'dragonBanners', 'snowBlades', 'ringOfRiders', 'wrongedSouls', 'yangQi', 'towerFire'])
+    assert.ok(sounds(() => S.event({type: 'land', id, side: 'shang', x: 100, y: 0, order: 0}, hero)) > 0, id + ' is voiced');
+  assert.ok(sounds(() => S.event({type: 'warn', kind: 'holdThree', shape: 'guard', by: 'zhouwang', time: .6, x: 0, y: 0}, hero)) === 3, '一刀抵三: three weapons ring off the blade');
+  assert.ok(sounds(() => S.event({type: 'warn', kind: 'towerThrow', by: 'zhouwang', who: 'yulin', fromX: -200, fromY: 0, time: 1.3, x: 100, y: 0}, hero)) === 2, 'the thrown guard flies from where he stands');
+  // each fox her own blade: the lane's land is told by the warning's order
+  ctx.currentTime += 5; ctx.endAll();
+  for (const [o, who] of ['daji', 'ximei', 'wanggui'].entries()) S.event({type: 'warn', kind: 'foxBlades', by: 'zhouwang', who, unit: 9 + o, order: o, time: 1.1, x: 0, y: 0}, hero);
+  const k0 = n(); for (const o of [0, 1, 2]) S.event({type: 'land', id: 'foxBlades', side: 'shang', order: o, x: 0, y: 0}, hero);
+  assert.equal(n() - k0, 3 + 1 + 2 + 2, 'three lanes, each on the wind: 妲己 one sword, 胡喜媚 her fan\'s stroke (two layers), 王贵人 one 琵琶 string (with its overtone)');
+  assert.ok(sounds(() => S.event({type: 'soulCling', id: 1, x: 0, y: 0, time: 1.2, slow: .5}, hero)) > 0, 'a soul clings to him');
+  assert.ok(sounds(() => S.event({type: 'soulGone', x: 0, y: 0, by: 'yangQi'}, hero)) > 0, 'a soul is scattered');
+  // a soul's cold is a short sting with no duck: the duel's theme is not stepped back
+  ctx.currentTime += 5; ctx.endAll(); S.event({type: 'hurt', pattern: 'wrongedSouls', x: 0, y: 0}, hero); const k1 = n(); S.hurt(); assert.ok(n() - k1 >= 1 && n() - k1 <= 2, 'the sting');
+  S.event({type: 'duelFall', id: 1, how: 'tower', hold: 6});
+  assert.ok(sounds(() => S.event({type: 'towerFall', id: 1, x: 0, y: 0, hold: 2.5}, hero)) >= 10, 'the tower falls');
+  S.event({type: 'duelEnd', id: 1}); assert.equal(M.duelState, null);
 });
 
 test('纣王\'s set is asked for as 袁洪\'s duel ends; sounds the two share are not freed', () => {

@@ -202,7 +202,7 @@ export function createMusic(E) {
       const ctx = E.ctx, D = DUELS[duelId]; if (!ctx || !D) return;
       cue = null; next = null; duelId = null; duelPh = 0;
       const t0 = ctx.currentTime + .05; holdUntil = t0 + D.fall(MD, t0);
-      const resume = after; after = null; if (resume) api.play(resume);
+      const resume = D.ends ? null : after; after = null; if (resume) api.play(resume);      // 纣王's fall ends the run: only the victory follows
     },
     set silent(v) { silent = !!v; },
     get duelState() { return duelId ? {id: duelId, phase: duelPh} : null; },

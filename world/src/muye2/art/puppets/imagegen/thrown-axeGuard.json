@@ -1,0 +1,13 @@
+{
+ "kind": "axeGuard",
+ "k": 3,
+ "pivot": [
+  132,
+  143
+ ],
+ "size": [
+  84.3,
+  92.7
+ ],
+ "note": "thrown.mjs: the guard in his flung pose, facing right; turn it about pivot along the arc"
+}

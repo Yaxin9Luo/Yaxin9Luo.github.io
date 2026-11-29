@@ -83,7 +83,7 @@ const COPY = {
     lastGuard: 'The last guard has fallen', lastGuardSub: (names, n) => n > 2 ? `only King Zhou and ${n} of his own are left` : names ? `only King Zhou and ${names} are left` : 'only King Zhou is left', zhouEnd: 'King Zhou withdraws into the Star-Plucking Tower as it burns',
     duelKicker: 'DUEL', duelPhase: n => `Phase ${['one', 'two', 'three', 'four'][n] || n + 1}`, poise: 'Poise', poiseBroken: 'Staggered', poiseBraced: 'Unmoved', shrug: 'Shrugs it off',
     // what afflicts the hero (SPEC-CAMPAIGN 1.11): one chip each by the health bar
-    spoilKicker: from => `Spoil · taken from ${from}`, spoilHeal: 'Whole again: your health is full', spoilPayoff: 'His chest holds a sure payoff', spoilFrom: from => `taken from ${from}`, spoilsEnd: 'Spoils', noSpoils: 'No boss fell to you, so no spoil.',
+    spoilKicker: from => `Spoil · taken from ${from}`, spoilHeal: 'Whole again: your health is full', spoilPayoff: 'His chest holds a sure payoff', spoilFrom: from => `taken from ${from}`, spoilsEnd: 'Spoils', noSpoils: 'No boss fell to you, so no spoil.', noSpoilsTaken: 'No spoil was taken.', zhouTower: 'King Zhou burned himself in the Star-Plucking Tower', zhouNoSpoil: 'King Zhou left no spoil: he burned with his tower',
     reachNear: words => `Close: ${words}`, reachFar: px => `Shoots ${px} px`, reachTip: 'reach', mounts: r => r < .9 ? 'under a mount\'s length' : r < 1.1 ? 'a mount\'s length' : r < 1.35 ? 'a little over a mount\'s length' : r < 1.65 ? 'a mount and a half' : `${(Math.round(r * 2) / 2)} mounts' length`,
     afflict: {afoot: ['Unhorsed', 'no spring'], held: ['Held', 'cannot move'], bleed: ['Bleeding', 'ride over an antidote'], dizzy: ['Soul lost', 'no spring'], dazzled: ['Dazzled', 'warnings hard to see'], weak: ['Plague ground', 'treasures weaker']},
     weakBy: n => `treasures ${n}% weaker`, bleedBy: n => `${n}/s · find an antidote`,
@@ -91,6 +91,8 @@ const COPY = {
     lightBroken: 'his light breaks: all you lost comes back', bossTaken: name => `${name} is bound and taken away by Zhunti`, bossBound: name => `${name} is bound by the demon-binding rope, and Lu Ya's flying knife takes his head`,
     peach: 'A peach of immortality', peachSub: 'reach it before him and he staggers', peachHero: 'You take the peach', peachHeroSub: 'he staggers', peachHis: name => `${name} takes the peach`,
     redSwallow: 'The red light swallows', redSwallowSub: 'shots and treasures that fly into it are lost: strike from outside it',
+    lastStand: name => `${name}'s strength fails him`, lastStandSub: 'slower now, but he strikes sooner, and more souls rise',
+    souls: 'The wronged souls of the Serpent Pit', soulsSub: 'they hurt you, not him: lead him into one and it clings, slowing him', soulCling: 'A soul clings to him', soulClingSub: 'he is slowed',
     lightTaken: el => `Kong Xuan's light takes your ${el} treasures`, lightBack: el => `Your ${el} treasures return`, takenFor: n => `taken by Kong Xuan's light, back in ${n} s`,
     bleedCut: 'The blood-dissolving blade: you bleed', bleedHint: 'ride over an antidote',  bleedWhere: n => `ride over one of the ${n} antidotes: the jade arrows lead to them`, cured: 'The bleeding stops', soulLost: 'The yellow breath: souls lost', glare: 'The golden crown blazes: warnings are hard to see',
     stone: name => `${name} turns to stone`, wind: name => `${name} turns to a clear wind`, burrow: name => `${name} goes under the earth`, dazzle: 'Sun needles: you are dazzled', antidote: 'Antidote',
@@ -144,7 +146,7 @@ const COPY = {
     hostReserve: '后队出城', hostReservePhase: n => `纣王力竭，再出 ${n} 人护驾`, hostReserveBroken: n => `前队尽没，最后 ${n} 人出城`,
     lastGuard: '御林军尽没', lastGuardSub: (names, n) => n > 2 ? `只剩纣王与${'一二三四五六七八九'[n - 1] || n}员随驾` : names ? `只剩纣王与${names}` : '只剩纣王一人', zhouEnd: '纣王退入摘星楼，楼火冲天',
     duelKicker: '单挑', duelPhase: n => `第${'一二三四'[n] || n + 1}相`, poise: '势', poiseBroken: '破势', poiseBraced: '不动', shrug: '不受控',
-    spoilKicker: from => `战利品 · 得自${from}`, spoilHeal: '气血全复', spoilPayoff: '他的宝箱必出一件大成', spoilFrom: from => `得自${from}`, spoilsEnd: '战利品', noSpoils: '没有斩下 Boss，没有战利品。',
+    spoilKicker: from => `战利品 · 得自${from}`, spoilHeal: '气血全复', spoilPayoff: '他的宝箱必出一件大成', spoilFrom: from => `得自${from}`, spoilsEnd: '战利品', noSpoils: '没有斩下 Boss，没有战利品。', noSpoilsTaken: '没有取得战利品。', zhouTower: '纣王自焚于摘星楼', zhouNoSpoil: '纣王与摘星楼同焚，未留战利品。',
     reachNear: words => `近身 · ${words}`, reachFar: px => `远射 · ${px} 像素`, reachTip: '攻击距离', mounts: r => r < .9 ? '不到一马身' : r < 1.1 ? '一马身' : r < 1.35 ? '一马身多' : r < 1.65 ? '一个半马身' : `${Math.round(r * 2) / 2} 马身`,
     afflict: {afoot: ['落马', '不能腾跃'], held: ['被擒', '不能移动'], bleed: ['失血', '骑过解药'], dizzy: ['失魂', '不能腾跃'], dazzled: ['目眩', '预警难辨'], weak: ['瘟疫', '法宝减弱']},
     weakBy: n => `法宝减弱 ${n}%`, bleedBy: n => `${n}/秒 · 寻解药`,
@@ -152,6 +154,8 @@ const COPY = {
     lightBroken: '神光已破，收去的法宝尽归', bossTaken: name => `${name}被准提道人收去`, bossBound: name => `${name}被缚妖索缚住，陆压飞刀斩之`,
     peach: '仙桃现世', peachSub: '抢在他之前取得，他便踉跄', peachHero: '抢得仙桃', peachHeroSub: '他一时踉跄', peachHis: name => `${name}抢得仙桃`,
     redSwallow: '红光吞宝', redSwallowSub: '射入红光的箭与法宝都被吞去：从光外打他',
+    lastStand: name => `${name}气力难撑`, lastStandSub: '他步子慢了，出手却更快，冤魂也更多',
+    souls: '虿盆冤魂', soulsSub: '冤魂只伤你，不伤他：引他入魂，魂附其身，他便步缓', soulCling: '冤魂缠身', soulClingSub: '他步履迟缓',
     lightTaken: el => `五色神光收去${el}系法宝`, lightBack: el => `${el}系法宝归来`, takenFor: n => `被孔宣的五色神光收去，${n} 秒后归还`,
     bleedCut: '化血神刀：血流不止', bleedHint: '骑过解药即止', bleedWhere: n => `骑过${n}剂解药之一即止，青玉箭头指路`, cured: '血已止住', soulLost: '黄气喷出：兵将失魂', glare: '金霞冠放光：预警难辨',
     stone: name => `${name}化为顽石`, wind: name => `${name}化清风而去`, burrow: name => `${name}遁入地下`, dazzle: '太阳神针：双目难睁', antidote: '解药',
@@ -216,7 +220,7 @@ const bars = createBars({canvas: $('marks'), top: $('bossbar')});
 let timeline = null, camp = null, cp = null;
 const fullRun = !params.has('m1');
 // what this run did that the end sheet tells: bosses down, codex pages opened, the furthest time
-const runLog = {down: [], spoils: [], fresh: [], merit: null, meritParts: null, tierOpened: null};
+const runLog = {down: [], spoils: [], fresh: [], merit: null, meritParts: null, tierOpened: null, lastEnd: null};      // lastEnd: the last duel's end, {kind, how}
 const keys = new Set(), edge = {dash: false, pick: null, reroll: false, banish: null};
 const lastAxis = {x: 0, y: 0};
 const bench = params.has('bench');
@@ -448,8 +452,10 @@ function arrival(e, last) {
     (a stretch, a march, a boss's arrival, the guard). One at a time; a newer one replaces it. */
 let heraldUntil = 0;
 /** The words of a boss's phase where the design names them (SPEC-CAMPAIGN 1.4a); none otherwise. */
-const PHASE_WORDS = {yuanhong: [{zh: '梅山', en: 'Meishan'}, {zh: '八九玄功', en: 'The Eight-Nine Arts'}, {zh: '山河社稷图', en: 'The Scroll of Mountains and Rivers'}], kongxuan: [{zh: '金鸡岭', en: 'The Golden Rooster Ridge'}, {zh: '五色神光', en: 'The Five-coloured Light'}, {zh: '孔雀现形', en: 'The Peacock Revealed'}], wenzhong: [{zh: '太师出征', en: 'The Grand Preceptor Rides Out'}, {zh: '雷部', en: 'The Thunder Ministry'}, {zh: '绝龙岭', en: 'The Dragon-ending Ridge'}], zhouwang: [{zh: '午门亲征', en: 'He rides out of the Meridian Gate'}, {zh: '困在垓心', en: 'Hemmed in at the heart of the ring'}, {zh: '气力难撑', en: 'His strength fails him'}]};
-const phaseWords = (kind, n) => { const w = PHASE_WORDS[kind] && PHASE_WORDS[kind][n]; return w ? w[lang] : ''; };
+const PHASE_WORDS = {yuanhong: [{zh: '梅山', en: 'Meishan'}, {zh: '八九玄功', en: 'The Eight-Nine Arts'}, {zh: '山河社稷图', en: 'The Scroll of Mountains and Rivers'}], kongxuan: [{zh: '金鸡岭', en: 'The Golden Rooster Ridge'}, {zh: '五色神光', en: 'The Five-coloured Light'}, {zh: '孔雀现形', en: 'The Peacock Revealed'}], wenzhong: [{zh: '太师出征', en: 'The Grand Preceptor Rides Out'}, {zh: '雷部', en: 'The Thunder Ministry'}, {zh: '绝龙岭', en: 'The Dragon-ending Ridge'}], zhouwang: [{zh: '午门', en: 'The Meridian Gate'}, {zh: '垓心', en: 'Hemmed In'}, {zh: '摘星楼', en: 'The Star-Plucking Tower'}]};
+/** A duel's last beat (`duelPhase`/`arena` with `last: true`; 纣王 at 10%): the words his bar's phase takes then. */
+const LAST_WORDS = {zhouwang: {zh: '气力难撑', en: 'His Strength Fails'}};
+const phaseWords = (kind, n, last = false) => { const w = (last && LAST_WORDS[kind]) || (PHASE_WORDS[kind] && PHASE_WORDS[kind][n]); return w ? w[lang] : ''; };
 const heralds = [];
 /** Several great moments can come in one step (纣王 arrives as the guard changes; a boss arrives as a stretch begins):
     each herald has its own 3 s, in turn, a boss's arrival first. */
@@ -512,7 +518,7 @@ function bossDown(e) {
   for (let i = banners.length - 1; i >= 0; i--) if (banners[i].of === e.id) banners.splice(i, 1);      // his phase or rage, still waiting, is no news now
   const tier = e.tier || '', n = nameOf(sim, e.kind, lang);
   runLog.down.push({kind: e.kind, tier, t: game.t});
-  if (tier === 'final') herald(t.finalKicker, n.name, t.zhouEnd, 'final');
+  if (tier === 'final') { if (!(e.id === duelPage.endId && duelPage.endHow === 'tower')) herald(t.finalKicker, n.name, t.zhouEnd, 'final'); }      // his duel's tower end is watched in silence, and the run ends as it falls: the end sheet says it
   else if (tier === 'big') banner((e.id === duelPage.endId && ENDS[duelPage.endHow] ? ENDS[duelPage.endHow].say() : t.bossDown)(n.name), false, '', true);      // 孔宣 is taken away, 袁洪 bound and beheaded: not simply killed
   else if (tier === 'small') banner(t.smallDown(n.name), false, '', true);
 }
@@ -536,7 +542,7 @@ function cardBeat(moment) {
     and text in that frame). Filled again only if the kind or the language changed. */
 let cardFor = '';
 /** A duel's end as the rules send it (`duelFall.how`): the stamp across his bar and the words of his down banner. */
-const ENDS = {fall: {stamp: '败', say: () => t.bossDown}, taken: {stamp: '收', say: () => t.bossTaken}, bound: {stamp: '缚', say: () => t.bossBound}};
+const ENDS = {fall: {stamp: '败', say: () => t.bossDown}, taken: {stamp: '收', say: () => t.bossTaken}, bound: {stamp: '缚', say: () => t.bossBound}, tower: {stamp: '焚', say: () => t.bossDown}};      // 纣王's (tower): his down is the final herald, 「纣王退入摘星楼」
 function fillCard(kind) {
   const c = $('duelcard'); if (!c || !kind) return;
   const stretch = game && game.campaign ? game.campaign.stretch : cp ? cp.stretch : 0, key = `${kind}|${lang}|${stretch}`;
@@ -595,7 +601,7 @@ function duelHud(playing) {
   bb.classList.toggle('duel', on);
   // the phase, at the bar's right
   const ph = bb.querySelector('.bphase');
-  if (ph) { const k = on ? `${lang}|${duelPage.kind}|${duelPage.phase}` : ''; if (k !== duelPage.key) { duelPage.key = k; ph.innerHTML = on ? `<b>${esc(t.duelPhase(duelPage.phase))}</b>${esc(phaseWords(duelPage.kind, duelPage.phase))}<i>${duelPage.phase + 1} / 3</i>` : ''; if (duelPage.turn) { duelPage.turn = false; ph.classList.remove('turn'); void ph.offsetWidth; ph.classList.add('turn'); } } }
+  if (ph) { const k = on ? `${lang}|${duelPage.kind}|${duelPage.phase}|${duelPage.last ? 1 : 0}` : ''; if (k !== duelPage.key) { duelPage.key = k; ph.innerHTML = on ? `<b>${esc(t.duelPhase(duelPage.phase))}</b>${esc(phaseWords(duelPage.kind, duelPage.phase, duelPage.last))}<i>${duelPage.phase + 1} / 3</i>` : ''; if (duelPage.turn) { duelPage.turn = false; ph.classList.remove('turn'); void ph.offsetWidth; ph.classList.add('turn'); } } }
   // poise: filling bronze; cinnabar and full while he staggers; gold hatching, draining, while control cannot reach him
   const p = bb.querySelector('.poise'), u = playing && barWho > 0 ? game.foes.find(f => f.id === barWho && f.hp > 0 && f.state !== 'dead') : null;
   if (p) {
@@ -649,7 +655,9 @@ function handle(e) {
     case 'encircle': banner(t.encircled, true); audio.encircle(); break;
     case 'peach': if (!duelPage.peachTold) { duelPage.peachTold = true; banner(t.peach, false, t.peachSub, true); } break;      // 袁洪's peach: what to do, the first time
     case 'peachTaken': if (e.by === 'hero') payoff(t.peachHero, t.peachHeroSub); else banner(t.peachHis(nameOf(sim, e.by, lang).name), true); break;
-    case 'warn': audio.warn(); if (e.kind === 'redSwallow' && !duelPage.redTold) { duelPage.redTold = true; banner(t.redSwallow, true, t.redSwallowSub, true); } break;      // 孔宣's red light: said once a duel, the first time (why the shots vanish)
+    case 'warn': audio.warn(); if (e.kind === 'redSwallow' && !duelPage.redTold) { duelPage.redTold = true; banner(t.redSwallow, true, t.redSwallowSub, true); }      // 孔宣's red light: said once a duel, the first time (why the shots vanish)
+      if (e.kind === 'wrongedSouls' && !duelPage.soulsTold) { duelPage.soulsTold = true; banner(t.souls, true, t.soulsSub, true); } break;      // 纣王's souls: what they do and how to use them, the first time
+    case 'soulCling': if (!duelPage.clingTold) { duelPage.clingTold = true; payoff(t.soulCling, t.soulClingSub); } break;      // the first time it works: the player did it
     case 'hurt': {      // the one thing that shakes the view: the push comes from where the blow came
       hurtFlash = 1; audio.hurt();
       const dx = h.x - (e.fromX ?? h.x), dy = h.y - (e.fromY ?? h.y), d = Math.hypot(dx, dy) || 1;
@@ -676,10 +684,11 @@ function handle(e) {
     case 'enrage': banner(t.enraged(nameOf(sim, e.kind, lang).name), true, '', false, false, e.id); audio.encircle(); break;
     case 'bossDown': bossDown(e); break;
     case 'duelBegin': duelBegin(e); break;      // his card, not his herald (the step's events are scanned first: `finale.quiet`)
-    case 'duelPhase': case 'arena': if (e.id === duelPage.id && e.phase !== duelPage.phase) { duelPage.phase = e.phase; duelPage.turn = true; } break;
+    case 'duelPhase': case 'arena': if (e.id === duelPage.id && (e.phase !== duelPage.phase || (e.last && !duelPage.last))) { duelPage.phase = e.phase; duelPage.turn = true;
+      if (e.last) { duelPage.last = true; banner(t.lastStand(nameOf(sim, duelPage.kind, lang).name), true, t.lastStandSub, false, false, e.id); } } break;      // 纣王's last beat at 10%: his bar's words turn, said once
     case 'shrug': if (e.id === barWho) duelPage.shrugUntil = performance.now() + 900; break;
     case 'poiseReady': duelPage.immuneMax = 0; break;
-    case 'duelFall': duelPage.fallId = e.id; { const st = $('bossbar') && $('bossbar').querySelector('.bfallen'); if (st) st.textContent = (ENDS[e.how] || ENDS.fall).stamp; } framing.fall = {x: e.x, y: e.y}; break;
+    case 'duelFall': duelPage.fallId = e.id; { const st = $('bossbar') && $('bossbar').querySelector('.bfallen'); if (st) st.textContent = (ENDS[e.how] || ENDS.fall).stamp; } framing.fall = {x: e.x, y: e.y, how: e.how || 'fall', fz: cam.zoom, lock: null}; break;
     case 'duelEnd': duelEnd(e); break;
     case 'spoil': spoilTaken(e); break;
     // the finale (SPEC-CAMPAIGN 1.16): the last of everything, said and counted so the player sees the host is finite
@@ -724,36 +733,88 @@ const LEAD = 64;      // world px the view runs ahead of a horse at its base spe
     the view (a little of the outside at most where the ring is narrower than the window); the zoom set so the ring fills
     the window's shorter way, and out a step (not below 85% of the window's own) when the two are far apart; the hero always
     well inside. Eased in as the duel begins and out after it ends, on a spring, so it never jumps. */
-const framing = {w: 0, v: 0, z: 0, zv: 0, arena: null, fall: null, k: 0, kv: 0};
-const FALL_RING = 300;      // world px: the widest ring of render-spike's nine pillars round the fallen boss (art/fx/gl/duel.js)
+const framing = {w: 0, v: 0, z: 0, zv: 0, arena: null, fall: null, k: 0, kv: 0, top: 0, tv: 0};
+/** The duel camera's sky strip and whole ring (scenes and the lead; the user's yes, 「可以，下移」, 2026-11-29): a strip kept
+    clear under the bar so the scene's sky band shows above the fight (the gate, the host, the scroll's sky, the tower), 15%
+    of the window's height (90-150 px), and the whole ring, every warning on it, in view below it, on a phone as on a desk.
+    The strip's foot is told to the art each frame (`art.skyFoot`, CSS px from the window's top, eased with the framing,
+    0 out of a duel). `sky: false` is the framing as it was (the bar's foot only, the ring filling the room): on the hook for
+    before-and-after stills. */
+const framingRules = {sky: true};
+const skyStrip = () => framingRules.sky ? clamp(Math.round(.15 * H), 90, 150) : 0;
+/** A staged end is a picture (the lead, 2026-11-29: 纣王 seated in the fire played half under the bar): how far it stands
+    above his feet, in world px drawn upright (not foreshortened); measured, 纣王 seated is about 180 tall, with his crown and
+    the fire round him about 300. */
+const END_UP = {tower: 300, bound: 280, taken: 280, fall: 260}, END_SIDE = 180, END_DOWN = 70;
+/** How far the view comes in on a staged end, against the fight's zoom as he falls (the lead, 2026-11-29: 纣王 seated in the
+    fire was about 200 px among the fire and the squads): the tower 1.5x, bound and taken 1.4x (not smaller than they were); less where the picture or the
+    hero would not fit. */
+const END_IN = {tower: 1.5, bound: 1.4, taken: 1.4, fall: 1};
 function duelFrame(hx, hy, alpha, dt) {
   const d = (mode === 'play' || mode === 'paused') && endAt !== Infinity && game.campaign ? game.campaign.duel : null;
+  // the run won by 纣王's tower: the view stays where his end left it behind the end sheet (the lead, 2026-11-29: it drained
+  // to the day field in one step); the art keeps the arena's last state on `art.heldEnd` (scenes and render-spike)
+  const keep = !d && game && game.phase === 'won' && !!(framing.fall && framing.fall.how === 'tower');
+  try { const he = keep ? 'tower' : null; if (art.heldEnd !== he && (he || art.heldEnd)) art.heldEnd = he; } catch { /* an art with no such field */ }
   if (d) framing.arena = {x: d.x, y: d.y, r: d.r};
-  spring(framing, 'w', 'v', d ? 1 : 0, dt, 2.4);
-  if (!d && framing.w < .002) { framing.w = 0; framing.v = 0; framing.z = 0; framing.arena = null; framing.fall = null; framing.k = framing.kv = 0; cam.zoom = baseZoom; return; }
+  spring(framing, 'w', 'v', d || keep ? 1 : 0, dt, 2.4);
+  if (!d && !keep && framing.w < .002) { framing.w = 0; framing.v = 0; framing.z = 0; framing.arena = null; framing.fall = null; framing.k = framing.kv = framing.kt = 0; framing.top = framing.tv = 0; cam.zoom = baseZoom; if (art.skyFoot) try { art.skyFoot = 0; } catch { /* none */ } return; }
   const A = framing.arena; if (!A) return;
   const u = d ? game.foes.find(f => f.id === d.id && f.state !== 'dead') : null;
   const ux = u ? u.px + (u.x - u.px) * alpha : hx, uy = u ? u.py + (u.y - u.py) * alpha : hy, ky = art.KY || .62, z0 = baseZoom;
   // the ground under the duel's bar is not his: the ring's top rim stands below the bar (the lead, 2026-11-27: the bar,
   // faded over whatever passed under it, was unreadable all fight; now it stays solid and the fight is kept out from under it)
-  const bb = $('bossbar'), top = bb ? Math.min(H * .4, bb.getBoundingClientRect().bottom + 10) : 0, room = H - top;
-  // the zoom: the ring fills the room below the bar the shorter way (out to 85% of the window's own, never nearer than
-  // 1.25 of it), out when the two are far apart
-  const fill = clamp(Math.min(W / (2 * A.r), .97 * room / (2 * A.r * ky)), z0 * .85, z0 * 1.25);
+  // the room's top: the bar's foot (and the strip), on a spring, so it never steps when the bar does (its poise row goes as
+  // he falls: 15 px in a frame)
+  const bb = $('bossbar'), topTo = bb ? Math.min(H * .4, bb.getBoundingClientRect().bottom + 10 + skyStrip()) : 0;
+  if (!framing.top) framing.top = topTo; if (!keep) spring(framing, 'top', 'tv', topTo, dt, 6);      // kept: the strip's line stays where it was (the bar is gone)
+  const top = framing.top, room = H - top;
+  try { art.skyFoot = Math.round(top * framing.w); } catch { /* an art with no such field */ }
+  // the zoom: the ring fills the room below the bar the shorter way (never nearer than 1.25 of the window's own zoom), out
+  // when the two are far apart. The whole ring stays in view, both ways (the user's condition): past the old floor of 85% of
+  // the window's own zoom if it must (at 1440x900 about 0.8 of the old size). A phone (under 720 px wide) keeps that floor
+  // and lets the ring's sides run off (the lead, 2026-11-29: the whole ring across 390 px drew the field at half size over
+  // empty ground); its height still fits below the strip. `sky: false`: as it was
+  const ring = !framingRules.sky ? Infinity : W < 720 ? .97 * room / (2 * A.r * ky) : Math.min(.97 * W / (2 * A.r), .97 * room / (2 * A.r * ky));
+  const fill = Math.min(ring, clamp(Math.min(W / (2 * A.r), .97 * room / (2 * A.r * ky)), z0 * .85, z0 * 1.25));
   const fit = Math.min(Math.abs(ux - hx) > 1 ? .78 * W / Math.abs(ux - hx) : Infinity, Math.abs(uy - hy) > 1 ? .78 * room / (ky * Math.abs(uy - hy)) : Infinity);
   if (!framing.z) framing.z = z0;
-  spring(framing, 'z', 'zv', d ? Math.max(z0 * .85, Math.min(fill, fit)) : z0, dt, 1.8);
-  // his fall (the rules hold it 3 s): the view eases onto where he fell, a small step in, so render-spike's nine pillars
-  // close round the middle of the screen, not at its edge; back to the fight's framing (and then the hero) as it ends
-  spring(framing, 'k', 'kv', d && d.stage === 'fall' && framing.fall ? 1 : 0, dt, 3.2);
-  const zFall = clamp(.9 * W / (2 * FALL_RING), z0 * .85, framing.z * 1.1);
+  spring(framing, 'z', 'zv', d ? Math.max(Math.min(z0 * .85, ring), Math.min(fill, fit)) : z0, dt, 1.8);
+  // his fall (the rules hold it, 3-6 s): his end is the picture. Over about half a second the view puts it whole in the middle
+  // of the room it has: below the bar and the sky strip, right of the build column and its paper (on a phone the column
+  // gives way in a fall, muye.css: the whole width), a step in where it fits. The hero goes toward the edge, never off it:
+  // the view steps out until both fit, and if they cannot, the hero wins. Back to the fight's framing as the fall ends
+  framing.kt = clamp((framing.kt || 0) + ((d && d.stage === 'fall' && framing.fall) || keep ? dt : -dt) / .6, 0, 1);      // 0.6 s in, and as long out; then still
+  framing.k = framing.kt * framing.kt * (3 - 2 * framing.kt);
+  const F = framing.fall, up = F ? END_UP[F.how] || END_UP.fall : 0, bu = W >= 720 ? buildRect() : null;
+  const L = bu ? Math.min(W * .45, bu.right + 40) : 16, R = W - 16, T = top, B = H - 16, hm = 48, hTop = T + 130, hBot = H - 24;
+  const picX = (L + R) / 2, picY = z => T + .42 * (B - T) - (up + END_DOWN) * z / 2 + up * z;      // where his feet stand: the picture's middle a little above the room's
+  // the view for his end is worked out as he falls and then held still (no drift) while the hero stays on the screen; if the
+  // hero would leave it, worked out again and eased to
+  const heroOn = v => { const sx = W / 2 + (hx - v.x) * v.z, sy = .52 * H + (hy - v.y) * ky * v.z; return sx >= hm / 2 && sx <= W - hm / 2 && sy >= hTop - 60 && sy <= hBot + 8; };
+  if (F && (!F.lock || F.lock.W !== W || F.lock.H !== H || (!keep && !heroOn(F.lock)))) {
+    let zf = Math.min((F.fz || framing.z || z0) * (END_IN[F.how] || 1), (R - L) / (2 * END_SIDE), (B - T) / (up + END_DOWN));
+    const dx = hx - F.x, dy = hy - F.y;      // out until the hero is on the screen too
+    if (dx > 1) zf = Math.min(zf, (W - hm - picX) / dx); else if (dx < -1) zf = Math.min(zf, (picX - hm) / -dx);
+    // his feet stand at a + b·z on the screen (picY), the hero at a + (b + ky·dy)·z: kept between hTop and hBot
+    const a0 = T + .42 * (B - T), b0 = up - (up + END_DOWN) / 2, bh = b0 + ky * dy;
+    if (bh > 0) zf = Math.min(zf, (hBot - a0) / bh); else if (bh < 0) zf = Math.min(zf, (a0 - hTop) / -bh);
+    zf = Math.max(zf, z0 * .6);
+    let fx = F.x - (picX - W / 2) / zf, fy = F.y - (picY(zf) - .52 * H) / (ky * zf);      // the view that puts his end's picture in its room
+    fx = clamp(fx, hx - (W / 2 - hm) / zf, hx + (W / 2 - hm) / zf);                          // the hero on the screen wins
+    fy = clamp(fy, hy - (hBot - .52 * H) / (ky * zf), hy - (hTop - .52 * H) / (ky * zf));
+    F.lock = {x: fx, y: fy, z: zf, W, H};
+    if (F.cx == null) { F.cx = fx; F.cy = fy; F.cz = zf; F.vx = F.vy = F.vz = 0; }
+  }
+  if (F && F.lock) { spring(F, 'cx', 'vx', F.lock.x, dt, 8); spring(F, 'cy', 'vy', F.lock.y, dt, 8); spring(F, 'cz', 'vz', F.lock.z, dt, 8); }      // (only when it was worked out again: the hero moved)
+  const zFall = F && F.lock ? F.cz : framing.z;
   const z = z0 + (framing.z + (zFall - framing.z) * framing.k - z0) * framing.w;
   // the centre, one axis at a time: toward the midpoint, the ring held in view, the hero kept inside
   const ex = W / 2 / z, eyUp = (.52 * H - top) / (ky * z), eyDown = .48 * H / (ky * z), out = 40;
   // `bound`: a further limit on the centre before the hero's (the boss's head kept below the bar)
   const axis = (mid, c, lo, hi, h, mLo, mHi, bound = Infinity) => {
     let v = mid;
-    if (lo + hi >= 2 * A.r) v = clamp(v, c + A.r - hi, c - A.r + lo);      // the ring fits this way: all of it in view
+    if (lo + hi >= 2 * A.r) { const pad = Math.min(12 / z, (lo + hi - 2 * A.r) / 2); v = clamp(v, c + A.r - hi + pad, c - A.r + lo - pad); }      // the ring fits this way: all of it in view, its rim off the window's edge
     else v = clamp(v, c - A.r + lo - out, c + A.r - hi + out);              // it does not: no more than a little outside
     v = Math.min(v, bound);
     return clamp(v, h - hi + mHi, h + lo - mLo);                            // and the hero well inside: mLo of room above him, mHi below
@@ -763,7 +824,14 @@ function duelFrame(hx, hy, alpha, dt) {
   const HEAD = 215, headBound = u ? uy - (top + HEAD * z - .52 * H) / (ky * z) : Infinity;
   const cy = axis((hy + uy) / 2, A.y, eyUp, eyDown, hy, 200, 70, headBound);       // room above the hero for his figure
   let tx = cx, ty = cy;
-  if (framing.fall && framing.k > .001) { tx += (framing.fall.x - cx) * framing.k; ty += (framing.fall.y - 60 - cy) * framing.k; }      // a little above his feet: his soul rises
+  if (F && F.lock && framing.k > .001) { tx += (F.cx - cx) * framing.k; ty += (F.cy - cy) * framing.k; }
+  // behind 纣王's won sheet (it covers the middle; the edges show): the held view eases a third of the way toward the burning
+  // stump of the 摘星楼 (the scenes' `arenaState().tower`, world px), zoom kept, over 2 s, from when the sheet begins to come
+  // up (the lead, 2026-11-29). Not on a phone, where the sheet covers it all
+  if (keep && F && W >= 720 && endAt === Infinity) {
+    if (F.foot === undefined) { try { const st = art.ground && art.ground.arenaState ? art.ground.arenaState() : null; F.foot = st && st.tower ? st.tower : null; } catch { F.foot = null; } }
+    if (F.foot) { F.drift = Math.min(1, (F.drift || 0) + dt / 2); const e = F.drift * F.drift * (3 - 2 * F.drift); tx += (F.foot.x - F.x) / 3 * e; ty += (F.foot.y - F.y) / 3 * e; }
+  }
   cam.x += (tx - cam.x) * framing.w; cam.y += (ty - cam.y) * framing.w; cam.zoom = z;
 }
 let paperNow = [239, 231, 214];
@@ -891,7 +959,7 @@ function finaleHud(playing) {
   const C = game.campaign || {}, stage = C.stage;
   let kind = '', n = 0, more = 0;
   if (playing && finale.lastWave && stage === 'meishan') { for (const o of game.foes) if (o.lastHost && o.state !== 'dead' && o.hp > 0 && !o.flee) n++; if (n || finale.flagged) { kind = 'common'; finale.flagged = true; } }      // by the rules' flag only: without it, no chip
-  else if (playing && finale.host && (stage === 'sortie' || (stage === 'king' && game.t - finale.lastGuardAt < 4))) {
+  else if (playing && finale.host && !C.duel && (stage === 'sortie' || (stage === 'king' && game.t - finale.lastGuardAt < 4))) {      // in his duel the guard is broken: no count
     kind = 'guard'; for (const o of game.foes) if (o.host && o.state !== 'dead' && o.hp > 0) n++;
     more = C.reserve ? C.reserve.length : 0; n += C.toCome != null ? Math.max(0, C.toCome - more) : (C.issue || []).length;      // `toCome`: still in the gate, the reserve with them
   }
@@ -1084,11 +1152,13 @@ function showEnd() {
   const opened = [pages ? t.newCodex(pages) : '', runLog.tierOpened ? t.newTier(runLog.tierOpened.name[lang] || runLog.tierOpened.name.en) : ''].filter(Boolean);
   const downMarks = runLog.down.filter(d => d.tier && d.tier !== 'elite').map(d => `<span class="dn">${esc(nameOf(sim, d.kind, lang).name)} · ${shortClock(d.t)}</span>`).join('');
   const m1 = won && !fullRun && runLog.down.some(d => d.kind === 'wenzhong');
-  sheet(`<i class="endseal${won ? '' : ' lost'}" aria-hidden="true">${won ? '捷' : '败'}</i><p class="eyebrow">${t.name}</p><h2>${won ? (runLog.down.some(d => d.tier === 'final') ? t.zhouEnd : t.won) : t.lost}</h2>${m1 ? `<p class="note">${t.m1End}</p>` : ''}${testRun ? `<p class="note">${t.testEnd}</p>` : ''}
+  const towerEnd = won && runLog.lastEnd && runLog.lastEnd.how === 'tower';      // 纣王 burned in his tower (the book, ch. 97): no spoil by design
+  const bossFell = runLog.down.some(d => d.tier === 'big' || d.tier === 'final');
+  sheet(`<i class="endseal${won ? '' : ' lost'}" aria-hidden="true">${won ? '捷' : '败'}</i><p class="eyebrow">${t.name}</p><h2>${won ? (towerEnd ? t.zhouTower : runLog.down.some(d => d.tier === 'final') ? t.zhouEnd : t.won) : t.lost}</h2>${m1 ? `<p class="note">${t.m1End}</p>` : ''}${testRun ? `<p class="note">${t.testEnd}</p>` : ''}
     <div class="figures"><div><b>${clock(s.time || game.t)}</b><span>${t.time}</span></div><div><b>${game.hero.level}</b><span>${t.level}</span></div><div><b>${(s.kills || 0).toLocaleString('en-US')}</b><span>${t.kills}</span></div><div class="merit-fig"><b>+${(runLog.meritTotal || 0).toLocaleString('en-US')}</b><span>${t.meritEarned}</span></div></div>
     <div class="end-cols"><section><h3>${t.meritEarned}</h3><ul class="why">${why}<li class="sum"><span>${t.meritTotal}</span><b>${(runLog.meritTotal || 0).toLocaleString('en-US')}</b></li></ul>${runLog.meritStandin ? `<p class="note small">${t.meritStandin}</p>` : ''}</section>
     <section><h3>${t.howFar}</h3><div class="timeline end-line"><div class="tl-track">${timelineHTML(C, lang, {end: s.time || game.t})}</div></div><p class="downs">${downMarks}</p>
-    <h3>${t.spoilsEnd}</h3>${runLog.spoils.length ? `<ul class="spoils-end">${runLog.spoils.map(x => { const r = rowOf('spoil', x.id); return r ? `<li><i class="sign spoil${spoilPic(x.id) ? ' pic' : ''}" aria-hidden="true">${spoilMarkHTML(x.id, esc)}</i><span><b>${esc(r.name[lang] || r.name.en)}</b><em>${esc(t.spoilFrom(nameOf(sim, x.from, lang).name))} · ${shortClock(x.t)}</em></span></li>` : ''; }).join('')}</ul>` : `<p class="opened">${t.noSpoils}</p>`}
+    <h3>${t.spoilsEnd}</h3>${runLog.spoils.length ? `<ul class="spoils-end">${runLog.spoils.map(x => { const r = rowOf('spoil', x.id); return r ? `<li><i class="sign spoil${spoilPic(x.id) ? ' pic' : ''}" aria-hidden="true">${spoilMarkHTML(x.id, esc)}</i><span><b>${esc(r.name[lang] || r.name.en)}</b><em>${esc(t.spoilFrom(nameOf(sim, x.from, lang).name))} · ${shortClock(x.t)}</em></span></li>` : ''; }).join('')}</ul>` : towerEnd ? '' : `<p class="opened">${bossFell ? t.noSpoilsTaken : t.noSpoils}</p>`}${towerEnd ? `<p class="opened">${t.zhouNoSpoil}</p>` : ''}
     <h3>${t.newlyOpen}</h3><p class="opened">${opened.length ? opened.map(esc).join(' · ') : t.nothingNew}</p></section></div>
     <h3>${t.work}</h3>${rankedHTML()}
     <div class="actions"><button class="go" data-do="begin">${t.again}</button><button class="plain" data-do="same">${t.sameSeed(seed)}</button>${testRun ? '' : `<button class="plain" data-do="camp">${t.toCamp}</button>`}</div>`, 'end');
@@ -1099,6 +1169,7 @@ function toCamp() {
   audio.leave();
   heralds.length = 0;
   mode = 'title'; endAt = 0; document.documentElement.classList.remove('paused'); bars.clear(); $('herald').className = ''; hudKey = '';
+  try { if (art && art.heldEnd) art.heldEnd = null; } catch { /* none */ }      // the scenes let 纣王's held arena go (they also do on a new run)
   $('veil').classList.remove('on'); $('offer').hidden = true; banners.length = 0;
   showTitle();
 }
@@ -1159,7 +1230,8 @@ async function begin(sameSeed) {
     else { starting = true; try { art = await artMod.loadArt({}); art.setView({width: W, height: H, dpr}); } finally { starting = false; } }
   }
   $('camp').hidden = true; document.documentElement.classList.remove('in-camp');
-  runLog.down.length = 0; runLog.spoils.length = 0; runLog.fresh.length = 0; spoilHoldUntil = 0; spoilShowUntil = 0; spoilReadUntil = 0; spoilPending = 0; spoilUpAt = 0; runLog.merit = null; runLog.meritParts = null; runLog.tierOpened = null; runLog.saved = false; downIds.clear();
+  Object.assign(framing, {w: 0, v: 0, z: 0, zv: 0, arena: null, fall: null, k: 0, kv: 0, kt: 0, top: 0, tv: 0}); try { if (art && art.heldEnd) art.heldEnd = null; } catch { /* none */ }      // a new run starts from the field, not from the last run's end
+  runLog.down.length = 0; runLog.spoils.length = 0; runLog.fresh.length = 0; spoilHoldUntil = 0; spoilShowUntil = 0; spoilReadUntil = 0; spoilPending = 0; spoilUpAt = 0; runLog.merit = null; runLog.lastEnd = null; runLog.meritParts = null; runLog.tierOpened = null; runLog.saved = false; downIds.clear();
   bars.clear(); if (timeline) timeline.reset(); barWho = -1; heraldUntil = 0; heralds.length = 0; duelPage = newDuel(); bars.holdId = 0; if ($('duelcard')) $('duelcard').hidden = true; document.documentElement.classList.remove('duel', 'duel-card', 'duel-fall', 'duel-bar-wait'); afflictKey = '-'; $('herald').className = '';
   used = true; endAt = 0; fallAt = -1; hurtFlash = 0; shake.t = 1; bot.n = 0; toneAt = -1; banishing = false; taken = -1; freshSign = null; document.documentElement.classList.remove('paused'); joined.clear(); finale = newFinale(); wardKey = remainKey = ''; banners.length = 0; bannerUntil = 0; easeAt = 0;
   edge.dash = edge.reroll = false; edge.pick = edge.banish = null;
@@ -1279,7 +1351,7 @@ function frame(now) {
       const couldDash = (game.hero.dashCd || 0) <= 0;
       sim.step(game, input, STEP);
       acc -= STEP;
-      if (game.events.length) { const ms = game.events.find(e => e.type === 'meishan'); if (ms) finale.quiet = new Set([ms.id, ...(ms.demons || []).map(d => d.id)]); const db = game.events.find(e => e.type === 'duelBegin'); if (db) { finale.quiet.add(db.id); startCard(duelPage.card); } const df = game.events.find(e => e.type === 'duelFall'); if (df) { duelPage.endId = df.id; duelPage.endHow = df.how || 'fall'; } for (const e of game.events) { art.onEvent(e, game); handle(e); if (perf.on && frameEvents.length < 12) frameEvents.push(e.type); } game.events.length = 0; }
+      if (game.events.length) { const ms = game.events.find(e => e.type === 'meishan'); if (ms) finale.quiet = new Set([ms.id, ...(ms.demons || []).map(d => d.id)]); const db = game.events.find(e => e.type === 'duelBegin'); if (db) { finale.quiet.add(db.id); startCard(duelPage.card); } const df = game.events.find(e => e.type === 'duelFall'); if (df) { duelPage.endId = df.id; duelPage.endHow = df.how || 'fall'; runLog.lastEnd = {kind: (game.foes.find(f => f.id === df.id) || {}).kind || duelPage.kind, how: duelPage.endHow}; } for (const e of game.events) { art.onEvent(e, game); handle(e); if (perf.on && frameEvents.length < 12) frameEvents.push(e.type); } game.events.length = 0; }
       if (input.dash && !couldDash && game.phase === 'fight' && !bench) { const el = $('dash'); el.classList.remove('short'); void el.offsetWidth; el.classList.add('short'); audio.refuse(); }
       if (ended() && !endAt) endAt = performance.now() + 1000;
     }
@@ -1322,7 +1394,7 @@ function perfStats() {
 }
 
 /* ---------- start ---------- */
-const hook = window.__muye = {get game() { return game; }, get mode() { return mode; }, get art() { return art; }, get sim() { return sim; }, get seed() { return seed; }, perfStats, perf, cam, begin, kick: askKick, settings, audio, ready: false, bars, metaStore, get camp() { return camp; }, get campaign() { return cp; }, holdCard(on) { duelPage.held = !!on; },      // for stills: the card stays up until released
+const hook = window.__muye = {get game() { return game; }, get mode() { return mode; }, get art() { return art; }, get sim() { return sim; }, get seed() { return seed; }, perfStats, perf, cam, begin, kick: askKick, settings, audio, ready: false, bars, metaStore, get camp() { return camp; }, get campaign() { return cp; }, holdCard(on) { duelPage.held = !!on; }, framingRules, runLog,      // runLog: for stills of the end sheet      // for stills: the card stays up until released
   get duelView() { return {...duelPage, heralds: heralds.map(h => h[3] + ':' + h[1])}; }, herald, toCamp, modules: {sim: useStub('sim') ? 'stub' : 'real', art: useStub('art') ? 'stub' : 'real'}};
 (async function start() {
   const t0 = performance.now();

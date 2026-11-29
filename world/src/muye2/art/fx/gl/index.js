@@ -186,7 +186,7 @@ export function createGLFx(ctx, { elementOf = () => 'ink', kick = () => {} } = {
       if (G && G.campaign && G.campaign.duel) ctx.alphaMul *= 0.45; gods.drawOver(V); ctx.alphaMul = 1; if (omen.live && !OFF.has('omen')) { omen.draw(V, dt); omenClouds(V); } if (impact.live) { impact.amt = treasures.duck(); impact.drawOver(V, dt); } if (seal.live) seal.drawOver(V, dt); if (blow.live && !OFF.has('blow')) blow.draw(V, dt); if (wx) weather.draw(V, dt, wx, wAmt, wWind); if (!OFF.has('duel')) treasures.duelDraw(V, 'over'); treasures.drawLast(V); if (ink.live && !OFF.has('ink')) { const Vn = { ...V }; if (ctx.afterFrame) ctx.afterFrame(() => ink.after(Vn, dt)); else ink.after(Vn, dt); } },   // the ink steps after the frame's last draw (ink.js)
     setWeather(kind, amount = 1, wind = 0) { wx = kind || null; wAmt = amount; wWind = wind; },
     hold: () => Math.max(0, holdUntil - clock),
-    useFigures: (f) => { drawAgain = f; treasures.useTip(f && f.heroWeapon); },
+    useFigures: (f) => { drawAgain = f; treasures.useTip(f && f.heroWeapon); treasures.useFigures(f); },
     reset() { ink.reset(); blow.reset(); voice.reset(); impact.reset(); omen.reset(); seal.reset(); treasures.reset(); gods.reset(); plan.length = 0; inked.length = 0; },
     /** the great moments this module plays itself: the stroke effects stand aside for them */
     owns: (e) => (e.type === 'evolve' && e.id === 'seal') || gods.owns(e),
@@ -196,6 +196,7 @@ export function createGLFx(ctx, { elementOf = () => 'ink', kick = () => {} } = {
     duelOwns: (kind) => treasures.duelOwns(kind),
     /** resolves once every shader here is compiled and linked (post.js) and the sheets and paintings loaded at the start are uploaded: a staged start waits on it through fx.ready() */
     setUnroll: (u) => treasures.setUnroll(u),
+    setSkyFoot: (px) => treasures.setSkyFoot(px),
     ready: () => Promise.all([post.ready(), _warm, _warmG, treasures.loaded]).then(() => new Promise((res) => { const t = () => (warmQ.length ? setTimeout(t, 16) : res(true)); t(); })),
     get quality() { return { tier: Q.tier, why: Q.why }; },
     get live() { return ink.live + blow.live + impact.live + omen.live + seal.live; },

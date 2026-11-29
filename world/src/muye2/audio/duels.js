@@ -337,6 +337,20 @@ const zhouwang = {
       {inst: 'hornSec', gain: .34, bars: 8, notes: Z_MEL_3},
       {inst: 'bell', gain: .12, bars: 8, notes: Z_MEL_3.map(([st, m, l]) => [st, m + 12, l])},
     ]},
+    /* 摘星楼, burning harder (the last beat, at 10%): the phase-3 loop pressed harder, the bronze every 2 bars; his
+       ruined tune's first half as it was, its second half an octave down: the strength going out of it. */
+    4: {layers: [
+      {inst: 'nao', f: 55, gain: .36, bars: 2, notes: [[0, 0, 2, 1]]},
+      {inst: 'drumMass', f: 43, gain: .52, bars: 1, notes: hits('x..x..x.x..x..x.')},
+      {inst: 'drum', f: 80, gain: .3, bars: 1, notes: hits('xooxo.oxoo.xoxox')},
+      {inst: 'drum', f: 120, gain: .16, bars: 1, notes: hits('oooooooooooooooo')},
+      {inst: 'se', gain: .2, bars: 8, notes: drive(Z_3R.map(r => r + 12))},
+      {inst: 'choir', gain: .22, bars: 8, notes: held(Z_3)},
+      {inst: 'choirO', gain: .18, bars: 8, notes: held(Z_3.map(c => c.map(m => m - 12)))},
+      {inst: 'hornSec', gain: .26, bars: 8, notes: Z_3R.map((r, b) => [b * 16, r, 16])},
+      {inst: 'hornSec', gain: .34, bars: 8, notes: Z_MEL_3.map(([st, m, l]) => [st, st < 64 ? m : m - 12, l])},
+      {inst: 'bell', gain: .12, bars: 8, notes: Z_MEL_3.filter(([st]) => st < 64).map(([st, m, l]) => [st, m + 12, l])},
+    ]},
   },
   /** He rides out of 午门: the lowest bronze, the chant on G in both vowels, the seal, the clear, his royal tune's head. */
   intro(M, t0) {
@@ -350,18 +364,31 @@ const zhouwang = {
     M.hit('drumMass', 43, t0 + 3 * b + 12 * s, .65); M.n('hornSec', 72, t0 + 3 * b, .3, b); for (const m of Fz) M.n('yu', m, t0 + 3 * b, .14, b);
     return 4 * b;
   },
-  held(M, t0, next) { return heldBeat(this, M, t0, next === 2 ? Z_B[0] : Z_3[0], next === 2 ? Z_BR[0] : Z_3R[0], 'choir', (b, s) => { M.hit('nao', 49, t0 + b, .45); for (const m of (next === 2 ? Z_B[0] : Z_3[0])) M.n('choirO', m - 12, t0, .16, 2 * b); }); },
-  /** He goes into the burning tower: the bronze tolls three times, the chant moves A minor to F and back to an open
-      fifth on A, and his royal tune's head, in G as it was at 午门, sounds once more on one horn, far off. */
-  fall(M, t0) {
-    [0, 1.8, 3.6].forEach((at, i) => M.hit('nao', 49, t0 + at, .55 - i * .08));
-    M.hit('drumMass', 43, t0, .65);
-    for (const m of Amz) M.n('choir', m, t0, .24, 2.4);
-    for (const m of Fz) M.n('choir', m, t0 + 2.4, .24, 2.4);
-    for (const m of [45, 52, 57, 64]) M.n('choirO', m, t0 + 4.8, .22, 4.5);
-    let t = t0 + 5.2; for (const [m, d] of [[67, 1.2], [74, .6], [71, 1.8]]) { M.n('hornSec', m, t, .2, d); t += d; }
-    return 11;
+  /** The held beats: into 垓心 (A minor), into 摘星楼, and at 10% the last (「次後來氣力難撐」): the same beat, and over its
+      second bar one horn falling A G E, his strength going. */
+  held(M, t0, next) {
+    const chord = next === 2 ? Z_B[0] : Z_3[0], root = next === 2 ? Z_BR[0] : Z_3R[0];
+    return heldBeat(this, M, t0, chord, root, 'choir', (b, s) => {
+      M.hit('nao', 49, t0 + b, .45); for (const m of chord) M.n('choirO', m - 12, t0, .16, 2 * b);
+      if (next === 4) [[69, 0, 4], [67, 4, 4], [64, 8, 8]].forEach(([m, st, l]) => M.n('hornSec', m, t0 + b + st * s, .26, l * s));
+    });
   },
+  /** He goes into the burning 摘星楼 and sits there, robed and crowned (duelFall, held 6 s): the loop cut on the bronze;
+      the chant in A minor; far off, one horn plays his royal tune's head in G as it was at 午门, over the 竽's G. At 3.5 s
+      the tower falls (the engine's towerFall, on the event); under it the chant opens to a low fifth on A and fades.
+      No turn to major: the victory follows at once (`won`, at the hold's end). */
+  fall(M, t0) {
+    M.hit('nao', 49, t0, .55); M.hit('drumMass', 43, t0, .6);
+    for (const m of Amz) M.n('choir', m, t0, .22, 3.4);
+    for (const m of [45, 52]) M.n('choirO', m, t0, .18, 3.4);
+    for (const m of Gz) M.n('yu', m, t0 + .8, .07, 2.6);
+    let t = t0 + .8; for (const [m, d] of [[67, 1], [74, .5], [71, 1.4]]) { M.n('hornSec', m, t, .18, d); t += d; }
+    M.hit('nao', 49, t0 + 1.75, .42);
+    for (const m of [45, 52, 57]) M.n('choirO', m, t0 + 3.6, .2, 2.2);
+    return 6;
+  },
+  /** His fall ends the run: no field cue comes back after it, only the victory. */
+  ends: true,
 };
 
 export const DUELS = {wenzhong, kongxuan, yuanhong, zhouwang};

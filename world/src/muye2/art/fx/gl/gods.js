@@ -246,6 +246,21 @@ export function createGods(ctx, W = createWonders(), { ink = null, kick = () => 
             break; }
           if (t < T0 + 0.1) for (const sd of [-1, 1]) { const C = W.cell(`gwind_${(sd + 1) / 2}`), a0 = d + sd * 0.5; D(c, `gwind_${(sd + 1) / 2}`, GX, GY - 20 * z, a0 - sd * 0.5 * gather, (L * 1.1 * z) / C[7] * V.z / z, sd * 0.9 * z, (1 - clamp((t - T0) / 0.1)) * veil(V, GX + Math.cos(a0) * 300 * z, GY), 0, ease(gather)); }
           for (let k = 0; k < 3; k++) { const tk = t - T0 - k * 0.07; if (tk < 0 || tk > 0.22) continue; const p = pt(0.3 + k * 0.35), [X, Y] = P(p[0], p[1]); D(c, `gbolt_${k % 2}`, X, Y, (k - 1) * 0.06, 0.95 * z, 0.95 * z * Math.min(1, tk / 0.04), (1 - clamp((tk - 0.12) / 0.1)) * veil(V, X, Y - 200 * z)); }
+          // (figures-key, 11-29: his painted bolts are gone from his figure; the lightning is ours) the bolt off the club's head as it comes
+          // down in his stoop (his strike clock: the club down at 0.10 s): from the club's tip (his figure's 'tip' anchor, u.tipAt; else a
+          // point above his hand) down into the ground just ahead of him, 0.06 to 0.22 s, with a flash at the tip and a shock where it lands;
+          // drawn past the general's own clearing (it comes off his figure)
+          { const tb = t - 0.06; if (tb >= 0 && tb < 0.16) { const ta = u && u.tipAt, [TX, TY] = ta ? P(ta[0], ta[1]) : [GX + Math.cos(d) * 40 * z, GY - 110 * z], g0 = pt(0.1), [BX, BY] = P(g0[0], g0[1]), dx = TX - BX, dy = TY - BY, Lb = Math.hypot(dx, dy);
+              const a = (tb < 0.08 ? 1 : 1 - (tb - 0.08) / 0.08), rot = Math.atan2(dx, -dy), kb = Lb / 612;
+              // (in the game: its ink alone was a grey smudge on 午门's pale floor) laid, then screened so its gold hair lights, and a narrower
+              // fork beside it
+              // (the lead: findable as his among sixteen allies) a duel ducks the gods' over-layer to about a quarter; this bolt, brief and
+              // small, keeps at least 0.8 of itself through its 0.16 s
+              const mul0 = c.alphaMul; if (typeof mul0 === 'number') c.alphaMul = Math.max(mul0, 0.8);
+              if (Lb > 4) { const kk = kb * Math.min(1, tb / 0.025), va = a * veil(V, (TX + BX) / 2, (TY + BY) / 2); W.draw(c, `gbolt_${o.v & 1}`, BX, BY, rot, 0.6 * z, kk, va);
+                c.globalCompositeOperation = 'screen'; W.draw(c, `gbolt_${o.v & 1}`, BX, BY, rot, 0.6 * z, kk, 0.9 * va); W.draw(c, `gbolt_${(o.v + 1) & 1}`, BX + 6 * z, BY, rot + 0.12, 0.35 * z, kk * 0.8, 0.7 * va); c.globalCompositeOperation = 'source-over';
+                c.globalCompositeOperation = 'screen'; W.draw(c, 'whalo_gold', TX, TY, tb * 3, (0.35 + 0.4 * tb / 0.16) * z, (0.35 + 0.4 * tb / 0.16) * z, 0.9 * a); c.globalCompositeOperation = 'source-over';
+                W.draw(c, 'gshock_0', BX, BY, 0, (0.4 + 0.8 * ease(tb / 0.12)) * z, (0.4 + 0.8 * ease(tb / 0.12)) * z * V.KY / 0.55, 0.8 * a); } if (typeof mul0 === 'number') c.alphaMul = mul0; } }
           break; }
         case 'bindOne': {      // 土行孙 地裂: under each group the earth tears open; clods fly; the rifts lie there while the ground holds
           const qs = o.quake || [];

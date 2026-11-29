@@ -461,7 +461,19 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     // 雷震子's dive: wind streaming along it, and where it strikes, a crack of thunder in his light (impact, from glfx)
     for (let i = 0; i < dives.length; i++) { const d = dives[i], t = clock - d.at; if (t > 0.7) { dives.splice(i--, 1); continue; }
       const to = Math.min(1, t / 0.12), from = Math.max(0, (t - 0.2) / 0.5); for (let k = -1; k <= 1; k++) { const nx = -Math.sin(d.d) * k * 30, ny = Math.cos(d.d) * k * 30;
-        ribbon(c, `wtoll_${(k + 1) % 2}`, (s2) => [V.sx(d.x + Math.cos(d.d) * d.L * s2 + nx), V.sy(d.y + Math.sin(d.d) * d.L * s2 + ny) - (60 * (1 - s2) + 20) * z], 1.4 * z, 1 - from, from, to, 10, V); } } }
+        ribbon(c, `wtoll_${(k + 1) % 2}`, (s2) => [V.sx(d.x + Math.cos(d.d) * d.L * s2 + nx), V.sy(d.y + Math.sin(d.d) * d.L * s2 + ny) - (60 * (1 - s2) + 20) * z], 1.4 * z, 1 - from, from, to, 10, V); }
+      // (figures-key, 11-29: his painted bolts are gone from his figure; the lightning is ours) the bolt off the club's head as it comes
+      // down in his stoop (the club down at 0.10 s): from the tip (his figure's 'tip' anchor, u.tipAt; else above his hand) into the
+      // ground just ahead of him, 0.06 to 0.22 s, a flash at the tip and a shock where it lands; over the figures
+      const tb = t - 0.06; if (layer !== 'ground' && tb >= 0 && tb < 0.16) { const u = genUnit(G, 'leizhenzi'), ta = u && u.tipAt, gx = u ? u.x : d.x, gy = u ? u.y : d.y;
+        const TX = ta ? V.sx(ta[0]) : V.sx(gx + Math.cos(d.d) * 30), TY = ta ? V.sy(ta[1]) : V.sy(gy) - 150 * z, BX = V.sx(gx + Math.cos(d.d) * 70), BY = V.sy(gy + Math.sin(d.d) * 70), dx = TX - BX, dy = TY - BY, Lb = Math.hypot(dx, dy), a = tb < 0.08 ? 1 : 1 - (tb - 0.08) / 0.08;
+        // laid, then screened so its gold hair lights (its ink alone was a grey smudge on a pale floor), and a narrower fork beside it
+        // (findable as his in a crowded duel) the duel's duck leaves this brief bolt at least 0.8 of itself
+        const mul0 = c.alphaMul; if (typeof mul0 === 'number') c.alphaMul = Math.max(mul0, 0.8);
+        if (Lb > 4) { const rot = Math.atan2(dx, -dy), kk = (Lb / 612) * Math.min(1, tb / 0.025), va = a * veil(V, (TX + BX) / 2, (TY + BY) / 2); GD(c, `gbolt_${i & 1}`, BX, BY, rot, 0.6 * z, kk, va);
+          c.globalCompositeOperation = 'screen'; GD(c, `gbolt_${i & 1}`, BX, BY, rot, 0.6 * z, kk, 0.9 * va); GD(c, `gbolt_${(i + 1) & 1}`, BX + 6 * z, BY, rot + 0.12, 0.35 * z, kk * 0.8, 0.7 * va); c.globalCompositeOperation = 'source-over';
+          c.globalCompositeOperation = 'screen'; W.draw(c, 'whalo_gold', TX, TY, tb * 3, (0.3 + 0.35 * tb / 0.16) * z, (0.3 + 0.35 * tb / 0.16) * z, 0.9 * a); c.globalCompositeOperation = 'source-over';
+          GD(c, 'gshock_0', BX, BY, 0, (0.35 + 0.7 * tb / 0.16) * z, (0.35 + 0.7 * tb / 0.16) * z * V.KY / 0.55, 0.8 * a); } if (typeof mul0 === 'number') c.alphaMul = mul0; } } }
   // 捆仙绳: the rope wound round each one it holds (the rules' bind zones)
   function ropesDraw(c, V, G) { const zs = G && G.zones; if (!zs) return; for (const z of zs) { if (z.dead || z.kind !== 'bind' || z.src !== 'rope' || z.shape === 'lane') continue; const k = ((z.r || 30) / 40) * V.z, a = Math.min(1, (z.t || 0) / 0.1) * Math.min(1, ((z.life || 1) - (z.t || 0)) / 0.2);
       W.draw(c, `wrope_${z.id % 2}`, V.sx(z.x), V.sy(z.y), 0, k, k, a); } }
@@ -626,7 +638,7 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // the duel's boss, drawn after the player's side in each layer (index.js calls it: his warnings over the player's effects)
   function duelDraw(V, layer, dt = 0) { if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; if (layer === 'ground') duel.drawGround(c, V, G0, dt); else duel.drawOver(c, V, G0); c.restore(); }
   function drawLast(V) { if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; finale.drawWard(c, V, G0); c.restore(); }
-  return { useTip: (f) => { tipFn = typeof f === 'function' ? f : null; }, onEvent, drawGround, drawOver, drawLast, duelDraw, duck: duel.duck, has, duelOwns: duel.owns, wonders: W, setUnroll: (u) => duel.setUnroll(u),
+  return { useTip: (f) => { tipFn = typeof f === 'function' ? f : null; }, useFigures: (f) => duel.useFigures(f), setSkyFoot: (px) => duel.setSkyFoot(px), onEvent, drawGround, drawOver, drawLast, duelDraw, duck: duel.duck, has, duelOwns: duel.owns, wonders: W, setUnroll: (u) => duel.setUnroll(u),
     /** resolves once the spoils' paintings and the duel sheet have loaded (and are queued for upload) */
     loaded: Promise.all([spoilsIn, duelIn]).catch(() => true), reset() { finale.reset(); duel.reset(); prints.length = 0; covers.clear(); lastAct = breakAt = -9; actStarts.length = 0; columns.length = 0; talismans.length = 0; silks.length = 0; lanes.clear(); thrusts.length = 0; blows.length = 0; news.length = 0; hosts.length = 0; manifests.length = 0; dives.length = 0; sigs.length = 0; tracks.clear(); }, get live() { return covers.size + columns.length + silks.length + lanes.size; } };
 }

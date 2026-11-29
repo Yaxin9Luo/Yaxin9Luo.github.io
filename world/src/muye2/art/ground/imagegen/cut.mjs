@@ -25,10 +25,12 @@ const only = process.argv.find((a) => a.startsWith('only=')); const ONLY = only 
 const RIGS = JSON.parse(readFileSync(join(HERE, 'rigs.json'), 'utf8')).filter((r) => !ONLY || ONLY.includes(r.atlas || 'paint'));   // only=<atlas,...>: rebuild those atlases whole
 const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; };
 
-function finish(px, w, h, sat = 0.82) {   // RGBA buffer in place
+function finish(px, w, h, sat = 0.82, val = 1, night = null) {   // RGBA buffer in place; val: a value multiplier (scenery kept below the figures);
+  // night [r, g, b] 0..1: everything but the flames (bright, warm, saturated) multiplied down to night (a burning building)
   for (let i = 0; i < w * h; i++) { const o = i * 4, a = px[o + 3]; if (a < 60) { px[o] = PAPER[0]; px[o + 1] = PAPER[1]; px[o + 2] = PAPER[2]; px[o + 3] = 0; continue; }
     let r = px[o], g = px[o + 1], b = px[o + 2]; const l = 0.3 * r + 0.59 * g + 0.11 * b, k = sat; r = l + (r - l) * k; g = l + (g - l) * k; b = l + (b - l) * k;
-    r = r * 0.94 + PAPER[0] * 0.06; g = g * 0.94 + PAPER[1] * 0.06; b = b * 0.94 + PAPER[2] * 0.06;
+    r = (r * 0.94 + PAPER[0] * 0.06) * val; g = (g * 0.94 + PAPER[1] * 0.06) * val; b = (b * 0.94 + PAPER[2] * 0.06) * val;
+    if (night) { const flame = Math.max(0, Math.min(1, ((r - b) - 90) / 60)) * Math.max(0, Math.min(1, (r - 170) / 40)); r *= night[0] + (1 - night[0]) * flame; g *= night[1] + (1 - night[1]) * flame; b *= night[2] + (1 - night[2]) * flame; }
     const rim = a < 200 ? 1 - (a - 60) / 140 : 0; px[o] = r + (PAPER[0] - r) * rim; px[o + 1] = g + (PAPER[1] - g) * rim; px[o + 2] = b + (PAPER[2] - b) * rim; px[o + 3] = Math.min(255, Math.round((a - 60) * 255 / 195)); }
 }
 // crop a region (with a mask function) of the scaled picture to its alpha bounds
@@ -55,11 +57,11 @@ function islands(px, w, h, minArea) { const lab = new Int32Array(w * h).fill(-1)
 const pieces = [];
 for (const R of RIGS) {
   const res = R.res ?? Math.min(1.5, 1 / R.scale), k = R.scale * res, src = sharp(join(HERE, R.src)), meta = await src.metadata(), W = Math.round(meta.width * k), H = Math.round(meta.height * k);
-  const px = await sharp(join(HERE, R.src)).ensureAlpha().resize(W, H, { kernel: 'lanczos3' }).raw().toBuffer(); finish(px, W, H, R.sat ?? 0.82);
+  const px = await sharp(join(HERE, R.src)).ensureAlpha().resize(W, H, { kernel: 'lanczos3' }).raw().toBuffer(); finish(px, W, H, R.sat ?? 0.82, R.val ?? 1, R.night);
   const S = (p) => p.map(([x, y]) => [x * k, y * k]);
   if (R.kind === 'place') {
     // the lying part: everything outside the standing polygons, at 60% of the standing parts' resolution (it is soft ground and cloud)
-    const gk = k * 0.6, GW = Math.round(meta.width * gk), GH = Math.round(meta.height * gk), gpx = await sharp(join(HERE, R.src)).ensureAlpha().resize(GW, GH, { kernel: 'lanczos3' }).raw().toBuffer(); finish(gpx, GW, GH, R.sat ?? 0.82);
+    const gk = k * 0.6, GW = Math.round(meta.width * gk), GH = Math.round(meta.height * gk), gpx = await sharp(join(HERE, R.src)).ensureAlpha().resize(GW, GH, { kernel: 'lanczos3' }).raw().toBuffer(); finish(gpx, GW, GH, R.sat ?? 0.82, R.val ?? 1, R.night);
     const GP = (R.stand || []).map((st) => st.poly.map(([x, y]) => [x * gk, y * gk])), g = crop(gpx, GW, GH, (x, y) => (R.groundBelow == null || y + 0.5 >= R.groundBelow * gk) && !GP.some((P) => inPoly(x + 0.5, y + 0.5, P))), f = [R.foot[0] * gk, R.foot[1] * gk];
     pieces.push({ name: R.name + '.g', ...g, px: f[0] - g.x0, py: f[1] - g.y0, r: 0, s: res * 0.6, rig: R.atlas || 'paint' });
     for (const st of R.stand || []) { const P = S(st.poly), HO = (st.holes || []).map((h) => h.map((v) => v * k)), c = crop(px, W, H, (x, y) => inPoly(x + 0.5, y + 0.5, P) && !HO.some(([a, b, c2, d]) => x + 0.5 > a && x + 0.5 < c2 && y + 0.5 > b && y + 0.5 < d)); if (!c) continue; const sf = S([st.foot])[0];

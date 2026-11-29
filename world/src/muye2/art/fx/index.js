@@ -1030,5 +1030,8 @@ export async function loadFx({ ky = 0.62, horizon = 0.52 } = {}) {
      *  frame drawn, compiled on the driver's threads); at once without WebGL. For art.warmed, so a staged clock starts after it. */
     shadersReady,
     /** setUnroll(u): scenes' unrolling edge each frame (art/index.js, from ground.arenaState().unroll): {u, x device px, dir, h0, h1} or null */
-    setUnroll: (u) => { if (glfx && glfx.setUnroll) glfx.setUnroll(u); } };
+    setUnroll: (u) => { if (glfx && glfx.setUnroll) glfx.setUnroll(u); },
+    /** setSkyFoot(px): the page's duel framing each frame (art/index.js, the same value as ground.skyFoot): the foot of the strip it keeps
+     *  under the boss bar for the sky band, device px from the view's top, 0 outside a duel. The duels keep their effects below it. */
+    setSkyFoot: (px) => { if (glfx && glfx.setSkyFoot) glfx.setSkyFoot(px); } };
 }

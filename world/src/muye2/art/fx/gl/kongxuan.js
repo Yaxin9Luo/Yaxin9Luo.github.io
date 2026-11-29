@@ -198,8 +198,9 @@ export function createKongxuan(h) {
       const Vk = { ...V, sx: (xx) => V.sx(xx + mx), sy: (yy) => V.sy(Yk) + (V.sy(yy) - V.sy(y)) }, ak = out * clamp((t - 0.6 - k * 0.12) / 0.2);
       // the cords laid thick: gold edge twice and the white feather's gold shaft, screened, so they bind him plainly
       ringOf(c, Vk, 'dedge', x, y, R, 44, ak, null, 0, 28); ringOf(c, Vk, kl(3), x, y, R, 26, 0.9 * ak, null, 0, 28); c.globalCompositeOperation = 'screen'; ringOf(c, Vk, 'dedge', x, y, R, 44, 0.7 * ak, null, 0, 28); c.globalCompositeOperation = 'source-over'; } }
-    // carried off: a column of light and feathers going up
-    if (t > 1.8) { const s = t - 1.8, a = Math.min(1, s / 0.25) * out; D(c, 'dpillar', X, Y, 0, 1.6 * z, 1.8 * z, 0.75 * a);
+    // carried off: a column of light and feathers going up (duel.js cuts the whole fall at the page's sky strip)
+    if (t > 1.8) { const s = t - 1.8, a = Math.min(1, s / 0.25) * out;
+      D(c, 'dpillar', X, Y, 0, 1.6 * z, 1.8 * z, 0.75 * a);
       for (let j = 0; j < 6; j++) { const q = ((s * 0.8 + j / 6) % 1), Yj = Y - (100 + 600 * q) * z, Xj = X + Math.sin(j * 2.3 + s * 3) * 50 * z; D(c, 'kfeather', Xj, Yj, -Math.PI / 2 + Math.sin(j) * 0.3, 0.35 * z, 0.35 * z, a * (1 - q)); } } }
 
   return { onEvent, reset, warn, land, overDraw, groundDraw, beat, fall, fanOn };

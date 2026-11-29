@@ -24,6 +24,7 @@ export function weary(g, f) {
 }
 
 export function kill(g, f, src) {
+  if (f.wind) return;                                           // 纣王's foxes riding off at his fall: no kill, no bossDown
   const row = BY.foe[f.kind];
   f.hp = 0; f.state = 'dead'; f.stateT = 0; f.act = '';
   g.alive--; g.stats.kills++;
@@ -58,7 +59,7 @@ export function fallNow(g, by) {
 export function hitFoe(g, f, dmg, src, P, ox, oy, el, dot) {
   // 杨戬's 天眼: what it has marked cannot hide (a leader only while his ward is broken, 2 s in 15)
   const seen = f.tier ? f.eyeWardUntil > g.t : f.eyeUntil > g.t;
-  if (f.state === 'dead' || ((f.under || f.gone) && !seen)) return;          // under the earth, or gone on the wind: nothing reaches him
+  if (f.state === 'dead' || f.wind || ((f.under || f.gone) && !seen)) return;      // (`wind`: 纣王's foxes riding off at his fall, out of reach)          // under the earth, or gone on the wind: nothing reaches him
   let d = dmg * (g.power[src] || 1);
   if (BY.general[src]) f.engagedUntil = g.t + FOLLOW.t; else if (BY.troop[src] && f.engagedUntil > g.t) d *= FOLLOW.mult;     // B: the squads fall on what a general engaged
   if (!dot) {

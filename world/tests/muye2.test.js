@@ -2677,7 +2677,7 @@ test('campaign: the test entry (stageBoss): each stage-final boss with each stag
     assert.ok(arr >= 0 && g.phase !== 'lost', `${kind} ${b}: he comes`);
     assert.ok(Math.abs(info.at - t0 - 5) < .01, `${kind} ${b}: about 5 s`);
     if (BY.foe[kind].duel && !BY.foe[kind].duel.afterWard) assert.ok(ev.some(e => e.type === 'duelBegin' && e.kind === kind), `${kind} ${b}: his duel`);
-    if (BY.foe[kind].duel && BY.foe[kind].duel.afterWard) assert.ok(ev.some(e => e.type === 'meishan'), `${kind} ${b}: his lead-in (the duel waits for his ward to break)`);
+    if (BY.foe[kind].duel && BY.foe[kind].duel.afterWard) assert.ok(ev.some(e => e.type === (kind === CAMPAIGN.final.kind ? 'host' : 'meishan')) && !ev.some(e => e.type === 'duelBegin'), `${kind} ${b}: his lead-in (the duel waits for his ward to break)`);
     assert.ok(!ev.some(e => e.type === 'won' || e.type === 'lost') && !g.stats.merit, `${kind} ${b}: nothing earned by staging`);
   }
   // the options: straight into 袁洪's duel; the generals in their base forms; a longer calm before he comes
@@ -2685,7 +2685,17 @@ test('campaign: the test entry (stageBoss): each stage-final boss with each stag
     const ev = run(g, 60 * 8, game => game.phase === 'offer' ? {...NONE, pick: 0} : NONE), at = ev.find(e => e.type === 'duelBegin');
     assert.ok(info.duel && at && g.campaign.duel && g.campaign.duel.kind === 'yuanhong' && ev.some(e => e.type === 'duelClear'), 'straight into his duel'); }
   { const g = createGame(3, {}), info = stageBoss(g, 'zhouwang', 'run', {duel: true});
-    assert.ok(info.duel === false, 'a boss with no duel yet says so'); }
+    const ev = run(g, 60 * 8, game => game.phase === 'offer' ? {...NONE, pick: 0} : NONE);
+    assert.ok(info.duel && g.campaign.duel && g.campaign.duel.kind === 'zhouwang' && !ev.some(e => e.type === 'host' || e.type === 'sortie') && !g.campaign.toCome, 'straight into 纣王\'s duel: no guard comes out');
+    // his foxes stay, each at her own place (they rode out of the gate together: the page, 2026-11-29); at his fall they ride off out of reach
+    const king = g.foes.find(o => o.id === g.campaign.duel.id), fx = g.foes.filter(o => o.retinue === king.id && o.state !== 'dead' && !BY.foe[o.kind].guard);
+    assert.ok(fx.length === 3 && fx.every((a, i) => fx.every((b, j) => i === j || Math.hypot(a.x - b.x, a.y - b.y) > 100)), 'three foxes, apart');
+    killFoe(g, king, 'test');
+    for (const o of fx) killFoe(g, o, 'test');
+    const after = run(g, 60, game => game.phase === 'offer' ? {...NONE, pick: 0} : NONE);
+    assert.ok(fx.every(o => o.flee && o.wind) && !after.some(e => (e.type === 'bossDown' || e.type === 'kill') && fx.some(o => o.id === e.id)), 'they ride off at his fall, out of reach: no kill, no bossDown'); }
+  { const g = createGame(3, {}), info = stageBoss(g, 'wenzhong', 'run', {duel: true});
+    assert.ok(info.duel === false, 'a boss whose duel needs no lead-in says so'); }
   { const g = createGame(3, {}), info = stageBoss(g, 'kongxuan', 'top', {form: 'base', lead: 15}), t0 = g.t;
     assert.ok(info.form === 'base' && g.build.generals.length && g.build.generals.every(e => !e.trueForm) && g.build.generals.some(e => e.id === 'yangjian'), 'base forms, 杨戬 among them');
     const ev = run(g, 60 * 20, game => game.phase === 'offer' ? {...NONE, pick: 0} : NONE);
@@ -2735,6 +2745,67 @@ test('campaign: 袁洪\'s duel (1.17): it begins when his six are dead, he whole
   killFoe(g, f, 'test');
   ev = run(g, 5, keep);
   assert.ok(ev.some(e => e.type === 'duelFall' && e.how === 'bound'), 'bound with the demon-binding cord');
+});
+
+test('campaign: 纣王\'s duel (1.17): it begins when his three generals are dead, he whole again, the guard fleeing and no more coming; his foxes fight beside him and ride his lanes while they stand; the souls hurt the hero and cling to him; at 10% his strength fails; seated in the fire, the tower falls, and the run is won', async () => {
+  const {stageBoss} = await import('../src/muye2/sim.js');
+  const g = createGame(4, {}), c = g.campaign, pick = game => game.phase === 'offer' ? {...NONE, pick: 0} : NONE, H = BY.foe.zhouwang.duel.hold;
+  const keep = game => { game.hero.hp = game.hero.maxHp = 1e6; return pick(game); };
+  stageBoss(g, 'zhouwang', 'run');
+  run(g, 60 * 12, keep, (game, now) => now.some(e => e.type === 'host'));
+  run(g, 60 * 3, keep);
+  const f = g.foes.find(o => o.kind === 'zhouwang' && o.state !== 'dead');
+  assert.ok(f && !c.duel && c.host.length, 'the sortie first, no duel');
+  f.hp = f.maxHp * .8;
+  for (const o of g.foes.filter(o => o.retinue === f.id && o.state !== 'dead' && BY.foe[o.kind].guard)) killFoe(g, o, 'test');
+  let ev = run(g, 30, keep, (game, now) => now.some(e => e.type === 'duelBegin'));
+  const foxes = () => g.foes.filter(o => o.retinue === f.id && o.state !== 'dead' && !o.flee && !BY.foe[o.kind].guard);
+  assert.ok(c.duel && c.duel.kind === 'zhouwang' && f.hp === f.maxHp && ev.some(e => e.type === 'duelClear' && e.count > 0) && ev.some(e => e.type === 'arena' && e.scene === 'zhouwang:0'), 'his duel before the 午门, he whole again, the guard breaking');
+  assert.ok(foxes().length === 3 && foxes().every(o => c.live.includes(o) && o.duelHold > 0) && Math.abs(c.duel.beat - H.enter) < .05, 'the three foxes stay beside him, held with him through his longer entrance');
+  ev = run(g, 60 * 6, keep);
+  assert.ok(!c.host.some(o => o.state !== 'dead') && !c.toCome && !c.reserve && !ev.some(e => e.type === 'sortie' || e.type === 'hostReserve' || e.type === 'lastGuard'), 'the guard is gone and none comes after');
+  const pats = BY.foe.zhouwang.patterns, only = id => { for (let k = 0; k < pats.length; k++) f.pcd[k] = pats[k].id === id ? 0 : 1e9; f.forced = -1; f.used = null; };
+  // the foxes' lanes: one for each fox standing; none standing, none come
+  f.phase = 1; c.duel.phase = 1; only('foxBlades');
+  ev = run(g, 60 * 2, keep, (game, now) => now.some(e => e.type === 'warn' && e.kind === 'foxBlades'));
+  ev = [...ev, ...run(g, 30, keep)];
+  let lanes = ev.filter(e => e.type === 'warn' && e.kind === 'foxBlades');
+  assert.ok(lanes.length === 3 && lanes.every(e => ['daji', 'ximei', 'wanggui'].includes(e.who) && foxes().some(o => o.id === e.unit)), 'three lanes, a fox in each');
+  killFoe(g, foxes()[0], 'test');
+  only('foxBlades');
+  ev = run(g, 60 * 2, keep, (game, now) => now.some(e => e.type === 'warn' && e.kind === 'foxBlades'));
+  ev = [...ev, ...run(g, 30, keep)];
+  assert.equal(ev.filter(e => e.type === 'warn' && e.kind === 'foxBlades').length, 2, 'a fox felled rides no more');
+  for (const o of foxes()) killFoe(g, o, 'test');
+  only('foxBlades');
+  ev = run(g, 60 * 3, keep);
+  assert.ok(!ev.some(e => e.type === 'warn' && e.kind === 'foxBlades'), 'with all three down, it is gone');
+  // the throw: one of his own guard, never the player's men
+  only('towerThrow');
+  ev = run(g, 60 * 2, keep, (game, now) => now.some(e => e.type === 'warn' && e.kind === 'towerThrow'));
+  const th = ev.find(e => e.type === 'warn' && e.kind === 'towerThrow');
+  assert.ok(th && BY.foe[th.who] && !BY.foe[th.who].tier && Number.isFinite(th.fromX), 'a guard of his own is hurled (a picture: no unit of either side is taken)');
+  // the souls: they drift, hurt the hero, and a soul that reaches him clings and slows him
+  f.phase = 2; c.duel.phase = 2; only('wrongedSouls');
+  ev = run(g, 60 * 3, keep, game => game.zones.some(z => z.kind === 'soul' && !z.dead));
+  const sz = g.zones.find(z => z.kind === 'soul' && !z.dead), x0 = sz.x;
+  run(g, 10, keep);
+  assert.ok(sz.x !== x0 && sz.dmg > 0, 'a soul drifts, and hurts');
+  sz.x = f.x; sz.y = f.y; sz.vx = sz.vy = 0;
+  ev = run(g, 3, keep);
+  assert.ok(ev.some(e => e.type === 'soulCling' && e.id === f.id) && f.clingT > 0 && sz.dead && g.hero.held <= 0, 'it clings to him and is spent; nobody is held');
+  // 「氣力難撐」: at 10% a held beat of its own, then he slows and comes sooner
+  const sp = f.speed, cdK = f.cdK;
+  f.hp = f.maxHp * .09; f.paceB = 0;
+  ev = run(g, Math.round(H.beat * 60) + 20, keep);
+  assert.ok(ev.some(e => e.type === 'duelPhase' && e.last && e.phase === 2) && ev.some(e => e.type === 'arena' && e.last && e.scene === 'zhouwang:2') && f.lastStand && f.speed < sp && f.cdK < cdK, 'his strength fails');
+  // his end: seated in the fire, then the tower falls, then the run is won
+  killFoe(g, f, 'test');
+  ev = run(g, 5, keep);
+  assert.ok(ev.some(e => e.type === 'duelFall' && e.how === 'tower' && Math.abs(e.hold - H.fall) < .05) && g.phase !== 'won', 'he withdraws into the burning tower; the fall is held');
+  ev = run(g, Math.round(H.fall * 60) + 5, keep);
+  const tf = ev.findIndex(e => e.type === 'towerFall'), end = ev.findIndex(e => e.type === 'duelEnd'), won = ev.findIndex(e => e.type === 'won');
+  assert.ok(tf >= 0 && end > tf && won > end && g.phase === 'won' && !ev.some(e => e.type === 'march'), 'seated in the fire, then the tower falls, then the run is won, with no march');
 });
 
 test('campaign: 孔宣\'s five lights (1.17): never more than CAMPAIGN.light.most elements taken at once, each warned with its element, and all back when he is staggered', () => {
@@ -2873,6 +2944,12 @@ test('campaign: the new kinds of stretch one: the drummer drives those round him
   assert.ok(Math.abs(cav.x - sx) > R.gallop * 20 / 60 * .8, 'he gallops straight on, through where the hero was');
 });
 
+// Added 2026-11-29: a pattern cast by those beside him (纣王's `foxBlades`, `foxes: true`) needs them standing; the trials give
+// him his three foxes, far off and idle, so the pattern is tried as every other is. Nothing else in the trials changes.
+function company(g, f, P) {
+  if (!P.foxes) return;
+  for (const k of ['daji', 'ximei', 'wanggui']) { const o = addFoe(g, k, f.x + 2000, f.y); o.retinue = f.id; o.speed = 0; o.pcd = BY.foe[k].patterns.map(() => 1e9); }
+}
 test('6. named foes: after a normal reaction most ways out of every warned blow are safe (0.4 s: 6 of 8 directions; 0.6 s: 4 of 8), and who stands is struck; at 100 and 160 px too', () => {
   // the tester's S-2.3 and S-2.4, as its probe plays them: a bare field, the foe at three quarters of the pattern's reach,
   // a rider at rest who starts riding at base speed, with no spring, `react` s after the warning; six placings each.
@@ -2883,6 +2960,7 @@ test('6. named foes: after a normal reaction most ways out of every warned blow 
     const P = foe.patterns[pi], g = createGame(31 + k, {bare: true, spawn: false}), h = g.hero, ang = k * 1.37;
     const f = addFoe(g, foe.id, h.x + Math.cos(ang) * dist, h.y + Math.sin(ang) * dist);
     f.pcd = foe.patterns.map((_, i) => i === pi ? 0 : 1e9); f.phase = P.from || 0; h.hp = h.maxHp = 1e6;
+    company(g, f, P);
     let warnAt = -1, wounds = 0, fx = 0, fy = 0, quiet = 0, way = null;
     for (let i = 0; i < 60 * 14 && quiet <= 30; i++) {
       let inp = NONE;
@@ -2929,6 +3007,7 @@ test('6b. arena patterns (`read`, SPEC 1.17): who stands is struck, and after a 
     const P = foe.patterns[pi], g = createGame(31 + k, {bare: true, spawn: false}), h = g.hero, ang = k * 1.37, dist = Math.min(P.within * .75, 360);
     const f = addFoe(g, foe.id, h.x + Math.cos(ang) * dist, h.y + Math.sin(ang) * dist);
     f.pcd = foe.patterns.map((_, i) => i === pi ? 0 : 1e9); f.phase = P.from || 0; f.speed = 0; h.hp = h.maxHp = 1e6;
+    company(g, f, P);
     let warnAt = -1, wounds = 0, quiet = 0, plan = null;
     for (let i = 0; i < 60 * 14 && quiet <= 30; i++) {
       let inp = NONE;
@@ -2942,8 +3021,11 @@ test('6b. arena patterns (`read`, SPEC 1.17): who stands is struck, and after a 
             // (and where a part leaves lasting ground, such as 袁洪's hills, the way must stay off it while it lasts). Changed
             // 2026-11-29: before, the reader planned only against each part's strike and rode on through ground a part had just
             // left behind; no player rides through a hill he has just seen rise. The bar is unchanged: a place must still exist.
+            // (Changed 2026-11-29 too: 纣王's wronged souls drift on from where they rise, `vx`/`vy` on the warning; the reader
+            // keeps off each soul's path as it goes, as off a hill. The bar is unchanged.)
             const clear = z => { const S = t + z.life - z.t, [px, py] = at(S); if (inZone(z, px, py, HERO.r + 4)) return false; const L = z.P && z.P.leaves; if (!L) return true;
-              for (let s = S + (L.delay || 0); s <= S + L.life; s += .1) { const [qx, qy] = at(s); if (Math.hypot(qx - z.x, qy - z.y) < (L.r || z.r) + HERO.r * .5 + 4) return false; } return true; };
+              const vx = z.drift ? z.vx : 0, vy = z.drift ? z.vy : 0, life = z.drift || L.life;
+              for (let s = S + (L.delay || 0); s <= S + life; s += .1) { const [qx, qy] = at(s); if (Math.hypot(qx - z.x - vx * (s - S), qy - z.y - vy * (s - S)) < (L.r || z.r) + HERO.r * .5 + 4) return false; } return true; };
             if (zs.every(clear)) { plan = {D, x: x0 + dx, y: y0 + dy}; break search; }
           }
           if (!plan) plan = {D: 1e9, x: h.x, y: h.y};

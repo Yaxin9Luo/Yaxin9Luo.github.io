@@ -11,6 +11,7 @@
 //   the patterns     drawn from his warn zones while they live (warning) and when they end (landing): lanes, circles, rings
 import { createKongxuan } from './kongxuan.js';
 import { createYuanhong } from './yuanhong.js';
+import { createZhouwang } from './zhouwang.js';
 
 const TAU = Math.PI * 2;
 const ease = (u) => { const q = Math.min(1, Math.max(0, u)); return q * q * (3 - 2 * q); };
@@ -33,11 +34,16 @@ export function createDuel({ W, GW, DW, spic, veil, kick = () => {}, hold = () =
   const KX = () => !!(duel && duel.kind === 'kongxuan');
   // 袁洪's set (yuanhong.js), handed over the same way
   const YH = () => !!(duel && duel.kind === 'yuanhong');
-  let kx = null, yh = null, fallHow = 'fall';
+  // 纣王's set (zhouwang.js), handed over the same way
+  const ZW = () => !!(duel && duel.kind === 'zhouwang');
+  let kx = null, yh = null, zw = null, fallHow = 'fall';
   /** whether this zone or blow is the duel boss's (the paper effects stand aside for it) */
-  const owns = (srcKind) => inDuel() && G.campaign.duel.kind === srcKind;
+  // 纣王's foxes fight beside him (the user, 11-29): their blows are drawn in his duel, in his phase's medium, so the fight reads as his
+  const FOX = { daji: 1, ximei: 1, wanggui: 1 };
+  const ofDuel = (src) => { const k = G && G.campaign && G.campaign.duel && G.campaign.duel.kind; return !!k && (src === k || (k === 'zhouwang' && !!FOX[src])); };
+  const owns = (srcKind) => inDuel() && ofDuel(srcKind);
 
-  function onEvent(e, game) { if (game) G = game; const t = e.type; if (kx) kx.onEvent(e, clock); if (yh) yh.onEvent(e, clock);
+  function onEvent(e, game) { if (game) G = game; const t = e.type; if (kx) kx.onEvent(e, clock); if (yh) yh.onEvent(e, clock); if (zw) zw.onEvent(e, clock);
     if (t === 'duelBegin') { duel = { id: e.id, kind: e.kind, x: e.arena.x, y: e.arena.y, r: e.arena.r }; beginAt = clock; phase = 0; kick(26); return; }
     if (t === 'arena') { if (duel) { duel.x = e.x; duel.y = e.y; duel.r = e.r; } phase = e.phase || 0; arenaAt = clock; return; }
     if (t === 'duelPhase') { phaseAt = clock; kick(20); return; }
@@ -54,11 +60,13 @@ export function createDuel({ W, GW, DW, spic, veil, kick = () => {}, hold = () =
   const sealNow = () => (sealAt >= beginAt ? sealAt : (G && G.campaign && G.campaign.duel && typeof G.campaign.duel.t === 'number' ? Infinity : beginAt + BEGIN_DELAY));
   function watch() { const zs = G && G.zones; const kind = duel && duel.kind;
     { const d = G && G.campaign && G.campaign.duel; if (duel && sealAt < beginAt && d && typeof d.t === 'number' && d.t >= BEGIN_DELAY) sealAt = clock; }
-    if (zs && kind && inDuel()) for (const z of zs) { if (z.dead || z.side !== 'shang' || z.src !== kind || !z.pattern) continue; let o = zones.get(z);
+    if (zs && kind && inDuel()) for (const z of zs) { if (z.dead || z.side !== 'shang' || !z.pattern || (z.src !== kind && !(kind === 'zhouwang' && FOX[z.src]))) continue; let o = zones.get(z);
       if (!o) zones.set(z, (o = { pat: z.pattern, shape: z.shape || (z.kind === 'wall' ? 'wall' : 'circle'), born: clock }));
-      Object.assign(o, { x: z.x, y: z.y, r: z.r, r0: z.r0, dir: z.dir, len: z.len, w: z.w, gap: z.gap, angle: z.angle, el: z.lightEl, order: z.order, p: z.life > 0 && isFinite(z.life) ? clamp(z.t / z.life) : 1, left: z.life > 0 && isFinite(z.life) ? z.life - z.t : 0, kind: z.kind, seen: clock }); }
+      Object.assign(o, { x: z.x, y: z.y, r: z.r, r0: z.r0, dir: z.dir, len: z.len, w: z.w, gap: z.gap, angle: z.angle, el: z.lightEl, order: z.order, vx: z.vx, vy: z.vy, p: z.life > 0 && isFinite(z.life) ? clamp(z.t / z.life) : 1, left: z.life > 0 && isFinite(z.life) ? z.life - z.t : 0, kind: z.kind, seen: clock }); }
     for (const [z, o] of zones) if (o.seen !== clock) { zones.delete(z); if (o.kind !== 'wall') land(o); } }
   function land(o) { if (o.kind === 'dark') return;
+    // (his souls' ends come as events, soulCling and soulGone; his pillar falls away in its own last half second)
+    if (ZW()) { if (o.kind === 'soul' || o.kind === 'pillar') return; lands.push({ ...o, how: 'zw', at: clock }); kick(o.pat === 'towerThrow' || o.pat === 'pillar' ? 9 : o.pat === 'wrongedSouls' ? 0 : 7); if (lands.length > 60) lands.shift(); return; }
     if (YH()) { lands.push({ ...o, how: 'yh', at: clock }); kick(o.kind === 'hill' ? 0 : o.pat === 'riversRun' || o.pat === 'whiteQi' ? 9 : 7); if (lands.length > 60) lands.shift(); return; }
     if (KX()) { lands.push({ ...o, how: 'kx', at: clock }); kick(o.pat === 'fiveLights' || o.pat === 'tailFan' ? 10 : 7); if (lands.length > 60) lands.shift(); return; }
     const how = LAND[o.pat] || (o.shape === 'lane' ? 'thunder' : 'bolt'); lands.push({ ...o, how, at: clock });
@@ -81,12 +89,23 @@ export function createDuel({ W, GW, DW, spic, veil, kick = () => {}, hold = () =
       const u0 = 0.02 + (i % 5) * 0.19, rot = Math.atan2(Y1 - Y0, X1 - X0), kx = L / (C[7] * 0.2 * 0.98), sx0 = kx * (C[7] * u0 - C[5]);
       D(c, n, X0 - Math.cos(rot) * sx0, Y0 - Math.sin(rot) * sx0, rot, kx, (wWorld * V.z * Math.hypot(Math.cos(bm), Math.sin(bm) * V.KY)) / 144, a * veil(V, (X0 + X1) / 2, (Y0 + Y1) / 2), u0, u0 + 0.2); } }
 
+  // (the page's duel framing, 2026-11-29: the ring drawn at 0.8 of its old size, 0.56 at 1280×720, 0.3 on a phone) a warning's ruled
+  // edges keep their weight on screen: below the old zoom (0.9 device px per css px per world unit) each edge is laid twice more,
+  // d px to either side, so its lines thicken by 2d and stay where they were
+  const thickPx = (V) => Math.max(0, Math.min(2.4, (0.95 - V.z / (V.dpr || 1)) * 5)) * (V.dpr || 1);
+  function alongLaneT(c, V, n, l, a, wcell = 144, u0 = 0, u1 = 1) { alongLane(c, n, l, a, wcell, u0, u1); const d = thickPx(V); if (d < 0.4) return; const nx = -Math.sin(l.rot) * d, ny = Math.cos(l.rot) * d;
+    for (const s2 of [-1, 1]) alongLane(c, n, { ...l, X0: l.X0 + nx * s2, Y0: l.Y0 + ny * s2 }, a * 0.8, wcell, u0, u1); }
+  // (the framing check: a ring round the hero was thinned away by his clear patch) warning rings lie on the ground under the figures, so
+  // they never hide him: no clear patch for them
+  function ringOfT(c, V0, n, x, y, r, wWorld, a, gapDir = null, gap = 0, N = 24) { const V = { ...V0, hero: null }; ringOf(c, V, n, x, y, r, wWorld, a, gapDir, gap, N); const d = thickPx(V) / Math.max(1e-3, V.z); if (d * V.z < 0.4) return;
+    for (const s2 of [-1, 1]) ringOf(c, V, n, x, y, r + d * s2, wWorld, a * 0.8, gapDir, gap, N); }
   function warnDraw(c, V, layer) { if (layer !== 'ground') return; const z = V.z;
     // the soonest strike of each pattern now: only the lanes of that beat are lit (thunderRows' second beat comes 0.9 s after
     // the first, inside any fixed window, so lit is "in the next beat", not "within so long of its strike")
-    const firstLeft = new Map(); for (const o of zones.values()) if (o.shape === 'lane' || ((KX() || YH()) && o.kind !== 'dark' && o.kind !== 'hill')) firstLeft.set(o.pat, Math.min(firstLeft.get(o.pat) ?? 1e9, o.left));
+    const firstLeft = new Map(); for (const o of zones.values()) if (o.shape === 'lane' || ((KX() || YH() || ZW()) && o.kind !== 'dark' && o.kind !== 'hill' && o.kind !== 'soul' && o.kind !== 'pillar')) firstLeft.set(o.pat, Math.min(firstLeft.get(o.pat) ?? 1e9, o.left));
     if (KX()) { kx.groundDraw(c, V); for (const o of zones.values()) kx.warn(c, V, o, firstLeft); return; }
     if (YH()) { for (const o of zones.values()) yh.warn(c, V, o, firstLeft); yh.groundDraw(c, V); return; }
+    if (ZW()) { zw.groundDraw(c, V); for (const o of zones.values()) zw.warn(c, V, o, firstLeft); return; }
     for (const o of zones.values()) { const a = 0.55 + 0.45 * o.p;
       // (the tester, 16 rides: thunderRows' warnings read like its strikes) a warned lane is restrained: its gold-ruled edges, and a
       // dry wash over its whole length from the start (0.25, rising to 0.45 as the time runs out; the lead: a lane told at once),
@@ -99,7 +118,7 @@ export function createDuel({ W, GW, DW, spic, veil, kick = () => {}, hold = () =
         // wash up to 0.6 with a slow pulse quickening in its last 0.4 s, and dry sparks crawling along it, so "live" is told by motion
         if (!next) { alongLane(c, 'dveil', l, 0.2); alongLane(c, 'dedge0', l, 0.2); continue; }
         const hz = o.left < 0.4 ? 7 : 2.5, pulse = 0.82 + 0.18 * Math.sin(clock * TAU * hz);
-        alongLane(c, 'dedge', l, 0.8 + 0.2 * soon);
+        alongLaneT(c, V, 'dedge', l, 0.8 + 0.2 * soon);
         // the dry wash laid twice (both band paintings), so its hairs cover the lane and its value reads at a glance
         for (const n of ['dlane_0', 'dlane_1']) alongLane(c, n, l, (0.3 + 0.3 * soon) * pulse);
         // and once more screened (light added), so it lifts the pale centre of the arena as well as the night ground
@@ -113,14 +132,15 @@ export function createDuel({ W, GW, DW, spic, veil, kick = () => {}, hold = () =
         // lightest thing on the warm dark ground and still reads as fire (the lead: dragonPillars' warning the clearest in phase 2)
         if (fire) ringOf(c, V, 'dlane_0', o.x, o.y, ((o.r || 160) + (o.r0 || 0)) / 2, w, a * 0.25, o.gap ? o.dir : null, o.gap || 0);
         ringOf(c, V, fire ? 'dband_0' : 'dlane_0', o.x, o.y, ((o.r || 160) + (o.r0 || 0)) / 2, w, a, o.gap ? o.dir : null, o.gap || 0); }
-      else { const X = V.sx(o.x), Y = V.sy(o.y), k = (o.r || 100) * 2 * z / 236; D(c, 'ddisc', X, Y, clock * 0.4, k, k * V.KY, (0.14 + 0.16 * o.p) * veil(V, X, Y)); D(c, 'dring', X, Y, -clock * 0.3, k * 1.02, k * 1.02 * V.KY, a * veil(V, X, Y));
+      else { const X = V.sx(o.x), Y = V.sy(o.y), k = (o.r || 100) * 2 * z / 236; D(c, 'ddisc', X, Y, clock * 0.4, k, k * V.KY, (0.14 + 0.16 * o.p) * veil(V, X, Y)); D(c, 'dring', X, Y, -clock * 0.3, k * 1.02, k * 1.02 * V.KY, a); { const d = (2 * thickPx(V)) / Math.max(1, (o.r || 100) * z); if (d > 0.002) for (const s2 of [-1, -0.5, 0.5, 1]) D(c, 'dring', X, Y, -clock * 0.3, k * 1.02 * (1 + d * s2), k * 1.02 * (1 + d * s2) * V.KY, 0.8 * a); }
         // (restrained like the lanes: a faint disc, the ruled ring at its edge) a ring filling inward as the time runs
         const kf = k * (1 - 0.85 * o.p); D(c, 'dring', X, Y, -clock * 0.5, kf, kf * V.KY, 0.35 + 0.4 * o.p); } } }
 
   function landDraw(c, V, layer) { const z = V.z, over = layer === 'over';
-    for (let i = 0; i < lands.length; i++) { const o = lands[i], t = clock - o.at, life = o.how === 'yh' ? yh.lifeOf(o) : o.how === 'fire' ? 0.9 : 0.7; if (t > life) { if (over) lands.splice(i--, 1); continue; }
+    for (let i = 0; i < lands.length; i++) { const o = lands[i], t = clock - o.at, life = o.how === 'yh' ? yh.lifeOf(o) : o.how === 'zw' ? zw.lifeOf(o) : o.how === 'fire' ? 0.9 : 0.7; if (t > life) { if (over) lands.splice(i--, 1); continue; }
       if (o.how === 'kx') { kx.land(c, V, o, t, layer); continue; }
       if (o.how === 'yh') { yh.land(c, V, o, t, layer); continue; }
+      if (o.how === 'zw') { zw.land(c, V, o, t, layer); continue; }
       if (o.shape === 'lane') { const l = laneOf(o, V), c0 = Math.cos(o.dir || 0), s0 = Math.sin(o.dir || 0), at = (s) => [V.sx(o.x + c0 * (o.len || 600) * s), V.sy(o.y + s0 * (o.len || 600) * s)];
         // the ground flashes pale for a few frames along the lane, then the light goes
         if (!over) { const fl = t < 0.08 ? 1 : Math.max(0, 1 - (t - 0.08) / 0.25); alongLane(c, 'dlane_1', l, fl); alongLane(c, 'dlane_0', l, fl * 0.8);
@@ -162,6 +182,8 @@ export function createDuel({ W, GW, DW, spic, veil, kick = () => {}, hold = () =
     // 孔宣: the gold bound, and at the begin and each beat the five lights going out from him in rings across the arena
     // 袁洪: the bound in his phase's medium, and a ring of it going out from him at the begin and at each beat
     if (YH()) { if (layer === 'ground') { { const bn = yh.boundCell(phase); ringOf(c, V, bn, ax, ay, r, bn === 'yriver' ? 30 : 34, 0.6 * a0, null, 0, 40); } const b = boss(), bx = b ? b.x : ax, by = b ? b.y : ay; yh.beat(c, V, clock - sealNow(), bx, by, r); yh.beat(c, V, clock - phaseAt, bx, by, r); } return; }
+    // 纣王: the bound in his phase's medium (in 摘星楼 a low fire along it), his entrance's banners and a ring out at each beat
+    if (ZW()) { if (layer === 'ground') { ringOf(c, V, zw.boundCell(phase), ax, ay, r, 32, 0.6 * a0, null, 0, 40); zw.boundFire(c, V, ax, ay, r, a0); const b = boss(), bx = b ? b.x : ax, by = b ? b.y : ay; zw.beat(c, V, clock - beginAt, ax, ay, r, true); if (phaseAt > beginAt) zw.beat(c, V, clock - phaseAt, bx, by, r, false); } return; }
     if (KX()) { if (layer === 'ground') { ringOf(c, V, 'dlane_0', ax, ay, r, 26, 0.75 * a0, null, 0, 40); const b = boss(), bx = b ? b.x : ax, by = b ? b.y : ay; kx.beat(c, V, clock - sealNow(), bx, by, r); kx.beat(c, V, clock - phaseAt, bx, by, r); } return; }
     if (layer === 'ground') {
       // the bound: a ruled gold line round the arena, thin; in 绝龙岭 a low fire living along it
@@ -198,9 +220,18 @@ export function createDuel({ W, GW, DW, spic, veil, kick = () => {}, hold = () =
       else { const k = (0.2 + 0.25 * q) * z; D(c, m.k === 'ready' ? 'wcut_1' : 'wcut_0', X, Y - 90 * gr * z, q * 2, k, k, (1 - q) * 0.9); } } }
   // the fall (duelFall, held 3 s), the reward: 通天神火柱, nine pillars of fire at full height rising one by one round him and closing
   // in over two seconds, the arena lit warm by them; then a quiet beat while his soul goes up, pale, toward 封神台
-  function fallDraw(c, V, layer) { const t = clock - fallAt; if (fallAt < 0 || t > 3.4) return; const z = V.z, f = boss(), x = fallX != null ? fallX : f ? f.x : duet(0), y = fallY != null ? fallY : f ? f.y : duet(1);
+  // (the page's sky strip) every fall is cut at the strip's foot: nothing of it rises into the strip or under the bar
+  function fallDraw(c, V, layer) { const t = clock - fallAt; if (fallAt < 0 || t > (fallHow === 'tower' ? 6.4 : 3.4)) return; const cut = c.scissor ? top(c) : 0;
+    if (cut) c.scissor([0, cut, c.canvas.width, c.canvas.height]); try { fallBody(c, V, layer, t); } finally { if (cut) c.scissor(null); } }
+  // after 纣王's tower end, while the run is won (game.phase 'won'; the page keeps the view behind the end sheet and steps nothing): his
+  // ruin held, burning down (zhouwang.js ruin), from the fall's last second on, or eased in from when the win came if that was later
+  let wonAt = -9; const heldEnd = () => fallHow === 'tower' && fallAt > 0 && !!G && G.phase === 'won';
+  function ruinDraw(c, V, layer) { if (!zw || !heldEnd()) { wonAt = -9; return; } if (wonAt < fallAt) wonAt = clock; const t = clock - fallAt, a0 = wonAt - fallAt < 5.6 ? clamp((t - 5.6) / 0.8) : clamp((clock - wonAt) / 0.6);
+    const cut = c.scissor ? top(c) : 0; if (cut) c.scissor([0, cut, c.canvas.width, c.canvas.height]); try { zw.ruin(c, V, layer, Math.max(0, t - 5.6), fallX, fallY, a0); } finally { if (cut) c.scissor(null); } }
+  function fallBody(c, V, layer, t) { const z = V.z, f = boss(), x = fallX != null ? fallX : f ? f.x : duet(0), y = fallY != null ? fallY : f ? f.y : duet(1);
     if (fallHow === 'taken') { kx.fall(c, V, layer, t, x, y); return; }
     if (fallHow === 'bound') { yh.fall(c, V, layer, t, x, y); return; }
+    if (fallHow === 'tower') { zw.fall(c, V, layer, t, x, y); return; }
     const close = ease(clamp((t - 0.6) / 1.6)), out = 1 - clamp((t - 2.1) / 0.5), R = 300 - 150 * close;
     // the nine round him, turning a little as they close, so they read as a ring round a point
     const at9 = (k) => { const b = (k / 9) * TAU + 0.35 - 0.5 * close; return [b, x + Math.cos(b) * R, y + Math.sin(b) * R]; };
@@ -237,26 +268,35 @@ export function createDuel({ W, GW, DW, spic, veil, kick = () => {}, hold = () =
       D(c, 'dpillar', X, Yb, 0, 1.4 * z, 1.4 * z, 0.6 * a); D(c, 'gsoul', X, Y, 0, 2.2 * z, 2.2 * z, a); } }
   const duet = (i) => (duel ? (i ? duel.y : duel.x) : 0);
 
-  kx = createKongxuan({ D, cell, laneOf, alongLane, ringOf, veil, kick, prewarm, now: () => clock, boss, grow, G: () => G, zones: () => zones.values() });
-  yh = createYuanhong({ D, cell, laneOf, alongLane, ringOf, veil, kick, now: () => clock, boss, grow, G: () => G, phase: () => phase, kind: () => duel && duel.kind });
+  kx = createKongxuan({ top: (c) => top(c), D, cell, laneOf, alongLane, ringOf, veil, kick, prewarm, now: () => clock, boss, grow, G: () => G, zones: () => zones.values() });
+  zw = createZhouwang({ top: (c) => top(c), laneT: alongLaneT, ringT: ringOfT, D, cell, laneOf, alongLane, ringOf, veil, kick, hold, prewarm, arena: () => duel, figs: () => figs, now: () => clock, boss, grow, G: () => G, phase: () => phase, kind: () => duel && duel.kind });
+  yh = createYuanhong({ top: (c) => top(c), laneT: alongLaneT, ringT: ringOfT, D, cell, laneOf, alongLane, ringOf, veil, kick, now: () => clock, boss, grow, G: () => G, phase: () => phase, kind: () => duel && duel.kind });
   // 袁洪's scroll unrolling: everything of his is cropped right of its edge while it goes, the roller drawn after, unclipped
   const crop = (c) => { const x = YH() && c.scissor ? yh.cropX(c) : null; if (x != null) c.scissor([x, 0, c.canvas.width, c.canvas.height]); return x != null; };
-  function drawGround(c, V, game, dt) { clock += dt; if (game) G = game; watch(); if (!duel && !lands.length && !scorches.length) return; const cr = crop(c); scorchDraw(c, V); arenaDraw(c, V, 'ground'); warnDraw(c, V, 'ground'); landDraw(c, V, 'ground'); fallDraw(c, V, 'ground'); if (cr) c.scissor(null); if (YH()) yh.unrollDraw(c, V); }
+  function drawGround(c, V, game, dt) { clock += dt; if (game) G = game; watch(); ruinDraw(c, V, 'ground'); if (!duel && !lands.length && !scorches.length) return; const cr = crop(c); scorchDraw(c, V); arenaDraw(c, V, 'ground'); warnDraw(c, V, 'ground'); landDraw(c, V, 'ground'); fallDraw(c, V, 'ground'); if (cr) c.scissor(null); if (YH()) yh.unrollDraw(c, V); }
   // 闻仲's third eye opens on his brow while its lanes are warned (the 天眼 painting, small)
   function browEye(c, V) { let on = 0; for (const o of zones.values()) if (o.pat === 'thirdEye') on = Math.max(on, o.p); const f = boss(); if (!on || !f) return;
     // figures-key paints his third eye open on his brow and sets u.eyeAt (world units, pose and size applied) each frame; here
     // only the opening's flare and a ring of gold going out from it
     const ea = f.eyeAt, X = ea ? V.sx(ea[0]) : V.sx(f.x), Y = ea ? V.sy(ea[1]) : V.sy(f.y) - 137 * grow() * V.z, q = clamp(on / 0.3); if (q >= 1) return; const a = (1 - q) * veil(V, X, Y), kr = (0.25 + 0.5 * q) * V.z;
     D(c, 'whalo_gold', X, Y, q, kr, kr, 0.9 * a); D(c, 'gshock_0', X, Y, 0, kr * 0.8, kr * 0.8, 0.7 * a); }
-  function drawOver(c, V, game) { if (game) G = game; if (!duel && !lands.length && !marks.length) return; const cr = crop(c); browEye(c, V); landDraw(c, V, 'over'); arenaDraw(c, V, 'over'); if (KX()) kx.overDraw(c, V); if (YH()) yh.overDraw(c, V); marksDraw(c, V); fallDraw(c, V, 'over'); if (cr) c.scissor(null); }
+  function drawOver(c, V, game) { if (game) G = game; ruinDraw(c, V, 'over'); if (!duel && !lands.length && !marks.length) return; const cr = crop(c); browEye(c, V); landDraw(c, V, 'over'); arenaDraw(c, V, 'over'); if (KX()) kx.overDraw(c, V); if (YH()) yh.overDraw(c, V); if (ZW()) zw.overDraw(c, V); marksDraw(c, V); fallDraw(c, V, 'over'); if (cr) c.scissor(null); }
   // how strongly the player's side is drawn during a duel (glctx.alphaMul over his treasures, generals and squads): 0.55 while
   // the fight goes on, 0.3 for the second a set piece owns (the begin, a phase beat, the fall, and 四将, the 雷部 rows, 绝龙岭)
   const SIGNATURE = { thunderRows: 1, fourGenerals: 1, dragonPillars: 1, tailFan: 1 };
-  function duck() { if (!inDuel() && !(fallAt > 0 && clock - fallAt < 3.2)) return 1;
-    let set = clock - sealNow() < 2.4 || clock - phaseAt < 2.6 || (fallAt > 0 && clock - fallAt < 3.2) || (kx && kx.fanOn()) || (YH() && yh.duckOn());
+  // (after 纣王's tower end, while the run is won, the player's side stays down so his ruin reads behind the end sheet)
+  function duck() { if (heldEnd()) return 0.3; const fl = fallHow === 'tower' ? 6.2 : 3.2; if (!inDuel() && !(fallAt > 0 && clock - fallAt < fl)) return 1;
+    let set = clock - sealNow() < 2.4 || clock - phaseAt < 2.6 || (fallAt > 0 && clock - fallAt < fl) || (kx && kx.fanOn()) || (YH() && yh.duckOn()) || (ZW() && zw.duckOn());
     if (!set) for (const o of zones.values()) if (SIGNATURE[o.pat]) { set = true; break; }
     if (!set) for (const o of lands) if (SIGNATURE[o.pat] && clock - o.at < 0.8) { set = true; break; }
+    if (ZW() && zw.deepDuck()) return 0.15;
     return set ? 0.3 : 0.55; }
-  function reset() { if (kx) kx.reset(); if (yh) yh.reset(); zones.clear(); lands.length = scorches.length = marks.length = 0; duel = null; beginAt = phaseAt = fallAt = endAt = arenaAt = -9; phase = 0; }
-  return { onEvent, drawGround, drawOver, reset, owns, duck, inDuel, setUnroll: (u) => yh && yh.setUnroll(u) };
+  function reset() { if (kx) kx.reset(); if (yh) yh.reset(); if (zw) zw.reset(); zones.clear(); lands.length = scorches.length = marks.length = 0; duel = null; beginAt = phaseAt = fallAt = endAt = arenaAt = wonAt = -9; phase = 0; }
+  // the art module's drawer of a unit (art/index.js drawUnitAgain), for 纣王's foxes riding their lanes
+  let figs = null;
+  // the page's sky strip under the bar (device px from the top, 0 outside a duel; fx.setSkyFoot): nothing of the duels' sits above it.
+  // Without it, the old rule: the bar's band, about 24% of the view
+  let skyFoot = 0;
+  const top = (c) => (skyFoot > 0 ? skyFoot + 8 : c.canvas.height * 0.24);
+  return { onEvent, drawGround, drawOver, reset, owns, duck, inDuel, setUnroll: (u) => yh && yh.setUnroll(u), useFigures: (f) => { figs = typeof f === 'function' ? f : null; }, setSkyFoot: (px) => { skyFoot = +px || 0; } };
 }

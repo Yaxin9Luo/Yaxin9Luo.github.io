@@ -112,7 +112,15 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
     yuanhong: { atlas: 'paint-duel-yh', gold: false, rims: { mei: { pre: 'yh-mei', n: 5, every: 1, rr: 1.06, r: 16 }, gal: { pre: 'yh-gal', n: 5, every: 1, rr: 1.06, r: 16 }, scr: { pre: 'yh-scr', n: 5, every: 1, rr: 1.06, r: 16 } },
       phases: [{ disc: [122, 124, 108], ink: [30, 36, 46], sky: 'yh-sky00', wide: true, top: [70, 78, 88], pool: [206, 210, 204], seal: 0, rim: 'mei', mist: true, floor: 'yh-floor00' },
         { disc: [74, 94, 124], ink: [10, 16, 30], sky: 'yh-sky10', wide: true, shade: [110, 128, 170], top: [30, 40, 62], pool: [160, 170, 184], seal: 0, rim: 'gal', wind: true, floor: 'yh-floor10' },
-        { disc: [166, 148, 118], ink: [50, 32, 34], sky: 'yh-sky20', wide: true, top: [60, 40, 38], pool: [232, 216, 184], seal: 0, rim: 'scr', unroll: true, floor: 'yh-floor20', brocade: 'yh-brocade0' }] } };
+        { disc: [166, 148, 118], ink: [50, 32, 34], sky: 'yh-sky20', wide: true, top: [60, 40, 38], pool: [232, 216, 184], seal: 0, rim: 'scr', unroll: true, floor: 'yh-floor20', brocade: 'yh-brocade0' }] },
+    // 纣王 (95-97): the 午门 in full state by day; 垓心, ringed by the host of 周 (三十五骑, painted riders with life: `sway` bends them
+    // on slow cycles, `stamp` a hoof now and then, with dust); 摘星楼 burning over the city at night, falling in at towerFall. Values
+    // agreed with the effects (vermilion and gold; ink, gold and lead white; lead white, cinnabar and orpiment on night): a light warm
+    // paving, a mid ochre earth, a dark cool ash, so the fire stays in the sky and on the rim and never on the fight
+    zhouwang: { atlas: 'paint-duel-zw', gold: false, rims: { ban: { pre: 'zw-ban', n: 5, every: 1, rr: 1.06, r: 16, sway: 9, flag: 1.2 }, ride: { pre: 'zw-ride', n: 5, every: 1, at: 30, rr: 1.07, stag: 0.06, r: 16, sway: 6, flag: 2.2, stamp: true }, ruin: { pre: 'zw-ruin', n: 5, every: 1, rr: 1.06, r: 16, sway: 2 } },
+      phases: [{ disc: [158, 150, 136], ink: [74, 38, 30], sky: 'zw-sky00', wide: true, top: [130, 84, 60], pool: [236, 214, 170], seal: 0, rim: 'ban', floor: 'zw-floor00' },
+        { disc: [128, 116, 96], ink: [28, 34, 46], sky: 'zw-sky10', wide: true, top: [44, 50, 62], pool: [196, 196, 200], seal: 0, rim: 'ride', dust: true, floor: 'zw-floor10' },
+        { disc: [76, 78, 86], solid: true, night: true, ink: [22, 14, 14], sky: 'zw-sky20', wide: true, top: [150, 52, 30], pool: [240, 150, 70], seal: 0, rim: 'ruin', fire: [236, 128, 48], ring: [150, 72, 34], lit: [108, 68, 52], heat: [150, 36, 14], tower: 'zw-tower0', floor: 'zw-floor20' }] } };
   const KIND = (a) => ARENAS[(a && a.kind) || 'wenzhong'] || ARENAS.wenzhong;
   // the five colours of 孔宣's light, one palette with the effects' lights and the bird (render-spike's fx.gen.mjs PAINT, first tone): wood, fire, earth, metal, water
   const FIVE = ['#4C9A4A', '#E24A2C', '#EDB83C', '#F8F3E6', '#2F64C0'].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
@@ -134,8 +142,8 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
     steps.push(() => { x.putImageData(im, 0, 0); sealLines[kind] = c; im = null; }); return steps; };
   // warm an arena ahead, one step a frame (drawBase), once its atlas has decoded: each phase's sprites built, and every image the
   // arena draws used once at 1 px off-screen, so neither the building nor the first upload falls on the duel's first frames
-  let lastBase = 0, skipped = 0; let warm = []; G.warmDuel = (kind = 'wenzhong') => { const A = duelAtlases[kind]; if (!A) return; const push = (f) => warm.push([kind, f]); for (const f of sealSteps(kind, A)) push(f); for (let ph = 0; ph < 3; ph++) for (const t of ['disc', 'ink', 'pool']) push(() => arenaSprite(kind, ph, t));
-    push((ctx) => { if (ctx.prewarm) ctx.prewarm(A.img); else ctx.drawImage(A.img, 0, 0, 2, 2, -4, -4, 2, 2); });   /* the renderer takes a big atlas up in 512-row strips, one a frame */ for (let ph = 0; ph < 3; ph++) for (const t of ['disc', 'ink', 'pool']) push((ctx) => ctx.drawImage(arenaSprite(kind, ph, t), 0, 0, 2, 2, -4, -4, 2, 2));
+  let lastBase = 0, skipped = 0; let warm = []; G.warmDuel = (kind = 'wenzhong') => { const A = duelAtlases[kind]; if (!A) return; const push = (f) => warm.push([kind, f]); for (const f of sealSteps(kind, A)) push(f); const RINGS = (ph) => { const A = ARENAS[kind].phases[ph]; return ['disc', 'ink', 'pool'].concat(A.ring ? ['ring'] : [], A.lit ? ['lit', 'litall'] : [], A.heat ? ['heat', 'heatall'] : []); }; for (let ph = 0; ph < 3; ph++) for (const t of RINGS(ph)) push(() => arenaSprite(kind, ph, t));
+    push((ctx) => { if (ctx.prewarm) ctx.prewarm(A.img); else ctx.drawImage(A.img, 0, 0, 2, 2, -4, -4, 2, 2); });   /* the renderer takes a big atlas up in 512-row strips, one a frame */ for (let ph = 0; ph < 3; ph++) for (const t of RINGS(ph)) push((ctx) => ctx.drawImage(arenaSprite(kind, ph, t), 0, 0, 2, 2, -4, -4, 2, 2));
     push((ctx) => { if (sealLines[kind]) ctx.drawImage(sealLines[kind], 0, 0, 2, 2, -4, -4, 2, 2); ctx.drawImage(bolt, 0, 0, 2, 2, -4, -4, 2, 2); ctx.drawImage(doom, 0, 0, 1, 2, -4, -4, 1, 2); });
     const K = ARENAS[kind]; if (K.phases.some((ph) => ph.columns || ph.glow)) for (const col of FIVE) push((ctx) => { ctx.drawImage(columnOf(col), 0, 0, 2, 2, -4, -4, 2, 2); ctx.drawImage(glowOf(col), 0, 0, 2, 2, -4, -4, 2, 2); });
     for (const ph of K.phases) for (const col of ph.glow || []) push((ctx) => ctx.drawImage(glowOf(col), 0, 0, 2, 2, -4, -4, 2, 2));   /* the rim's own glow colours */
@@ -150,14 +158,22 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
   const inDuel = () => !!arena && arena.leave == null;   /* G.holdWarm (art/index.js): the run's first seconds with foes on the field */
   G.prefetchDuel = (kind = 'wenzhong') => { const K = ARENAS[kind]; return K ? atlas(K.atlas) : Promise.resolve(null); };   /* fetched and decoded only (loadArt, under the loading bar): its upload and warm-up start on the title's first frames */
   G.preloadDuel = (kind = 'wenzhong') => { if (!ARENAS[kind]) kind = 'wenzhong'; const K = ARENAS[kind];   /* a boss with no arena of his own uses 闻仲's (setArena) */ if (!duelWant[kind] && inDuel() && arena.kind !== kind) return Promise.resolve(); return duelWant[kind] || (duelWant[kind] = atlas(K.atlas).then((a) => { if (!a) return; duelAtlases[kind] = a; G.warmDuel(kind); })); };
-  G.setArena = (a) => { if (!a) { if (arena && arena.leave == null) arena.leave = now; return; } const kind = ARENAS[a.kind] ? a.kind : 'wenzhong'; G.preloadDuel(kind);
-    if (!arena || arena.leave != null) { arena = { ...a, kind, phase: a.phase || 0, t0: now, pt: now, from: a.phase || 0, beat: -9, hold: 0 }; G.props = G.props.filter((p) => !p.arena).concat(arenaProps(arena)); G.props.sort((p, q) => p.y - q.y); }
-    else { if ((a.phase || 0) !== arena.phase) { arena.from = arena.phase; arena.pt = now; } Object.assign(arena, a, { kind, phase: a.phase || 0 }); } };
+  // a tower end (纣王: towerFall) keeps the arena after duelEnd: the run is won and the end sheet comes up over the ring at night,
+  // the tower's ruin burning low where it fell (no drain to the day field); dropArena() clears it at once (a new run)
+  G.setArena = (a) => { if (!a) { if (arena && arena.leave == null && arena.fallT == null) arena.leave = now; return; } const kind = ARENAS[a.kind] ? a.kind : 'wenzhong'; G.preloadDuel(kind);
+    if (!arena || arena.leave != null) { arena = { ...a, kind, phase: a.phase || 0, t0: now, pt: now, from: a.phase || 0, beat: -9, hold: 0, lastT: a.last ? now : null, fallT: null }; G.props = G.props.filter((p) => !p.arena).concat(arenaProps(arena)); G.props.sort((p, q) => p.y - q.y); }
+    else { if ((a.phase || 0) !== arena.phase) { arena.from = arena.phase; arena.pt = now; } if (a.last && arena.lastT == null) arena.lastT = now; Object.assign(arena, a, { kind, phase: a.phase || 0 }); } };
+  /** 纣王's end (rules: towerFall {hold}): the burning 摘星楼 in the sky band falls in over `hold` s; arenaState().towerFall is its clock */
+  G.dropArena = () => { if (!arena) return; arena = null; G.props = G.props.filter((p) => !p.arena); };
+  G.towerFall = (hold = 2.5) => { if (arena && arena.fallT == null) { arena.fallT = now; arena.fallHold = hold || 2.5; } };
   let occ = []; G.setOccluders = (list) => { occ = list || []; };   /* [x, y] of figures and warnings each frame of a duel (art/index.js): a rim piece fades while any stands behind it */
+  /** 纣王's ringOfRiders (rules: its bands' `land`, centred on him, radius r): the painted riders the band reaches rear and recoil
+   *  away from him, as if he cut outward through them (each once per band, a little after the one before, nearer first) */
+  G.riderJolt = (x, y, r) => { if (!arena) return; for (const p of G.props) if (p.arena && KIND(arena).rims[p.arena] && KIND(arena).rims[p.arena].stamp) { const d = Math.hypot(p.x - x, p.y - y); if (d <= r + 70 && !(p.jolt > now - 0.6)) { p.jolt = now + Math.max(0, d - r * 0.6) / 900; p.jside = p.x >= x ? 1 : -1; } } };
   G.arenaBeat = (hold = 2.5) => { if (arena) { arena.beat = now; arena.hold = hold; } };
   // the scroll's unrolling (山河社稷图: a phase with `unroll`): its ground is revealed behind a vertical edge moving right to left over
   // 1.6 s from the phase's beat; the effects (render-spike) draw the roller, the silk's curled lip, its shadow and dust at x
-  const UNROLL = 1.6; let unrollNow = null;
+  const UNROLL = 1.6; let unrollNow = null, fallNow = null;
   const unrollOf = (V) => { if (!arena || arena.leave != null || arena.from === arena.phase || !KIND(arena).phases[arena.phase].unroll) return null; const t = now - arena.pt; if (t >= UNROLL) return null; const u = smooth(0, UNROLL, t); return { u, x: V.W * (1 - u), dir: -1, h0: 0, h1: V.H }; };
   // a draw cropped to device x0 <= x <= x1 (no clip() in the GL context): drawImage and fillRect under an axis-aligned transform
   const cropX = (ctx, x0, x1) => { const di = ctx.drawImage, fr = ctx.fillRect, st = ctx.setTransform; let M = [1, 0, 0, 1, 0, 0];
@@ -167,18 +183,21 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
       const f = span(M[0], M[4], dx, dw); if (!f) return; return di.call(this, img, sx + sw * f[0], sy, sw * (f[1] - f[0]), sh, dx + dw * f[0], dy, dw * (f[1] - f[0]), dh); };
     ctx.fillRect = function (x, y, w, h) { const f = span(M[0], M[4], x, w); if (!f) return; return fr.call(this, x + w * f[0], y, w * (f[1] - f[0]), h); };
     return () => { ctx.drawImage = di; ctx.fillRect = fr; ctx.setTransform = st; }; };
-  G.arenaState = () => (arena ? { x: arena.x, y: arena.y, r: arena.r, phase: arena.phase, kind: arena.kind, k: arenaK(), unroll: unrollNow } : null);
+  G.arenaState = () => (arena ? { x: arena.x, y: arena.y, r: arena.r, phase: arena.phase, kind: arena.kind, k: arenaK(), unroll: unrollNow, last: arena.lastT != null, towerFall: fallNow, tower: KIND(arena).phases.some((q) => q.tower) ? { x: arena.x + arena.r * 1.08, y: arena.y - arena.r * 0.25 } : null } : null);   /* tower: its foot in world px (纣王's 摘星楼), for a camera that wants it in frame */
   const arenaK = () => (!arena ? 0 : arena.leave != null ? 1 - smooth(0, 1.6, now - arena.leave) : smooth(0, 1.6, now - arena.t0));
   const beatK = () => (!arena || !arena.hold ? 0 : Math.max(0, Math.sin(Math.PI * clamp((now - arena.beat) / arena.hold))));
   // the rim: each group of the boss's pieces stands round the bound (every `every`-th of 16 places); a phase shows the group it names
-  function arenaProps(a) { const K = KIND(a), out = [], n = 16; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * Math.PI * 2;
-      for (const [grp, R] of Object.entries(K.rims)) { if (i % R.every) continue; const j = Math.floor(i / R.every) % R.n; out.push({ cell: R.pre + j, x: Math.round(a.x + Math.cos(t) * a.r * R.rr), y: Math.round(a.y + Math.sin(t) * a.r * R.rr), flip: R.every > 1 ? 1 : Math.cos(t) < 0 ? -1 : 1, r: R.r, arena: grp }); } } return out; }
+  function arenaProps(a) { const K = KIND(a), out = []; for (const [grp, R] of Object.entries(K.rims)) { const n = R.at || 16; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * Math.PI * 2, rr = R.rr + (i % 2 ? R.stag || 0 : 0);   /* `at` places round the ring (16); `stag`: every other one a row further out */
+      if (i % R.every) continue; const j = R.at ? (i * 3 + (i >> 3)) % R.n : Math.floor(i / R.every) % R.n; out.push({ cell: R.pre + j, x: Math.round(a.x + Math.cos(t) * a.r * rr), y: Math.round(a.y + Math.sin(t) * a.r * rr), flip: R.every > 1 ? 1 : Math.cos(t) < 0 ? -1 : 1, r: R.r, arena: grp, seed: i * 0.618 + j }); } } return out; }
   // drawn once per boss and phase: the disc (multiplied) with a brushed ink line at its front, its negative (ink outside), a light pool
-  function arenaSprite(kind, ph, t) { const key = kind + ph + t; if (arenaSprites[key]) return arenaSprites[key]; const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), im = x.createImageData(N, N), A = ARENAS[kind].phases[ph], col = t === 'disc' ? A.disc : t === 'ink' ? A.ink : A.pool;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const dx = (i + 0.5) / N * 2 - 1, dy = (j + 0.5) / N * 2 - 1, d = Math.hypot(dx, dy), th = Math.atan2(dy, dx), e = 0.92 + 0.025 * Math.sin(th * 7 + 1.3) + 0.018 * Math.sin(th * 13 + 0.4) + 0.012 * Math.sin(th * 29 + 2.2) + 0.008 * Math.sin(th * 61 + 0.7), dry = 0.5 + 0.5 * Math.sin(th * 173 + d * 40);
+  function arenaSprite(kind, ph, t) { const key = kind + ph + t; if (arenaSprites[key]) return arenaSprites[key]; const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), im = x.createImageData(N, N), A = ARENAS[kind].phases[ph], col = t === 'disc' ? A.disc : t === 'ink' ? A.ink : t === 'ring' ? A.ring || A.pool : t === 'lit' || t === 'litall' ? A.lit : t === 'heat' || t === 'heatall' ? A.heat : A.pool, far = t === 'heat' || t === 'heatall' ? HEAT : 1;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const dx = ((i + 0.5) / N * 2 - 1) * far, dy = ((j + 0.5) / N * 2 - 1) * far, d = Math.hypot(dx, dy), th = Math.atan2(dy, dx), e = 0.92 + 0.025 * Math.sin(th * 7 + 1.3) + 0.018 * Math.sin(th * 13 + 0.4) + 0.012 * Math.sin(th * 29 + 2.2) + 0.008 * Math.sin(th * 61 + 0.7), dry = 0.5 + 0.5 * Math.sin(th * 173 + d * 40);
       let a, r = col[0], g = col[1], b = col[2];
       if (t === 'disc') { a = d < e ? 1 : d < e + 0.02 ? 1 - (d - e) / 0.02 : 0; const dk = 1 - 0.28 * smooth(0.35, e, d); r *= dk; g *= dk; b *= dk; if (d > e - 0.025 && d < e + 0.01) { const m = 0.45 + 0.25 * dry; r *= m; g *= m; b *= m; } }   /* deeper toward the bound; a thin dark brushed line at the front */
       else if (t === 'ink') a = d < e ? 0 : Math.min(1, (d - e) / 0.03 * (0.75 + 0.25 * dry));
+      else if (t === 'lit' || t === 'litall') { const pr = (dx * 0.97 - dy * 0.24); a = (d < e ? 1 : d < e + 0.02 ? 1 - (d - e) / 0.02 : 0) * (t === 'litall' ? 1 : smooth(-0.7, 0.85, pr)) * (0.85 + 0.15 * dry); }   /* toward the tower (north-east), or all of it */
+      else if (t === 'heat' || t === 'heatall') { const td = Math.hypot(dx - 1.08, dy + 0.25); a = smooth(e, e + 0.06, d) * (t === 'heatall' ? Math.exp(-Math.max(0, d - 1) / 0.6) : Math.exp(-td / 0.75)) * (0.55 + 0.45 * (0.5 + 0.5 * Math.sin(th * 23 + d * 7))); }   /* streaked: smoke between the lights */   /* beyond the bound only: near the tower, or all round */
+      else if (t === 'ring') a = smooth(0.62, 0.9, d / e) * (1 - smooth(0.95, 1, d / e)) * (0.8 + 0.2 * dry);   /* the outer third of the disc only */
       else { a = Math.pow(Math.max(0, 1 - d), 1.6); }
       const o = (j * N + i) * 4; im.data[o] = r; im.data[o + 1] = g; im.data[o + 2] = b; im.data[o + 3] = Math.round(a * 255); }
     x.putImageData(im, 0, 0); return (arenaSprites[key] = c); }
@@ -187,19 +206,22 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
   // a painting drawn whole across the sky (孔宣's tail), its left and right thirds faded into the night, baked once from its cell
   const fans = {}; const fanOf = (name, kind = arena && arena.kind) => { if (fans[name]) return fans[name]; const DA = duelAtlases[kind], q = DA && DA.cells[name]; if (!q) return null; const c = document.createElement('canvas'); c.width = q[2]; c.height = q[3]; const x = c.getContext('2d'); x.drawImage(DA.img, q[0], q[1], q[2], q[3], 0, 0, q[2], q[3]);
     x.globalCompositeOperation = 'destination-in'; const g = x.createLinearGradient(0, 0, q[2], 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.3, 'rgba(0,0,0,1)'); g.addColorStop(0.7, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, q[2], q[3]); return (fans[name] = c); };
+  // the heat sprite covers HEAT times the disc's box; a long soft shadow stroke (a rim piece's, thrown by the burning tower)
+  const HEAT = 2.6, shade = document.createElement('canvas'); shade.width = 128; shade.height = 16; { const c = shade.getContext('2d'), g = c.createLinearGradient(0, 0, 128, 0); g.addColorStop(0, 'rgba(70,64,80,0.9)'); g.addColorStop(0.6, 'rgba(90,84,100,0.5)'); g.addColorStop(1, 'rgba(120,114,128,0)'); c.fillStyle = g; c.beginPath(); c.ellipse(64, 8, 64, 7, 0, 0, Math.PI * 2); c.fill(); }
   // standing lightning for 闻仲's phase 1: a jagged lead-white bolt with a gold edge, drawn once
   const bolt = document.createElement('canvas'); bolt.width = 48; bolt.height = 512; { const c = bolt.getContext('2d'); let x = 24; const P = [[x, 0]]; for (let y = 24; y <= 512; y += 24 + (y * 7 % 17)) { x = 24 + ((y * 37) % 29) - 14; P.push([x, Math.min(512, y)]); }
     const line = (w, col) => { c.strokeStyle = col; c.lineWidth = w; c.lineJoin = 'round'; c.beginPath(); P.forEach(([a, b], i) => (i ? c.lineTo(a, b) : c.moveTo(a, b))); c.stroke(); }; line(10, 'rgba(214,186,96,0.35)'); line(5, 'rgba(236,226,190,0.8)'); line(2, 'rgba(252,250,242,1)'); }
   function drawArena(ctx, V) { const k = arenaK(); if (k <= 0.001) { if (arena && arena.leave != null) { arena = null; G.props = G.props.filter((p) => !p.arena); } return; }
     const K = KIND(arena), DA = duelAtlases[arena.kind]; if (!DA) return; const a = arena, D = V.dpr, z = V.z, ph = a.phase, u = smooth(0, 1.2, now - a.pt), cx = V.sx(a.x), cy = V.sy(a.y), bk = beatK(), leaving = a.leave != null;
-    const U = unrollNow = unrollOf(V);
+    const U = unrollNow = unrollOf(V); fallNow = null;
+    const lastK = a.lastT == null ? 0 : smooth(0, 1.5, now - a.lastT), fireK = 1 + 0.6 * lastK;   /* 纣王's last beat: the fire rises over 1.5 s (no new ground) */
     const lay = (fn) => { if (U) { let undo = cropX(ctx, -1e9, U.x); try { fn(a.from, 1); } finally { undo(); } undo = cropX(ctx, U.x, 1e9); try { fn(ph, 1); } finally { undo(); } } else if (u < 1 && a.from !== ph) { fn(a.from, 1 - u); fn(ph, u); } else fn(ph, 1); };   /* unrolling: the old phase left of the edge, the new one right of it */
     const [SA, SI] = [DA, DA.img], cell = (n) => SA.cells[n], P = (p) => K.phases[p];
     // the arena's ground: the disc grows from where he landed to the bound
     const grow = leaving ? 1 : Math.min(1, k * 1.3), rx = a.r * z * grow * 1.04, ry = rx * KY; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply';
     lay((p2, w) => { const A = P(p2), bq = A.brocade && cell(A.brocade);
       if (bq) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = w * k; const ts = 300 * z; for (let ty = (cy % ts) - ts; ty < V.H; ty += ts) for (let tx = (cx % ts) - ts; tx < V.W; tx += ts) ctx.drawImage(SI, bq[0], bq[1], bq[2], bq[3], tx, ty, ts + 1, ts + 1); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgb(96,78,86)'; ctx.fillRect(0, 0, V.W, V.H); }   /* the scroll's mounting brocade, the whole view (the silk lies over it) */
-      ctx.globalCompositeOperation = bq ? 'source-over' : 'multiply'; ctx.globalAlpha = w; ctx.drawImage(arenaSprite(a.kind, p2, 'disc'), cx - rx, cy - ry, rx * 2, ry * 2);
+      ctx.globalCompositeOperation = bq || A.solid ? 'source-over' : 'multiply'; ctx.globalAlpha = w; ctx.drawImage(arenaSprite(a.kind, p2, 'disc'), cx - rx, cy - ry, rx * 2, ry * 2);
       const fq = A.floor && cell(A.floor); if (fq) { ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = w * 0.85; ctx.drawImage(SI, fq[0], fq[1], fq[2], fq[3], cx - rx * 0.98, cy - ry * 0.98, rx * 1.96, ry * 1.96); }   /* the ground's own painting: 梅山's stone, the wind-scoured rock, the scroll's silk */
       ctx.globalCompositeOperation = 'multiply'; }); ctx.globalCompositeOperation = 'source-over';
     // the thunder seal: its gold lines screened onto the dark (lit lead white and gold in phase 1, flaring on a beat)
@@ -207,13 +229,26 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
       if (SL) lay((p2, w) => { const st = P(p2).storm, lit = P(p2).seal * (st ? 0.8 + 0.2 * Math.sin(now * 3) : 1) + 0.6 * bk; ctx.globalAlpha = Math.min(1, k * w * lit); ctx.drawImage(SL, cx - sw / 2, cy - sh / 2, sw, sh);
         if (st || bk > 0.01) { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, k * w * (st ? 0.22 : 0) + bk * 0.6); ctx.drawImage(SL, cx - sw / 2, cy - sh / 2, sw, sh); ctx.globalCompositeOperation = 'source-over'; } });
       else lay((p2, w) => { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, k * w * (P(p2).seal * (P(p2).breathe ? 0.8 + 0.2 * Math.sin(now * 1.3) : 1) + 0.5 * bk)); if (SG) ctx.drawImage(SG, cx - sw / 2, cy - sh / 2, sw, sh); else ctx.drawImage(SI, q[0], q[1], q[2], q[3], cx - sw / 2, cy - sh / 2, sw, sh); ctx.globalCompositeOperation = 'source-over'; }); }   /* a seal in colours: screened up out of the dark, mostly grey (the lights own the colours) */
+    // 摘星楼's fire light: the half of the disc toward the tower warmed from cool ash to a dull red-brown at the same value (hue, not
+    // value: the effects' lead white and the cold souls keep their contrast), flickering; long cool shadows from the rim away from the
+    // tower; at the last beat the warmth takes the whole disc
+    lay((p2, w) => { const A = P(p2); if (!A.lit) return; const fl = 0.85 + 0.1 * Math.sin(now * 5.1) + 0.05 * Math.sin(now * 11.3); ctx.globalAlpha = k * w * 0.48 * fl; ctx.drawImage(arenaSprite(a.kind, p2, 'lit'), cx - rx, cy - ry, rx * 2, ry * 2);
+      if (lastK > 0.001) { ctx.globalAlpha = k * w * 0.3 * lastK * fl; ctx.drawImage(arenaSprite(a.kind, p2, 'litall'), cx - rx, cy - ry, rx * 2, ry * 2); }
+      const tx = a.x + a.r * 1.08, ty = a.y - a.r * 0.25; ctx.globalCompositeOperation = 'multiply'; for (const p of G.props) if (p.arena === A.rim) { const dx = p.x - tx, dy = p.y - ty, dl = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy * KY, dx), L2 = (220 + 120 * ((p.seed * 0.71) % 1)) * z * (1 + 0.05 * Math.sin(now * 4 + p.seed)), W2 = 34 * z;
+        ctx.globalAlpha = k * w * 0.55; ctx.setTransform(Math.cos(ang), Math.sin(ang), -Math.sin(ang), Math.cos(ang), V.sx(p.x), V.sy(p.y)); ctx.drawImage(shade, 0, -W2 / 2, L2, W2); } ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; });
+    // 摘星楼's fire on the floor: a low warm pulse in the disc's outer third only (+3 L at most; never on the fight's middle)
+    lay((p2, w) => { const A = P(p2); if (!A.ring) return; ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = k * w * (0.05 + 0.025 * Math.sin(now * 1.7) + 0.015 * Math.sin(now * 4.3)) * fireK; ctx.drawImage(arenaSprite(a.kind, p2, 'ring'), cx - rx, cy - ry, rx * 2, ry * 2); ctx.globalCompositeOperation = 'source-over'; });
     /* figure lights are the effects' (render-spike: pale under the hero and generals, gold under the boss); the ground draws none */
     // ink outside the bound, once the wash has reached it
     const ko = leaving ? k : smooth(0.7, 1, k), Rx = a.r * z * 1.04, Ry = Rx * KY; if (ko > 0.01) { ctx.globalCompositeOperation = 'multiply'; lay((p2, w) => { if (P(p2).brocade) return; const img = arenaSprite(a.kind, p2, 'ink'), col = P(p2).ink; ctx.globalAlpha = ko * w; ctx.drawImage(img, cx - Rx, cy - Ry, Rx * 2, Ry * 2);
         ctx.fillStyle = `rgb(${col})`; ctx.fillRect(0, 0, V.W, Math.max(0, cy - Ry)); ctx.fillRect(0, cy + Ry, V.W, V.H); ctx.fillRect(0, cy - Ry, Math.max(0, cx - Rx), Ry * 2); ctx.fillRect(cx + Rx, cy - Ry, V.W, Ry * 2); }); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+    // the heat: the dark beyond the ring lit red toward the burning tower (a light on the ground, not a glow sticker; none on the disc),
+    // all round at the last beat
+    if (ko > 0.01) lay((p2, w) => { const A = P(p2); if (!A.heat) return; const fl = 0.8 + 0.12 * Math.sin(now * 4.3) + 0.08 * Math.sin(now * 9.1), HX = rx * HEAT, HY = ry * HEAT; ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = ko * w * 0.75 * fl; ctx.drawImage(arenaSprite(a.kind, p2, 'heat'), cx - HX, cy - HY, HX * 2, HY * 2);
+      if (lastK > 0.001) { ctx.globalAlpha = ko * w * 0.4 * lastK * fl; ctx.drawImage(arenaSprite(a.kind, p2, 'heatall'), cx - HX, cy - HY, HX * 2, HY * 2); } ctx.globalCompositeOperation = 'source-over'; });
     // his sky: it rolls in over the rim (top bank down, a lower bank up from the bottom edge), drifts, hangs lower in the storm, lights from inside on a beat
     const ks = leaving ? k : smooth(0.2, 1, k), roll = 1 - ks;
-    lay((p2, w) => { const A = P(p2), low = A.storm ? 1.35 : 1, fh = Math.max((G.foot || V.H * 0.2) * 1.3, 220 * D) * low; ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = ks * w; ctx.drawImage(doom, 0, 0, 1, 256, 0, 0, V.W, fh); ctx.fillStyle = `rgb(${A.top})`; ctx.globalAlpha = ks * w * 0.55; ctx.fillRect(0, 0, V.W, fh * 0.5); ctx.globalCompositeOperation = 'source-over';
+    lay((p2, w) => { const A = P(p2), low = A.storm ? 1.35 : 1, fh = Math.max((G.foot || V.H * 0.2) * 1.3, 220 * D, (G.skyFoot || 0) / 0.86) * low; ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = ks * w; ctx.drawImage(doom, 0, 0, 1, 256, 0, 0, V.W, fh); ctx.fillStyle = `rgb(${A.top})`; ctx.globalAlpha = ks * w * 0.55; ctx.fillRect(0, 0, V.W, fh * 0.5); ctx.globalCompositeOperation = 'source-over';
       const q2 = cell(A.sky); if (!q2) return; const h = fh * 0.95, wd = h * q2[2] / q2[3], drift = (now * 9 * D + a.x * 0.2) % (wd * 0.85), y0 = -0.1 * h - roll * h;
       const bank = (Y, flipY, al, comp) => { ctx.globalCompositeOperation = comp; ctx.globalAlpha = al; if (A.wide) { const Ww = V.W * 1.14, Xs = -0.07 * V.W + Math.sin(now * 0.05 + a.x) * 0.05 * V.W; ctx.setTransform(1, 0, 0, flipY, Xs, Y); ctx.drawImage(SI, q2[0], q2[1], q2[2], q2[3], 0, 0, Ww, h); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; return; }   /* one painting across the view, swaying (no tile seams) */
         for (let i = 0, X = -drift - wd * 0.85; X < V.W; X += wd * 0.85, i++) { const f = i % 2 ? -1 : 1; ctx.setTransform(f, 0, 0, flipY, f < 0 ? X + wd : X, Y); ctx.drawImage(SI, q2[0], q2[1], q2[2], q2[3], 0, 0, wd, h); } ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; };
@@ -225,6 +260,20 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
       // 八九玄功's wind: thin dark streaks blowing across the ring (dark, so the effects' flying white is the brightest thing)
       if (A.wind) { const Rr = a.r * z; ctx.fillStyle = 'rgb(14,18,26)'; for (let i = 0; i < 26; i++) { const f = (now * (0.35 + 0.1 * (i % 4)) + i * 0.137) % 1, yy = cy + (((i * 0.618) % 1) * 2 - 1) * Rr * KY * 0.95, xx = cx - Rr * 1.1 + f * Rr * 2.2, len = (60 + 70 * ((i * 0.41) % 1)) * z;
           ctx.globalAlpha = ks * w * 0.55 * Math.sin(f * Math.PI); ctx.fillRect(xx, yy, len, Math.max(1.5, 2.2 * z)); ctx.fillRect(xx + len * 0.2, yy + 4 * z, len * 0.6, Math.max(1, 1.2 * z)); } ctx.globalAlpha = 1; }
+      // 垓心's dust: low drifts at the riders' hooves, round the ring
+      if (A.dust) { for (const p of G.props) if (p.arena === A.rim) { const X = V.sx(p.x), Y = V.sy(p.y), q = MIST.cells['mist' + (Math.floor(p.seed * 7) % 3)]; if (!q) continue; const sw = q[2] * z * 0.55, sh = q[3] * z * 0.22, st = stampOf(p), dr = Math.sin(now * 0.21 + p.seed * 5) * 14 * z;
+          ctx.globalAlpha = ks * w * u * (0.16 + 0.06 * Math.sin(now * 0.5 + p.seed * 3) + 0.3 * st); ctx.drawImage(MIST.img, q[0], q[1], q[2], q[3], X - sw / 2 + dr, Y - sh * 0.8 - st * 6 * z, sw * (1 + 0.3 * st), sh * (1 + 0.6 * st)); } ctx.globalAlpha = 1; }
+      // 摘星楼: the burning tower stands on the dark ground beyond the ring's north-east bound (in the world, as 孔宣's tail: the sky band
+      // lies under the boss bar in a duel's view), rising past the top edge; at towerFall it falls in (sinking into its own foot, leaning)
+      if (A.tower) { const tq = cell(A.tower); if (tq) { const foot = V.sy(a.y - a.r * 0.25), th = V.H * 0.6, tw = th * tq[2] / tq[3], fu = a.fallT == null ? 0 : clamp((now - a.fallT) / a.fallHold), e = fu * fu * (3 - 2 * fu), sink = th * 0.82 * e, vis = Math.max(0, 1 - sink / th), X = V.sx(a.x + a.r * 1.08);
+          fallNow = a.fallT == null ? null : { u: fu, x: X, y: foot };
+          if (vis > 0.01) { ctx.globalAlpha = ks * w * (1 - 0.35 * e); ctx.setTransform(Math.cos(e * 0.07), Math.sin(e * 0.07), -Math.sin(e * 0.07), Math.cos(e * 0.07), X, foot); ctx.drawImage(SI, tq[0], tq[1], tq[2], tq[3] * vis, -tw / 2, -th + sink, tw, th * vis);
+            const fl = (0.16 + 0.06 * Math.sin(now * 5.3) + 0.05 * Math.sin(now * 8.9)) * fireK + 0.5 * Math.sin(Math.PI * fu) * (a.fallT == null ? 0 : 1); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = ks * w * Math.min(1, fl); ctx.drawImage(SI, tq[0], tq[1], tq[2], tq[3] * vis, -tw / 2, -th + sink, tw, th * vis); ctx.setTransform(1, 0, 0, 1, 0, 0); }   /* the fire inside it breathing */
+          ctx.globalCompositeOperation = 'source-over'; ctx.setTransform(1, 0, 0, 1, 0, 0); } }
+      // the fire: embers rising through the sky band (never over the fight) as small brushed flecks of orpiment and cinnabar, no glows;
+      // the rim's own painted flames flicker (drawn with the piece); both grow at the last beat
+      if (A.fire) { const foot = y0 + h * 0.97, n = Math.round(40 * fireK); for (let i = 0; i < n; i++) { const f = (now * (0.05 + 0.025 * (i % 4)) + i * 0.137) % 1, X = ((i * 0.618) % 1) * V.W + Math.sin(now * 0.7 + i) * 18 * D, Y = foot - f * foot * 1.05, L2 = (2.5 + (i % 3) * 1.5) * D, an = Math.sin(now * 2 + i) * 0.8;
+          ctx.globalAlpha = ks * w * Math.sin(f * Math.PI) * 0.9; ctx.fillStyle = i % 3 ? 'rgb(240,176,64)' : 'rgb(214,84,40)'; ctx.setTransform(Math.cos(an), Math.sin(an), -Math.sin(an), Math.cos(an), X, Y); ctx.fillRect(-L2 / 2, -0.7 * D, L2, 1.4 * D); } ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; }
       if (A.columns) { const root = y0 + h * 1.25, sp = V.W / 5; for (let i = 0; i < 5; i++) { const col = FIVE[i], br = 0.8 + 0.2 * Math.sin(now * 1.1 + i * 1.7), X = (i + 0.5) * sp + Math.sin(now * 0.4 + i) * 10 * D, cw = (120 + 20 * Math.sin(i * 2.3)) * D;
           ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, ks * w * 0.95 * br); ctx.drawImage(columnOf(col), X - cw, 0, cw * 2, root);   /* the pigment, to the top of the view */
           ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, ks * w * 0.85 * br); ctx.drawImage(columnOf(col), X - cw * 0.55, 0, cw * 1.1, root);   /* its light */
@@ -236,7 +285,8 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
       if (A.fan) { const F = fanOf(A.fan); if (F) { const rootX = V.sx(a.x), rootY = V.sy(a.y - a.r * 0.12), fw = V.W * 0.88, fhh = fw * F.height / F.width,   /* the sky: most of the view's width, rising past the top edge */ rise = 0.85 + 0.15 * smooth(0, 1.2, now - a.pt);
         ctx.globalAlpha = ks * w * 0.78; ctx.drawImage(F, rootX - fw / 2, rootY - fhh * rise, fw, fhh * rise);
         const fl = Math.max(bk, 0.12 * (0.5 + 0.5 * Math.sin(now * 1.1))); if (fl > 0.01) { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 0.35 * fl * w; ctx.drawImage(F, rootX - fw / 2, rootY - fhh * rise, fw, fhh * rise); ctx.globalCompositeOperation = 'source-over'; } } }
-      const lit = Math.max(bk, A.breathe ? 0.18 * (0.5 + 0.5 * Math.sin(now * 1.1)) : 0); if (lit > 0.01) bank(y0, 1, 0.5 * lit * w, 'screen');   /* lights from inside on a beat; the five lights and the peacock's tail breathe */
+      const lit = Math.max(bk, A.breathe ? 0.18 * (0.5 + 0.5 * Math.sin(now * 1.1)) : 0, A.fire ? (0.3 + 0.1 * Math.sin(now * 3.7) + 0.07 * Math.sin(now * 7.3)) * fireK : 0); if (lit > 0.01) bank(y0, 1, 0.5 * lit * w, 'screen');   /* the burning city's smoke lit from below, flickering */
+      if (A.fire && A.wide) { const q3 = cell(A.sky), Ww = V.W * 1.3, sx0 = -((now * 14 * D) % Ww); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = ks * w * 0.22 * fireK; for (let X = sx0; X < V.W; X += Ww) ctx.drawImage(SI, q3[0], q3[1], q3[2], q3[3] * 0.8, X, y0 + h * 0.05, Ww, h * 0.75); ctx.globalCompositeOperation = 'source-over'; }   /* smoke rolling across, lit */   /* lights from inside on a beat; the five lights and the peacock's tail breathe */
       const lowA = Math.max(leaving ? 0 : Math.sin(Math.PI * ks), bk) * w * 0.8; if (lowA > 0.01 && A.low !== false) bank(V.H + 0.3 * h + (1 - lowA) * h * 0.8, -1, lowA, 'source-over');   /* a lower bank rolls in over the rim at the bottom on the entrance and on a beat, then draws back */
       // the storm: standing lightning splitting the bank down to the rim, and the standards alight
       if (A.storm) { ctx.globalCompositeOperation = 'screen'; for (let i = 0; i < 6; i++) { const ang = [0.9, 1.04, 1.18, -0.18, -0.04, 0.1][i] * Math.PI, bx = cx + Math.cos(ang) * Rx * 0.98, by = cy + Math.sin(ang) * Ry * 0.98, fl = 0.55 + 0.45 * Math.sin(now * (7 + i) + i * 1.7) * Math.sin(now * 3.1 + i);
@@ -292,6 +342,17 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
   // a piece by name: the painted atlas (imagegen/cut.mjs) first, then the code-painted ones
   const pick = (name, code) => { for (const a of B.paints) if (a.cells[name]) return [a, a.img]; for (const k in duelAtlases) { const d = duelAtlases[k]; if (d.cells[name]) return [d, d.img]; } return [code, code.img]; }, lying = (name) => pick(name, CODE_G), standing = (name) => pick(name, CODE_P);
   const piece = (ctx, atlas, image, name, X, Y, z, flip = 1, k = 1) => { const q = atlas.cells[name]; if (!q) return; ctx.setTransform(flip * z * k, 0, 0, z * k, X, Y); ctx.drawImage(image, q[0], q[1], q[2], q[3], -q[4], -q[5], q[2] / q[6], q[3] / q[6]); };
+  // a standing painting with life (纣王's rims): bent from its foot in four bands, the top moving most (dx = amp·t², t 0 at the foot,
+  // 1 at the top), so banners, plumes and standards sway and a rider's body barely does; no cut-out sliding as one piece
+  // flag (0..1): the top band also ripples across its width in vertical strips (pennants and standards flying), a wave running
+  // along it at its own pace
+  const bend = (ctx, atlas, image, name, X, Y, z, flip, dx, flag = 0, ph = 0) => { const q = atlas.cells[name]; if (!q) return; const s = q[6], top = -q[5], bot = q[3] / s - q[5], hh = q[5], off = (y) => { const t = Math.max(0, -y / hh); return dx * t * t; }, W = q[2] / s;
+    const cuts = [top, -0.66 * hh, -0.36 * hh, Math.min(0, bot), bot]; for (let i = 0; i < 4; i++) { const ya = cuts[i], yb = cuts[i + 1]; if (yb - ya < 0.5) continue; const oa = off(ya), ob = off(yb), c = (ob - oa) / (yb - ya), e = oa - c * ya, y1 = Math.min(bot, yb + 1 / s);
+      if (i === 0 && flag > 0) { const N = 10; for (let j = 0; j < N; j++) { const xa = j * W / N, xw = W / N + 1 / s, dy = flag * Math.sin(now * 3.1 + ph - j * 0.7) * (0.35 + 0.65 * j / N);   /* the strip's rise and fall */
+          ctx.setTransform(flip * z, 0, z * c, z, X + z * e, Y + z * dy); ctx.drawImage(image, q[0] + xa * s, q[1] + (ya - top) * s, Math.min(xw * s, q[2] - xa * s), (y1 - ya) * s, -q[4] + xa, ya, Math.min(xw, W - xa), y1 - ya); } continue; }
+      ctx.setTransform(flip * z, 0, z * c, z, X + z * e, Y);   /* the sway in screen space: one wind for every piece, flipped or not */ ctx.drawImage(image, q[0], q[1] + (ya - top) * s, q[2], (y1 - ya) * s, -q[4], ya, q[2] / s, y1 - ya); } };
+  // a hoof shifted now and then (垓心's riders): 0..1 for 0.4 s, once every 7-12 s, on each piece's own clock
+  const stampOf = (p) => { const per = 7 + 5 * ((p.seed * 0.37) % 1), f = ((now + p.seed * 3.1) % per) / per * per; return f < 0.4 ? Math.sin(Math.PI * f / 0.4) : 0; };
 
   /* live getters (Object.assign below would read a getter once and copy the value) */
   Object.defineProperties(G, { places: { get: () => L.places, enumerable: true }, waters: { get: () => L.waters, enumerable: true } });
@@ -360,11 +421,14 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
       const mv = G.marchVeil(); if (mv > 0.01) { ctx.globalAlpha = mv; ctx.fillStyle = 'rgb(239,234,222)'; ctx.fillRect(0, 0, V.W, V.H); ctx.globalAlpha = 1; }
       if (weather.tint) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${weather.tint})`; ctx.fillRect(0, 0, V.W, V.H); ctx.globalCompositeOperation = 'source-over'; }
-      if (weather.veil) { ctx.globalAlpha = weather.veil; ctx.fillStyle = L.weather === 'snow' ? 'rgb(250,249,245)' : 'rgb(239,234,222)'; ctx.fillRect(0, 0, V.W, V.H); ctx.globalAlpha = 1; }
+      // a night arena (摘星楼) takes the field's pale veil and its screened temper away with its wash: lifted by them, its dark floor
+      // read 8-10 L over the value agreed with the effects (the other arenas were agreed with them on)
+      const nk = arena && KIND(arena).phases[arena.phase || 0].night ? arenaK() : 0;
+      if (weather.veil && nk < 0.999) { ctx.globalAlpha = weather.veil * (1 - nk); ctx.fillStyle = L.weather === 'snow' ? 'rgb(250,249,245)' : 'rgb(239,234,222)'; ctx.fillRect(0, 0, V.W, V.H); ctx.globalAlpha = 1; }
       if (weather.farVeil) { ctx.globalAlpha = weather.farVeil; ctx.drawImage(fog, 0, 0, 1, 256, 0, 0, V.W, Math.max(1, (G.foot || V.H * 0.2) * 1.8)); ctx.globalAlpha = 1; }
       if (weather.dim) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${weather.dim})`; ctx.fillRect(0, 0, V.W, V.H); }
       if (r[0] + r[1] + r[2] < 762) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgb(${r})`; ctx.fillRect(0, 0, V.W, V.H); }
-      if (t[0] + t[1] + t[2] > 2) { ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = `rgb(${t})`; ctx.fillRect(0, 0, V.W, V.H); }
+      if (t[0] + t[1] + t[2] > 2 && nk < 0.999) { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = 1 - nk; ctx.fillStyle = `rgb(${t})`; ctx.fillRect(0, 0, V.W, V.H); ctx.globalAlpha = 1; }
       if (scene === 'mengjin' && L.wall != null) { const k = 0.35 + 0.65 * smooth(3200, 1100, V.cy); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = k; ctx.drawImage(doom, 0, 0, 1, 256, 0, 0, V.W, Math.max(1, (G.foot || V.H * 0.2) * 1.5)); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }   /* the sky over Zhaoge darkens as the city nears */
       const far = farAt(light); if (far > 0.02) { ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = far; ctx.drawImage(veil, 0, 0, 1, 256, 0, 0, V.W, V.H); ctx.globalAlpha = 1; }   /* the far ground cooler and darker: one stretched strip */
       ctx.globalCompositeOperation = 'source-over';
@@ -397,7 +461,12 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
       if (p.arena) { const k = arenaK(), ph = arena ? arena.phase || 0 : 0, u = arena ? smooth(0, 1.2, now - arena.pt) : 1, want = (pp) => (KIND(arena).phases[pp].rim === p.arena ? 1 : 0), w = unrollNow ? (X > unrollNow.x ? want(ph) : want(arena.from)) : arena && arena.from !== ph ? want(arena.from) * (1 - u) + want(ph) * u : want(ph);
         const [A, I] = standing(p.cell), q = A.cells[p.cell]; let hid = false; if (q) { const wq = q[2] / q[6], left = p.flip < 0 ? p.x - (wq - q[4]) : p.x - q[4]; for (const [ox, oy] of occ) if (oy < p.y + 10 && (p.y - oy) * KY < q[5] && ox > left - 24 && ox < left + wq + 24) { hid = true; break; } }
         p.oa = (p.oa ?? 1) + ((hid ? 0.25 : 1) - (p.oa ?? 1)) * 0.2;   /* eased to a quarter while a figure or a warning is behind it */
-        const kp = arena && arena.leave != null ? k : smooth(0.6, 1, k); if (kp * w <= 0.01) return; ctx.globalAlpha *= kp * w * p.oa; piece(ctx, A, I, p.cell, X, Y, z, p.flip, 1); return; }
+        const kp = arena && arena.leave != null ? k : smooth(0.6, 1, k); if (kp * w <= 0.01) return; ctx.globalAlpha *= kp * w * p.oa; const R = KIND(arena).rims[p.arena];
+        if (R && R.sway) { const T = 5.5 + 3 * ((p.seed * 0.53) % 1), dx = R.sway * (0.7 * Math.sin(now * 6.283 / T + p.seed * 4) + 0.3 * Math.sin(now * 14.6 / T + p.seed * 9)) - R.sway * 0.25, st = R.stamp ? stampOf(p) : 0, a0 = ctx.globalAlpha, jt = p.jolt != null ? now - p.jolt : 9, jk = jt > 0 && jt < 0.9 ? Math.sin(Math.PI * jt / 0.9) * (1 - 0.4 * jt) : 0;   /* reared and recoiling */
+          bend(ctx, A, I, p.cell, X + (p.jside || 1) * jk * 5 * z, Y - st * 2.5 * z - jk * 7 * z, z, p.flip, dx + st * 1.5 + (p.jside || 1) * jk * 16, (R.flag || 0) * (1 + jk), p.seed * 5);
+          const A2 = arena && KIND(arena).phases[arena.phase].rim === p.arena ? KIND(arena).phases[arena.phase] : null; if (A2 && A2.fire) { const lastK = arena.lastT == null ? 0 : smooth(0, 1.5, now - arena.lastT); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = a0 * Math.min(1, (0.14 + 0.08 * Math.sin(now * 4.1 + p.seed * 7) + 0.06 * Math.sin(now * 9.7 + p.seed)) * (1 + 0.6 * lastK)); bend(ctx, A, I, p.cell, X, Y, z, p.flip, dx, R.flag || 0, p.seed * 5); ctx.globalCompositeOperation = 'source-over'; }   /* its painted flames flicker */
+          return; }
+        piece(ctx, A, I, p.cell, X, Y, z, p.flip, 1); return; }
       const north = L.wall != null && p.y < L.wall + 700, Yf = north ? Y + (L.wall - p.y) * KY * z : Y;
       const f = (G.foot ? (north ? smooth(G.foot - 10 * z, G.foot + 50 * z, Yf) : smooth(G.foot - 60 * z, G.foot + 10 * z, Y)) : 1) * (1 - G.marchVeil()); if (f <= 0.01) return; if (f < 1) ctx.globalAlpha *= f;      /* lost in the band's mist, or in the march's */
       if (p.cell === 'incense' && spent.size && L.places.some((q) => spent.has(q.id) && Math.hypot(q.x - p.x, q.y - 150 - p.y) < 20)) return; const [A, I] = standing(p.cell); piece(ctx, A, I, p.cell, X, Y, z, p.flip, 1);

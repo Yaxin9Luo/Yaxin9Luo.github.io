@@ -49,7 +49,10 @@ export function createFinale({ W, GW, spic, ribbon, veil, ink }) {
     if (t === 'sortie') { if (clock - lastPuff < 0.2) return; lastPuff = clock; puffs.push({ x: e.x, y: endGate ? Math.max(e.y, endGate.y + 15) : e.y, dx: 0, dy: 1, at: clock, life: 0.9, k: 0.9 }); return; }      // (he comes from inside the passage: the dust rises in front of the gate)
     if (t === 'hostReserve') { gateAt = clock; gateK = 0.6; for (let i = 0; i < 5; i++) puffs.push({ x: e.x + (i - 2) * 40, y: e.y + 20, dx: (i - 2) * 0.15, dy: 1, at: clock + i * 0.08, life: 1.3, k: 1.1 }); return; }
     if (t === 'lastGuard') { const p = hostLast || { x: e.x, y: e.y }; rings.push({ x: p.x, y: p.y, at: clock }); return; }
-    if (t === 'bossDown' && e.kind === 'zhouwang') { endAt = clock; return; }
+    // (2026-11-29) with his duel, his end is the duel's (duel.js / zhouwang.js: seated in the fire, then scenes fells the tower):
+    // the skyline tower here only for a fall outside a duel
+    if (t === 'duelBegin' && e.kind === 'zhouwang') { zwDuel = true; return; }
+    if (t === 'bossDown' && e.kind === 'zhouwang' && !zwDuel) { endAt = clock; return; }
   }
 
   // ---------------------------------------------------------------- the rout: up to twelve standards topple, spread over the host
@@ -150,6 +153,7 @@ export function createFinale({ W, GW, spic, ribbon, veil, ink }) {
       if (t < 2.5) for (let j = 0; j < 3; j++) { const fx = X + (j - 1) * len * 0.18, fy = cut + 10 * z; W.draw(c, `wflame_${(j + Math.floor(t * 8)) % 2}`, fx, fy, 0, 0.42 * z, (0.42 + 0.14 * Math.sin(t * 13 + j)) * z, 0.6 * Math.min(1, t / 0.2) * (1 - Math.max(0, t - 2) / 0.5)); } }
   }
 
-  function reset() { lands.length = snaps.length = ashes.length = standards.length = puffs.length = rings.length = lieutenants.length = 0; prevBy = []; fleeing = []; hostLast = null; endGate = null; fell = false; routAt = lastWaveAt = edgeAt = gateAt = endAt = lastPuff = -9; }
+  let zwDuel = false;
+  function reset() { zwDuel = false; lands.length = snaps.length = ashes.length = standards.length = puffs.length = rings.length = lieutenants.length = 0; prevBy = []; fleeing = []; hostLast = null; endGate = null; fell = false; routAt = lastWaveAt = edgeAt = gateAt = endAt = lastPuff = -9; }
   return { onEvent, drawGround, drawOver, drawWard, reset };
 }
