@@ -96,7 +96,7 @@ export const KEY_FIGURES = {
   'zhou:zhenglun-true': { travel: true, file: 'zhenglun-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-60, 10], hit: [32, 40], fol: [20, 28] } },
   'zhou:jiangziya-true': { travel: true, file: 'jiangziya-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-50, -20], hit: [14, 22], fol: [8, 12] } },
   'zhou:huangtianhua-true': { travel: true, drop: ['nail'], file: 'huangtianhua-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-70, 10], hit: [36, 45], fol: [22, 32] } },
-  'zhou:longji-true': { travel: true, file: 'longji-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-50, -20], hit: [24, 10], fol: [14, 6] } },
+  'zhou:longji-true': { travel: true, mounted: true, birdMount: { swing: 22, step: 0.55 }, blow: { up: [-80, -40], hit: [20, 50], back: 14, fwd: 14 }, file: 'longji-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-50, -20], hit: [24, 10], fol: [14, 6] } },
   // the 华盖 over him is not drawn (user, 2026-11-26: an umbrella over his head is ugly and abrupt); chariot canopies stay
   'hero:wuwang': { file: 'wuwang', drop: ['canopy'], height: 112, side: 'zhou', shadow: [26, 6, 0.45], bannerSway: 0.35, motion: true,
     // the hand's weapon, one part each (w_*); keyframes of shoulder (armU), elbow (armF), the weapon in the hand (w), the torso's lean and the head.
@@ -578,8 +578,9 @@ function mountedPose(fig, P, u, now, x, y, o) {
   const stride = 2.1 * fig.F.height + 30, ph = frac((x * 0.9 + y * 0.6) / stride + id * 0.37) * Math.PI * 2, rock = Math.sin(ph + 0.6), cl = o.cloth || 0;
   const acc = Math.max(-6, Math.min(6, (o.acc || 0) * 0.008)), rest = 1 - Math.min(1, v / 40), br = Math.sin(now * 1.9 + id);
   const at = fig.F.attack || CHOP, s = o.strike, strike = s != null && s > -0.22 && s < 0.7 && u.state !== 'stun';
-  // on the clock the old keys' frames (which rear the whole mount) give way to the gait under him
-  if (strike && (u.state === 'attack' || u.state === 'skill')) P = unitPose(fig, { ...u, state: 'walk', stateT: 0 }, now, x, y, o);
+  // on the clock the old keys' frames (which rear the whole mount) give way to the gait under him; a true form's own strike (F.travel)
+  // runs past the rules' attack state on those same keys, so it is replaced for the whole of the clock
+  if (strike && (u.state === 'attack' || u.state === 'skill' || fig.F.travel)) P = unitPose(fig, { ...u, state: u.state === 'stun' ? u.state : 'walk', stateT: 0 }, now, x, y, { ...o, strike: null });
   const R = { ...P.rider }, M = { ...(P.mount || {}) };
   // the blow: arm and weapon through the figure's own keys; k0 the body's drive (-1 drawn back .. 1 driven)
   let arm = 0, wpn = 0, drive = 0;
