@@ -68,6 +68,8 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     // rank 5, the blessed host (神兵): its skill as the work of immortals, laid over the stroke version
     if (e.type === 'squadSkill' && e.blessed) hosts.push({ id: e.id, at: clock, x: e.x, y: e.y, d: e.dir || 0, el: e.element, targets: e.targets, v: hosts.length % 3 });
     // the eight new treasures (SPEC-CAMPAIGN 2.3)
+    // 九龙神火罩: the hood dropped over each target (hoodsDraw)
+    if (e.type === 'cast' && !e.weapon && e.id === 'fireCover' && e.shape === 'drop') for (const [i, p] of (e.targets || [{ x: e.x, y: e.y }]).entries()) { const r = e.radius || 78; if (hoods.filter((q) => clock - q.at < 1).length >= HOODS || hoodByHero(p, r) || hoods.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < (q.r + r) * 1.2)) continue; hoods.push({ at: clock + i * 0.03, x: p.x, y: p.y, delay: e.delay || 0.5, r, ev: !!e.evolved, v: i }); }
     if (e.type === 'cast' && !e.weapon && NEW8[e.id]) { const ev = !!e.evolved, d = e.dir || 0;
       if (e.shape === 'drop') for (const [i, p] of (e.targets || [{ x: e.x, y: e.y }]).entries()) news.push({ id: e.id, at: clock + i * 0.04, x: p.x, y: p.y, delay: e.delay || 0.3, r: e.radius || 60, ev, v: i % 2, lv: e.level || 1, n: i });
       else news.push({ id: e.id, at: clock, x: e.x, y: e.y, d, R: e.radius || 160, ang: ((e.angle || 120) * Math.PI) / 180, L: e.length || 400, w: e.width || 40, life: e.life || 0.8, sweep: e.sweep || 0, ev, v: news.length % 2 }); }
@@ -719,6 +721,33 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       // pale 祥云 the dragons are half lost in, only while the act plays
       for (let i = 0; i < 3; i++) { const kc = o.r / 120 * V.z * (o.ev ? 1.2 : 1), dx = ((i - 1) * 1.3 + Math.sin(t * 0.4 + i) * 0.2) * o.r, lift = (60 + i * 70) * V.z;
         W.draw(c, `wcloud_${2 + (i % 2)}`, V.sx(o.x + dx), V.sy(o.y + (i - 1) * o.r * 0.4) - lift, 0, (i % 2 ? -kc : kc), kc, Math.min(1, (clock - o.act) / 0.3) * A * 0.8); } } }
+  // The cover itself (round 2, the treasures audit: no cover was ever seen, only a pale ring and red flicks): the painted hood (baked/firecover/:
+  // cinnabar lacquer and bronze, nine dragons in relief, flame-shaped vents, a flaming pearl; gen/firecoverpics.prep.mjs) drops over the
+  // target in the last 0.16 s before the burn begins, its rim the burn's width; it stands shut 0.5 s while the act's dragons coil round it
+  // and tongues of flame lick out under its rim, then lifts and is gone by 0.8 s, leaving the burning ring (the sign) on the ground. The
+  // figures in front of it are drawn again over it, and always the hero.
+  let FC = null; const FC_JSON = new URL('../baked/firecover/firecover.json', import.meta.url).href, FC_JSON_PICS = { 'firecover-cover': new URL('../baked/firecover/firecover-cover.webp', import.meta.url).href, 'firecover-flame': new URL('../baked/firecover/firecover-flame.webp', import.meta.url).href };
+  fetch(FC_JSON).then((r) => r.json()).then(async (m) => { const img = {}; for (const n of Object.keys(m)) { if (!FC_JSON_PICS[n]) continue; img[n] = await createImageBitmap(await (await fetch(FC_JSON_PICS[n])).blob()); warm(img[n]); } FC = { m, img }; }).catch((e) => console.warn('treasures: the fire cover did not load', e));
+  // (round 1: nine evolved hoods at once, and one at every thrust of 三昧火龙, walled off the fight, as the dragons did on 2026-11-26)
+  // a budget like the dragons' acts: at most HOODS hoods begun in any second, none beside another; the rest of the covers get the sign only
+  const hoods = [], HOODS = 2;
+  // (round 2: in 三昧火龙 a hood dropped just above him stood over his head) none where its body would stand behind him or its rim at his
+  // head, nor hard beside him (round 3: one landed against his horse)
+  const hoodByHero = (p, r) => { const h = G0 && G0.hero; if (!h) return false; const dy = p.y - h.y; return Math.abs(p.x - h.x) < r * 1.2 + 50 && dy > -240 && dy < (2.4 * r) / 0.62; };
+  function hoodsDraw(c, V) { const z = V.z; hoods.sort((p, q) => p.y - q.y);
+    for (let i = 0; i < hoods.length; i++) { const o = hoods[i], s0 = clock - o.at - o.delay; if (s0 > 0.8) { hoods.splice(i--, 1); continue; } if (!FC || s0 < -0.16) continue;
+      const M = FC.m['firecover-cover'], X = V.sx(o.x), Y = V.sy(o.y), k = Math.min((1.9 * o.r * z) / M.w, (Y - c.canvas.height * 0.1) / M.h); let yo = 0, sq = 1, a = 1;
+      if (s0 < 0) { const u = 1 + s0 / 0.16; yo = (1 - u * u) * 640 * z; }
+      else { if (s0 < 0.08) sq = 0.9 + 0.1 * (s0 / 0.08); const l = Math.max(0, (s0 - 0.5) / 0.3); yo = l * l * 560 * z; a = 1 - l * l; }
+      // he rides on in the half second it falls: a hood he comes into (by the same test as at the cast) fades out in 0.1 s; he is drawn over it whole in any case
+      const dtc = clock - (o.seenAt ?? clock); o.seenAt = clock; o.hx = Math.max(0, Math.min(1, (o.hx || 0) + (hoodByHero(o, o.r) ? 1 : -1) * dtc * 10)); const onHero = 1 - o.hx;
+      if (a * onHero <= 0.004) continue; c.setTransform(k, 0, 0, k * sq, X, Y - yo); c.globalAlpha = a * onHero; c.drawImage(FC.img['firecover-cover'], -M.cx, -M.cy);
+      // tongues of flame licking out under the rim while it stands shut
+      if (s0 >= 0.04 && s0 < 0.55) { const F = FC.m['firecover-flame'], u = (s0 - 0.04) / 0.51, fa = Math.min(1, u * 5) * Math.min(1, (1 - u) * 4);
+        for (let j = 0; j < 4; j++) { const side = j % 2 ? 1 : -1, xr = side * (0.36 + 0.1 * (j >> 1)), kf = (0.34 + 0.08 * Math.sin(s0 * 22 + j * 1.7)) * o.r * z / F.h * 1.6;
+          c.setTransform(kf * side, 0, 0, kf, X + xr * M.w * k, Y + (j >> 1 ? 4 : -2) * z); c.globalAlpha = fa * 0.95 * onHero; c.drawImage(FC.img['firecover-flame'], -F.cx, -F.cy); } }
+      c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
+      if (figs && yo < 30 * z) frontOf(c, o, (M.w * k) / z, (M.h * k) / z); } }
   // ---------------------------------------------------------------- 乾坤圈
   // the ring flies low, a thin gold circle the size of what it hits (a figure and a half), under the figures; each foe it strikes
   // gets one quick thin flash over him, gone in 0.35 s. Many rings read as many quick flashes, never as stacked discs.
@@ -811,12 +840,12 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       if (ev) { const sw = Math.sin(clock * 1.4) * 0.03; W.draw(c, 'wflag', V.sx(h.x - 165), V.sy(h.y - 50), sw, 0.46 * V.z, 0.46 * V.z, 0.95); } return; }   // the banner: over the crowd, and on screen when he is high in the view
     if (ev) for (let j = 0; j < 8; j++) { const b = (j / 8) * TAU + clock * 0.25, Xf = V.sx(h.x + Math.cos(b) * r * 1.05), Yf = V.sy(h.y + Math.sin(b) * r * 1.05) - 16 * V.z; W.draw(c, `wlotus_${j % 2}`, Xf, Yf, 0, 0.7 * V.z, 0.7 * V.z, 0.95 * veil(V, Xf, Yf)); } }
   function drawGround(V, dt, G) { clock += dt; frame++; if (G) G0 = G; watchCovers(G); watchLanes(G); if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; coverGround(c, V); silksDraw(c, V, 'ground'); lanesDraw(c, V); thrustsDraw(c, V); hostsDraw(c, V, 'ground');   /* 火尖枪's thrusts with their lanes, under the figures */ generalsDraw(c, V, G, 'ground'); pearlsDraw(c, V, G, 'ground'); lightsGround(c, V); sealsGround(c, V); towerDraw(c, V, 'ground'); fanGround(c, V); mirrorDraw(c, V, 'ground'); whipGround(c, V); ropesDraw(c, V, G0); spoilsDraw(c, V, G0, 'ground'); wearyDraw(c, V, G0, 'ground'); finale.drawGround(c, V, G0, dt); bannerDraw(c, V, G, 'ground'); bannerDraw(c, V, G, 'over'); ringsGround(c, V, G0); lastingDraw(c, V, G0, 'ground'); c.restore(); }
-  function drawOver(V, dt, G) { if (!W.ready) return; const c = ctx, cv = ctx.canvas; covMax = COVER * (cv && cv.width ? cv.width * cv.height : 2880 * 1800); cov = 0; budgetOn = true; c.save(); c.globalCompositeOperation = 'source-over'; silksDraw(c, V, 'over'); blowsDraw(c, V); arrowsDraw(c, V, G); newsDraw(c, V, G); towerDraw(c, V, 'over'); ropeDraw(c, V); mirrorDraw(c, V, 'over'); budgetOn = false; sigsDraw(c, V); lastingDraw(c, V, G0, 'over'); statesDraw(c, V, G0); hostsDraw(c, V, 'over'); generalsDraw(c, V, G, 'over'); budgetOn = true; ringsOver(c, V); spoilsDraw(c, V, G0, 'over'); wearyDraw(c, V, G0, 'over'); antidoteDraw(c, V, G0); finale.drawOver(c, V, G0); columnsOver(c, V); budgetOn = false; c.restore(); }
+  function drawOver(V, dt, G) { if (!W.ready) return; const c = ctx, cv = ctx.canvas; covMax = COVER * (cv && cv.width ? cv.width * cv.height : 2880 * 1800); cov = 0; budgetOn = true; c.save(); c.globalCompositeOperation = 'source-over'; silksDraw(c, V, 'over'); blowsDraw(c, V); arrowsDraw(c, V, G); newsDraw(c, V, G); towerDraw(c, V, 'over'); hoodsDraw(c, V); ropeDraw(c, V); mirrorDraw(c, V, 'over'); budgetOn = false; sigsDraw(c, V); lastingDraw(c, V, G0, 'over'); statesDraw(c, V, G0); hostsDraw(c, V, 'over'); generalsDraw(c, V, G, 'over'); budgetOn = true; ringsOver(c, V); spoilsDraw(c, V, G0, 'over'); wearyDraw(c, V, G0, 'over'); antidoteDraw(c, V, G0); finale.drawOver(c, V, G0); columnsOver(c, V); budgetOn = false; c.restore(); }
   // drawn after every other effect, the impact's and the omen's included: the finale's ward (its cords are the fight's instruction)
   // the duel's boss, drawn after the player's side in each layer (index.js calls it: his warnings over the player's effects)
   function duelDraw(V, layer, dt = 0) { if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; if (layer === 'ground') duel.drawGround(c, V, G0, dt); else duel.drawOver(c, V, G0); c.restore(); }
   function drawLast(V) { if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; finale.drawWard(c, V, G0); c.restore(); }
   return { useTip: (f) => { tipFn = typeof f === 'function' ? f : null; }, useFigures: (f) => { figs = typeof f === 'function' ? f : null; duel.useFigures(f); }, setSkyFoot: (px) => duel.setSkyFoot(px), onEvent, drawGround, drawOver, drawLast, duelDraw, duck: duel.duck, has, duelOwns: duel.owns, wonders: W, setUnroll: (u) => duel.setUnroll(u),
     /** resolves once the spoils' paintings and the duel sheet have loaded (and are queued for upload) */
-    loaded: Promise.all([spoilsIn, duelIn]).catch(() => true), reset() { finale.reset(); duel.reset(); prints.length = 0; covers.clear(); lastAct = breakAt = -9; actStarts.length = 0; columns.length = 0; talismans.length = 0; whipMarks.length = 0; silks.length = 0; lanes.clear(); thrusts.length = 0; blows.length = 0; news.length = 0; hosts.length = 0; manifests.length = 0; dives.length = 0; sigs.length = 0; tracks.clear(); }, get live() { return covers.size + columns.length + silks.length + lanes.size; } };
+    loaded: Promise.all([spoilsIn, duelIn]).catch(() => true), reset() { finale.reset(); duel.reset(); prints.length = 0; covers.clear(); hoods.length = 0; lastAct = breakAt = -9; actStarts.length = 0; columns.length = 0; talismans.length = 0; whipMarks.length = 0; silks.length = 0; lanes.clear(); thrusts.length = 0; blows.length = 0; news.length = 0; hosts.length = 0; manifests.length = 0; dives.length = 0; sigs.length = 0; tracks.clear(); }, get live() { return covers.size + columns.length + silks.length + lanes.size; } };
 }
