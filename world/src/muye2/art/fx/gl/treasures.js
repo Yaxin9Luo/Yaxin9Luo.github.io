@@ -283,8 +283,15 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   function sealPrint(c, V, x, y, r, a) { const Pm = SL.m['seal-print'], kp = (1.45 * r * V.z) / Pm.w; if (a <= 0.004) return; c.setTransform(kp, 0, 0, kp * V.KY, V.sx(x), V.sy(y)); c.globalAlpha = Math.min(1, a); c.drawImage(SL.img['seal-print'], -Pm.cx, -Pm.cy); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
   const crushes = [];
   function sealsGround(c, V) { const z = V.z; crushes.length = 0;
-    if (SL && G0 && G0.zones) for (const q of G0.zones) { if (q.dead || q.src !== 'seal' || q.kind !== 'crush') continue; crushes.push(q); const r = q.r || 150, t = q.t || 0, life = q.life || 4, a = (0.55 + 0.3 * Math.max(0, 1 - t / 0.8)) * Math.min(1, t / 0.15) * Math.min(1, (life - t) / 0.5);
-      sealPrint(c, V, q.x, q.y, r, a); for (let j = 0; j < 4; j++) { const b = j * 1.57 + 0.4 + q.id, d = r * 0.8; W.draw(c, `wcut_${j % 2}`, V.sx(q.x + Math.cos(b) * d), V.sy(q.y + Math.sin(b) * d), b, 0.7 * z, 0.4 * z, a); } }
+    // (the lead, after the seal landed: in 番天落魂 the prints piled up round him, several at 0.55 each, and the red was loud) drawn oldest
+    // first: a print with a newer one lying over it sits at half its strength, and each is capped so the red of the prints over one spot
+    // never sums past one fresh print (0.85)
+    if (SL && G0 && G0.zones) { for (const q of G0.zones) if (!q.dead && q.src === 'seal' && q.kind === 'crush') crushes.push(q); crushes.sort((p, q) => (q.t || 0) - (p.t || 0));
+      const al = crushes.map((q) => { const t = q.t || 0, life = q.life || 4; return (0.55 + 0.3 * Math.max(0, 1 - t / 0.8)) * Math.min(1, t / 0.15) * Math.min(1, (life - t) / 0.5); });
+      for (let i = 0; i < crushes.length; i++) { const q = crushes[i], r = q.r || 150; let over = 0;
+        for (let j = i + 1; j < crushes.length; j++) { const p = crushes[j]; if (Math.hypot(p.x - q.x, (p.y - q.y) / 0.7) < (r + (p.r || 150)) * 0.72) over += al[j]; }
+        const a = over > 0 ? Math.min(al[i] * 0.5, Math.max(0.1, 0.85 - over)) : al[i]; al[i] = a;
+        sealPrint(c, V, q.x, q.y, r, a); for (let j = 0; j < 4; j++) { const b = j * 1.57 + 0.4 + q.id, d = r * 0.8; W.draw(c, `wcut_${j % 2}`, V.sx(q.x + Math.cos(b) * d), V.sy(q.y + Math.sin(b) * d), b, 0.7 * z, 0.4 * z, a); } } }
     for (const o of news) { if (o.id !== 'seal') continue; const t = clock - o.at; if (t < 0 || t > o.delay) continue; const u = t / o.delay, k = (o.r / 80) * z * (0.4 + 0.6 * u); W.draw(c, `wscorch_${o.v}`, V.sx(o.x), V.sy(o.y), 0, k, k * 0.7, 0.15 + 0.35 * u * u); }
     for (let i = 0; i < prints.length; i++) { const o = prints[i], t = clock - o.at; if (t > (SL ? 1.4 : 1)) { prints.splice(i--, 1); continue; } const a = SL ? Math.max(0, 1 - Math.max(0, t - 0.9) / 0.5) : t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4, X = V.sx(o.x), Y = V.sy(o.y), k = (o.r / 70) * z * (o.ev ? 1.15 : 1);
       if (SL) { if (crushes.some((q) => Math.hypot(q.x - o.x, q.y - o.y) < 30)) continue;   // the cinnabar print, the reach's width, lying on the ground
