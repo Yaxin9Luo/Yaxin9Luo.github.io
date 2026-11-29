@@ -95,7 +95,7 @@ export const KEY_FIGURES = {
   'zhou:tuxingsun-true': { travel: true, file: 'tuxingsun-t2', height: 125, side: 'zhou', foot: true, shadow: [46, 8, 0.35], gain: { torso: 0.4, thighN: 0.4, thighF: 0.4 }, roll: { crest: [3, 0], surge: [2, 0.5] }, limits: { head: [-3, 3], arm: [-12, 14] }, attack: { up: [-10, 0], hit: [12, 0], fol: [6, 0] }, slide: { weapon: [1, 0, -10, 24] } },
   'zhou:zhenglun-true': { travel: true, file: 'zhenglun-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-60, 10], hit: [32, 40], fol: [20, 28] } },
   'zhou:jiangziya-true': { travel: true, file: 'jiangziya-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-50, -20], hit: [14, 22], fol: [8, 12] } },
-  'zhou:huangtianhua-true': { travel: true, drop: ['nail'], file: 'huangtianhua-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-70, 10], hit: [36, 45], fol: [22, 32] } },
+  'zhou:huangtianhua-true': { travel: true, mounted: true, blow: { up: [-90, -30], hit: [15, 60], back: 13, fwd: 15 }, drop: ['nail'], file: 'huangtianhua-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-70, 10], hit: [36, 45], fol: [22, 32] } },
   'zhou:longji-true': { travel: true, mounted: true, birdMount: { swing: 22, step: 0.55 }, blow: { up: [-80, -40], hit: [20, 50], back: 14, fwd: 14 }, file: 'longji-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-50, -20], hit: [24, 10], fol: [14, 6] } },
   // the 华盖 over him is not drawn (user, 2026-11-26: an umbrella over his head is ugly and abrupt); chariot canopies stay
   'hero:wuwang': { file: 'wuwang', drop: ['canopy'], height: 112, side: 'zhou', shadow: [26, 6, 0.45], bannerSway: 0.35, motion: true,
