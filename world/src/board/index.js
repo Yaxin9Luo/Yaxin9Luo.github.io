@@ -25,19 +25,25 @@ export async function startBoard({site, min, lang = 'en', still = false, intro =
     onDismiss: () => document.querySelector('.grimoire .close-button')?.click(),
     paint: (P, scale) => sheetPaint ? sheetPaint(P, scale) : {},
   };
+  const boot = (f, key) => window.__boot?.step(f, key);
+  boot(.3, 'canvas');
   await import('./hic.js');
   await import('./hand.js');
   if (window.HIC.supported()) {
+    boot(.42, 'brushes');
     await import('./vendor/paintsim.js');
     await import('./vendor/paintsim.recipes.js');
+    boot(.56, 'name');
     await import('./paintname.js');
     sheetPaint = (await import('./sheetpaint.js')).paint;
   }
+  boot(.68, 'mix');
   await import('./scene.js');
+  boot(.8, 'strokes');
   const board = window.__board, app = board.app;
   if (app && app.options) {
     const sceneMode = app.options.onMode;
     app.options.onMode = (mode, why) => { sceneMode?.(mode, why); onMode?.(mode, why); };
   }
-  return {app, lang: () => board.lang(), setLanguage: value => board.setLanguage(value), measure: () => board.measure(), sheet: (open, label, key) => board.sheet(open, label, key), markNav: () => board.markNav()};
+  return {app, lang: () => board.lang(), setLanguage: value => board.setLanguage(value), measure: () => board.measure(), ready: () => board.ready(), sheet: (open, label, key) => board.sheet(open, label, key), markNav: () => board.markNav()};
 }

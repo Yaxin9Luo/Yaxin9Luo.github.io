@@ -12,6 +12,7 @@ import {setWorkLinks} from './blog/work-links.js';
 import blogWorkLinks from 'virtual:blog-work-links';
 
 setWorkLinks(blogWorkLinks);
+window.__boot?.step(.18,'open');
 
 const ui=new Interface(document.querySelector('#app'));
 let attachedGame=null;

@@ -243,3 +243,20 @@ test('the Games sheet lists each game and offers a play link only once a game ha
     assert.ok(games.some(game => game.url) || html.includes(lang === 'zh' ? '制作中' : 'In progress'));
   }
 });
+
+test('the first screen is the crest, sketched then painted, and every way the page can settle lifts it', async () => {
+  const fs = await import('node:fs');
+  const read = file => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
+  const shell = read('../index.html'), landing = read('../src/landing/landing.js');
+  const boot = shell.slice(shell.indexOf('<div id="boot"'), shell.indexOf('<div id="app">'));
+  const crest = /const CREST = `([\s\S]*?)`;/.exec(landing)[1];
+  const petals = text => [...text.matchAll(/<path[^>]* d="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(petals(crest).length, 21);
+  assert.deepEqual(petals(boot), petals(crest), 'the first screen draws the same peony as the top bar');
+  assert.equal((boot.match(/--k:/g) || []).length, 22, '21 petals and the heart take paint one by one');
+  assert.ok(shell.indexOf('id="boot"') < shell.indexOf('src="/src/main.js"'), 'it is in the page before any script is fetched');
+  assert.match(boot, /<noscript><style>#boot\{display:none\}<\/style><\/noscript>/);
+  assert.match(boot, /setTimeout\(function\(\)\{window\.__boot\.done\(\);\},25000\)/, 'it never stays for good');
+  for (const key of [...boot.matchAll(/(\w+):\['[^']+','[^']+'\]/g)].map(m => m[1])) assert.ok(new RegExp(`'${key}'`).test(read('../src/board/index.js') + read('../src/main.js') + landing + boot), key);
+  assert.equal((landing.match(/window\.__boot\?\.done\(\)/g) || []).length, 4, 'plain for good, plain until the window grows, the board whole, the board failed');
+});

@@ -450,7 +450,10 @@ export function mountLanding(host, {lang = 'en', reducedMotion = false, getGuide
     if (disposed) { board.app?.setEffects?.(false); return; }
     if (board.lang() !== LANG) board.setLanguage(LANG);
     applyMode(); dock();
-  }).catch(error => { console.warn('board', error); if (!land.querySelector('.hero')) { root.classList.add('flat'); plain(); } });
+    // the first screen (index.html #boot) stays until the board's first picture is whole, or the page settles as plain
+    const whole = () => { if (disposed || root.classList.contains('flat') || board.ready()) { window.__boot?.done(); return; } window.__boot?.step(.9, 'strokes'); requestAnimationFrame(whole); };
+    whole();
+  }).catch(error => { console.warn('board', error); if (!land.querySelector('.hero')) { root.classList.add('flat'); plain(); } window.__boot?.done(); });
   land.classList.toggle('dark', dark());
   root.classList.toggle('board-dark', dark());
   const opening = () => {
@@ -459,9 +462,9 @@ export function mountLanding(host, {lang = 'en', reducedMotion = false, getGuide
   };
   let started = false;
   const grow = () => { if (started || disposed || !big()) return; started = true; removeEventListener('resize', grow); start(); };
-  if (!canDraw || new URLSearchParams(location.search).get('fx') === 'off') { root.classList.add('flat'); plain(); }
+  if (!canDraw || new URLSearchParams(location.search).get('fx') === 'off') { root.classList.add('flat'); plain(); window.__boot?.done(); }
   else if (big()) { started = true; start(); }
-  else { root.classList.add('flat'); plain(); addEventListener('resize', grow); }
+  else { root.classList.add('flat'); plain(); window.__boot?.done(); addEventListener('resize', grow); }
 
   const themeObserver = new MutationObserver(() => { applyMode(); land.querySelectorAll('.theme-button').forEach(b => { b.innerHTML = themeIcon(); }); });
   themeObserver.observe(root, {attributes: true, attributeFilter: ['data-theme']});

@@ -1260,7 +1260,7 @@ const covers = [null, null, null, null];
 const dirty = [true, true, true, true];
 // what the last drawn frame showed (see frame): its key, the token's angle, and counts of what changes pictures
 const drawn = { key: '', orbit: 0, stamps: 0, covers: 0, frames: 0, small: 0 };
-let bakedVer = 0, bakedHide = 0;
+let bakedVer = 0, bakedHide = 0, bakedLeft = 0;
 const bakedBoxes = () => { const out = new Float32Array(8).fill(-1e4); ['bloom', 'branch'].forEach((name, i) => { const b = lay.baked && lay.baked[name]; out.set(b ? b : [-1e4, -1e4, 1, 1], i * 4); }); return out; };
 const paintJob = { key: '', name: null, atlas: null, tex: {}, slotBox: new Float32Array(24), slotUV: new Float32Array(24), box: [0, 0, 1, 1], start: 0, ms: 0 };
 const stroke = { rt: null, geo: null, count: 0, len: 1, layVer: -1, start: -1 };
@@ -1566,11 +1566,12 @@ function loadBaked(app) {
   for (const [name, item] of Object.entries(BAKED)) {
     const urls = ['color', 'relief'].map(kind => bakedUrls[`./baked/${item.file}.${kind}.webp`]);
     if (!urls[0] || !urls[1]) continue;
+    bakedLeft++;
     // the colour is premultiplied already: the browser must not multiply it again, or convert its colours
     Promise.all(urls.map(url => fetch(url).then(r => r.blob()).then(blob => createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })))).then(([c, r]) => {
       baked.tex[name] = { c: app.g.texture(c, c.width, c.height, { mips: true, wrap: 'clamp' }), r: app.g.texture(r, r.width, r.height, { mips: true, wrap: 'clamp' }) };
       bakedVer++;
-    }).catch(error => app.note('baked ' + name + ': ' + error));
+    }).catch(error => app.note('baked ' + name + ': ' + error)).finally(() => { bakedLeft--; });
   }
 }
 // Where the peony goes on the ground sheet (sheet px). The bloom is the largest circle that touches nothing: it keeps
@@ -2021,7 +2022,10 @@ fillSheets();
 if (!EXTERNAL) { const sheet = sectionIn(hashParts().find(part => part.startsWith('section/'))); if (sheet) openSheet(sheet.id, null); }
 setTimeout(paintSheets, 1500);      // the sheets' bits of paint, ahead of the first opening
 let sheetKey = '';
-window.__board = { app, measure, markNav, sheet(open, label, key) {
+window.__board = { app, measure, markNav,
+  // the first picture is whole: sheets painted, the opening strokes laid, every baked painting in (or given up on)
+  ready: () => painted && paint.seeded && bakedLeft === 0,
+  sheet(open, label, key) {
     if (!sheets.length) return;
     if (!open) { sheetKey = ''; closeSheet(); return; }
     enter();

@@ -27,6 +27,39 @@
     <style>html,body{background:#F7F7FB}@media (prefers-color-scheme:dark){html:not([data-theme=light]),html:not([data-theme=light]) body{background:#0F1020}}html[data-theme=dark],html[data-theme=dark] body{background:#0F1020}</style>
   </head>
   <body>
+    <!-- The first screen: the peony crest as the Critic's pencil sketch, painted in petal by petal as the page loads
+         (src/boot.js reports the steps; tests/landing.test.js keeps these petals equal to the crest in landing.js). -->
+    <div id="boot" role="status" aria-live="polite">
+      <svg class="boot-crest" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="46.5"/><path style="--k:21" d="M50.00 35.00 Q40.30 30.87 38.76 21.47 Q40.83 11.29 50.00 18.25 Q59.17 11.29 61.24 21.47 Q59.70 30.87 50.00 35.00Z"/><path style="--k:20" d="M60.61 39.39 Q56.67 29.61 62.23 21.88 Q70.89 16.14 72.45 27.55 Q83.86 29.11 78.12 37.77 Q70.39 43.33 60.61 39.39Z"/><path style="--k:19" d="M65.00 50.00 Q69.13 40.30 78.53 38.76 Q88.71 40.83 81.75 50.00 Q88.71 59.17 78.53 61.24 Q69.13 59.70 65.00 50.00Z"/><path style="--k:18" d="M60.61 60.61 Q70.39 56.67 78.12 62.23 Q83.86 70.89 72.45 72.45 Q70.89 83.86 62.23 78.12 Q56.67 70.39 60.61 60.61Z"/><path style="--k:17" d="M50.00 65.00 Q59.70 69.13 61.24 78.53 Q59.17 88.71 50.00 81.75 Q40.83 88.71 38.76 78.53 Q40.30 69.13 50.00 65.00Z"/><path style="--k:16" d="M39.39 60.61 Q43.33 70.39 37.77 78.12 Q29.11 83.86 27.55 72.45 Q16.14 70.89 21.88 62.23 Q29.61 56.67 39.39 60.61Z"/><path style="--k:15" d="M35.00 50.00 Q30.87 59.70 21.47 61.24 Q11.29 59.17 18.25 50.00 Q11.29 40.83 21.47 38.76 Q30.87 40.30 35.00 50.00Z"/><path style="--k:14" d="M39.39 39.39 Q29.61 43.33 21.88 37.77 Q16.14 29.11 27.55 27.55 Q29.11 16.14 37.77 21.88 Q43.33 29.61 39.39 39.39Z"/><path style="--k:13" d="M53.44 41.69 Q48.46 35.98 49.81 28.16 Q54.06 21.95 58.76 28.86 Q66.96 27.30 65.58 34.69 Q61.00 41.17 53.44 41.69Z"/><path style="--k:12" d="M58.31 46.56 Q59.05 38.72 66.01 33.70 Q73.75 32.26 72.11 40.84 Q79.34 45.75 72.85 50.20 Q64.37 51.57 58.31 46.56Z"/><path style="--k:11" d="M58.31 53.44 Q64.02 48.46 71.84 49.81 Q78.05 54.06 71.14 58.76 Q72.70 66.96 65.31 65.58 Q58.83 61.00 58.31 53.44Z"/><path style="--k:10" d="M53.44 58.31 Q61.28 59.05 66.30 66.01 Q67.74 73.75 59.16 72.11 Q54.25 79.34 49.80 72.85 Q48.43 64.37 53.44 58.31Z"/><path style="--k:9" d="M46.56 58.31 Q51.54 64.02 50.19 71.84 Q45.94 78.05 41.24 71.14 Q33.04 72.70 34.42 65.31 Q39.00 58.83 46.56 58.31Z"/><path style="--k:8" d="M41.69 53.44 Q40.95 61.28 33.99 66.30 Q26.25 67.74 27.89 59.16 Q20.66 54.25 27.15 49.80 Q35.63 48.43 41.69 53.44Z"/><path style="--k:7" d="M41.69 46.56 Q35.98 51.54 28.16 50.19 Q21.95 45.94 28.86 41.24 Q27.30 33.04 34.69 34.42 Q41.17 39.00 41.69 46.56Z"/><path style="--k:6" d="M46.56 41.69 Q38.72 40.95 33.70 33.99 Q32.26 26.25 40.84 27.89 Q45.75 20.66 50.20 27.15 Q51.57 35.63 46.56 41.69Z"/><path style="--k:5" d="M50.56 46.04 Q46.04 43.34 44.58 37.24 Q46.50 32.36 52.07 35.29 Q58.23 34.01 58.72 39.23 Q55.64 44.69 50.56 46.04Z"/><path style="--k:4" d="M53.94 49.31 Q55.11 44.17 60.46 40.91 Q65.70 41.22 64.62 47.42 Q67.75 52.88 62.94 54.97 Q56.79 53.73 53.94 49.31Z"/><path style="--k:3" d="M51.88 53.53 Q57.12 53.06 61.88 57.14 Q63.20 62.22 56.97 63.11 Q52.75 67.77 49.27 63.84 Q48.55 57.61 51.88 53.53Z"/><path style="--k:2" d="M47.22 52.88 Q49.29 57.72 46.88 63.50 Q42.46 66.33 39.68 60.68 Q33.94 58.10 36.61 53.59 Q42.31 50.98 47.22 52.88Z"/><path style="--k:1" d="M46.40 48.25 Q42.44 51.71 36.19 51.21 Q32.14 47.88 36.65 43.49 Q37.33 37.23 42.45 38.38 Q46.69 42.99 46.40 48.25Z"/><circle class="heart" style="--k:0" cx="50" cy="50" r="5.6"/></svg>
+      <p class="boot-line"><span id="boot-step"></span><i>·</i><span id="boot-time">0.0 s</span></p>
+    </div>
+    <style>
+      #boot{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:#F6F7FB radial-gradient(circle at 1.5px 1.5px,#D6D9E6 1.1px,transparent 1.6px) 0 0/20px 20px;color:#4A4F66;--paint:#1B2A9E;--board:#F6F7FB;transition:opacity .35s}
+      #boot.out{opacity:0;pointer-events:none}
+      .boot-crest{width:min(176px,42vw);height:min(176px,42vw);overflow:visible}
+      .boot-crest .ring{fill:none;stroke:currentColor;stroke-width:.6;stroke-dasharray:1.2 2.6;opacity:.55}
+      .boot-crest path,.boot-crest .heart{fill:var(--paint);fill-opacity:0;stroke:currentColor;stroke-width:.55;stroke-linejoin:round;transform-origin:50px 50px;transition:fill-opacity .32s,stroke .32s,stroke-width .32s,transform .42s cubic-bezier(.2,1.5,.4,1)}
+      .boot-crest .on{fill-opacity:1;stroke:var(--board);stroke-width:1.5;transform:scale(1.04)}
+      .boot-line{margin:0;display:flex;gap:.7em;font:500 13px/1 "EC Mono","JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.01em;white-space:nowrap}
+      .boot-line i{font-style:normal;opacity:.5}
+      #boot-time{font-variant-numeric:tabular-nums;min-width:4.2em}
+      @media (prefers-color-scheme:dark){html:not([data-theme=light]) #boot{background-color:#0D0F22;background-image:radial-gradient(circle at 1.5px 1.5px,#272C52 1.1px,transparent 1.6px);color:#A9AFCE;--paint:#4B6BF0;--board:#0D0F22}}
+      html[data-theme=dark] #boot{background-color:#0D0F22;background-image:radial-gradient(circle at 1.5px 1.5px,#272C52 1.1px,transparent 1.6px);color:#A9AFCE;--paint:#4B6BF0;--board:#0D0F22}
+      @media (prefers-reduced-motion:reduce){#boot,.boot-crest path,.boot-crest .heart{transition:none}}
+    </style>
+    <script>(function(){
+      var el=document.getElementById('boot'),step=document.getElementById('boot-step'),time=document.getElementById('boot-time'),t0=performance.now(),parts=el.querySelectorAll('[style*="--k"]'),shown=0,done=false,zh=false;
+      try{var q=new URLSearchParams(location.search).get('lang'),p=JSON.parse(localStorage.getItem('yaxin.grimoire.preferences')||'{}').lang;zh=(q==='en'||q==='zh'?q:p)==='zh';}catch(e){}
+      var words={open:['opening the studio','打开画室'],canvas:['stretching the canvas','绷画布'],brushes:['loading the brushes','备笔'],name:['lettering the name','题名'],mix:['mixing ultramarine','调群青'],strokes:['laying the first strokes','落第一笔']};
+      function say(key){if(words[key])step.textContent=words[key][zh?1:0];}
+      function bloom(f){var n=Math.max(shown,Math.min(parts.length,Math.round(f*parts.length)));for(var i=0;i<parts.length;i++)if(+parts[i].style.getPropertyValue('--k')<n)parts[i].classList.add('on');shown=n;}
+      var tick=setInterval(function(){time.textContent=((performance.now()-t0)/1000).toFixed(1)+' s';},100);
+      say('open');bloom(1/22);
+      window.__boot={t0:t0,step:function(f,key){if(done)return;bloom(f);say(key);},done:function(){if(done)return;done=true;bloom(1);clearInterval(tick);window.__boot.ms=performance.now()-t0;
+        setTimeout(function(){el.classList.add('out');setTimeout(function(){el.remove();},400);},matchMedia('(prefers-reduced-motion: reduce)').matches?0:260);}};
+      setTimeout(function(){window.__boot.done();},25000);
+    })();</script>
+    <noscript><style>#boot{display:none}</style></noscript>
     <div id="app"></div>
     <noscript><main style="padding:3rem;background:#F7F7FB;color:#15162E;font:20px/1.5 Georgia,serif;min-height:100vh"><h1>Yaxin Luo</h1><p>Post-training agents for long-horizon expert work — turning what the harness does into what the model can do.</p><p>This page needs JavaScript. 本页需要 JavaScript。</p><p><a style="color:#4F46E5" href="/files/CV_YaxinLuo.pdf">CV (PDF)</a> · <a style="color:#4F46E5" href="/files/CV_YaxinLuo_zh.pdf">中文简历</a> · <a style="color:#4F46E5" href="https://scholar.google.com/citations?user=tEaSCzYAAAAJ&amp;hl=en">Google Scholar</a> · <a style="color:#4F46E5" href="mailto:Yaxin.Luo@mbzuai.ac.ae">Email</a> · <a style="color:#4F46E5" href="https://github.com/Yaxin9Luo">GitHub</a></p></main></noscript>
     <script type="module" src="/src/main.js"></script>
