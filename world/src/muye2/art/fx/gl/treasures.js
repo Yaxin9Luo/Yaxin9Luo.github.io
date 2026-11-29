@@ -69,7 +69,7 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     if (e.type === 'squadSkill' && e.blessed) hosts.push({ id: e.id, at: clock, x: e.x, y: e.y, d: e.dir || 0, el: e.element, targets: e.targets, v: hosts.length % 3 });
     // the eight new treasures (SPEC-CAMPAIGN 2.3)
     if (e.type === 'cast' && !e.weapon && NEW8[e.id]) { const ev = !!e.evolved, d = e.dir || 0;
-      if (e.shape === 'drop') for (const [i, p] of (e.targets || [{ x: e.x, y: e.y }]).entries()) news.push({ id: e.id, at: clock + i * 0.04, x: p.x, y: p.y, delay: e.delay || 0.3, r: e.radius || 60, ev, v: i % 2, lv: e.level || 1 });
+      if (e.shape === 'drop') for (const [i, p] of (e.targets || [{ x: e.x, y: e.y }]).entries()) news.push({ id: e.id, at: clock + i * 0.04, x: p.x, y: p.y, delay: e.delay || 0.3, r: e.radius || 60, ev, v: i % 2, lv: e.level || 1, n: i });
       else news.push({ id: e.id, at: clock, x: e.x, y: e.y, d, R: e.radius || 160, ang: ((e.angle || 120) * Math.PI) / 180, L: e.length || 400, w: e.width || 40, life: e.life || 0.8, sweep: e.sweep || 0, ev, v: news.length % 2 }); }
     if (e.type === 'cast' && e.weapon) { const id = e.id, ev = !!e.evolved; wturn = -wturn;
       const tip = undefined;      // the weapon's tip, read on the blow's first drawn frame (after drawWorld has posed the hero: blowAt is 0)
@@ -87,8 +87,18 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
         if (s0 < -0.1) continue; if (s0 < 0) { const u = 1 + s0 / 0.1; W.draw(c, 'wseal', X, Y - (1 - u * u) * 340 * z, 0, k, k, 0.9 * veil(V, X, Y - 60 * z)); continue; }
         if (!o.hit) { o.hit = 1; prints.push({ x: o.x, y: o.y, r: o.r, at: clock, v: o.v, ev: o.ev }); onKick(3 + 0.6 * Math.min(6, o.lv)); }
         W.draw(c, 'wseal', X, Y, 0, k, k * (s0 < 0.04 ? 0.92 : 1), Math.max(0, 1 - s0 / 0.12) * veil(V, X, Y - 60 * z)); continue; }
-      if (o.id === 'knife') { const u = Math.min(1, t / o.delay), sx0 = X - 260 * z, sy0 = Y - 420 * z, kx = sx0 + (X - sx0) * u * u, ky = sy0 + (Y - 30 * z - sy0) * u * u;   // 斩仙飞刀: it dives, then the cut
-        if (u < 1) W.draw(c, 'wknife', kx, ky, Math.atan2(Y - sy0, X - sx0) + Math.sin(t * 30) * 0.15, 0.9 * z, 0.9 * z, 1); else W.draw(c, `wcut_${o.v}`, X, Y - 30 * z, 0, (o.ev ? 1.2 : 0.9) * z, (o.ev ? 1.2 : 0.9) * z, fade * Math.min(1, (t - o.delay) / 0.03)); continue; }
+      if (o.id === 'knife') { const d = o.delay, h = G0 && G0.hero;                                     // 斩仙飞刀 (round 2: the old one a bare stick; the new light at 66 units long read as a sliver: 105, 120 evolved)
+        // 陆压's gourd at the hero's shoulder on the target's side (never over his head); from its mouth the white light with eyes and wings
+        // rises, flies an arc to hang over the target's head, turns point-down (「請寶貝轉身」), and drops through his neck at the rule's moment
+        if (!KN) continue; const side = h && o.x < h.x ? -1 : 1, GX = h ? V.sx(h.x + side * 58) : X, GY = h ? V.sy(h.y) - 112 * z : Y - 300 * z, Gm = KN.m['knife-gourd'], gk = (44 * z) / Gm.h;
+        if (o.n === 0) { const ga = Math.min(1, t / 0.08) * Math.max(0, 1 - Math.max(0, t - d - 0.1) / 0.2); kpic(c, 'knife-gourd', GX, GY + Gm.h * gk, side * 0.35 * Math.min(1, t / 0.12), gk, gk, ga, Gm.cx, Gm.h); }
+        const Fm = KN.m['knife-fly'], fk = ((o.ev ? 120 : 105) * z) / Fm.w, HX = X + (o.n % 2 ? 1 : -1) * Math.min(o.n, 2) * 8 * z, HY = Y - 175 * z, NY = Y - 66 * z, u = t / d;
+        if (u < 0.5) { const q = u / 0.5, e2 = q * q * (3 - 2 * q), mx = (GX + HX) / 2, my = Math.min(GY, HY) - 120 * z, bx = (1 - e2) * (1 - e2) * GX + 2 * (1 - e2) * e2 * mx + e2 * e2 * HX, by = (1 - e2) * (1 - e2) * GY + 2 * (1 - e2) * e2 * my + e2 * e2 * HY;
+          const tx = 2 * (1 - e2) * (mx - GX) + 2 * e2 * (HX - mx), ty = 2 * (1 - e2) * (my - GY) + 2 * e2 * (HY - my); kpic(c, 'knife-fly', bx, by, Math.atan2(ty, tx), fk * (0.5 + 0.5 * Math.min(1, q * 2)), fk * (0.5 + 0.5 * Math.min(1, q * 2)), Math.min(1, q * 4)); }
+        else if (u < 0.82) { const q = (u - 0.5) / 0.32, e2 = q * q * (3 - 2 * q), rot0 = Math.atan2(HY - (Math.min(GY, HY) - 120 * z), HX - (GX + HX) / 2); kpic(c, 'knife-fly', HX, HY + Math.sin(t * 18) * 3 * z, rot0 + (Math.PI / 2 - rot0) * e2, fk, fk, 1); }
+        else if (u < 1) { const q = (u - 0.82) / 0.18; kpic(c, 'knife-fly', HX, HY + (NY - HY) * q * q, Math.PI / 2, fk, fk, 1); }
+        else W.draw(c, `wcut_${o.v}`, X, NY + 30 * z, 0, (o.ev ? 1.2 : 0.9) * z, (o.ev ? 1.2 : 0.9) * z, fade * Math.min(1, (t - d) / 0.03));
+        continue; }
       if (o.id === 'lotus') { const u = Math.min(1, t / o.delay), k = (o.r / 60) * 0.7 * z;              // 遁龙桩: the post comes down, three gold rings close round it
         W.draw(c, 'wpost', X, Y - (1 - u * u) * 500 * z, 0, k, k, fade); if (u >= 1) { const q = Math.min(1, (t - o.delay) / 0.15); for (let r = 0; r < 3; r++) { const kr = (o.r / 62) * (1.8 - 1.0 * q) * z * (1 - r * 0.08); W.draw(c, `wringt_${r % 2}`, X, Y - (20 + r * 55) * k, 0, kr, kr * 0.35, fade * Math.max(0, 1 - Math.max(0, t - o.delay - 0.25) / 0.15)); } } continue; }
       if (o.id === 'mirror') { const dd = o.d + o.sweep * t, mx = V.sx(o.x + Math.cos(dd) * 90), my = V.sy(o.y + Math.sin(dd) * 90) - 50 * z, a = Math.min(1, t / 0.06) * Math.max(0, 1 - Math.max(0, t - 0.2) / 0.15);   // 阴阳镜: the mirror held out beside him for a moment (its light runs along the ground: lightsGround)
@@ -102,6 +112,14 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
           W.draw(c, `wbird_${b % 2}`, bx, by, Math.atan2(Math.sin(ang) * V.KY, Math.cos(ang)), (Math.cos(ang) < 0 ? -1 : 1) * 0.7 * z, 0.7 * z, a); } continue; }
       if (o.id === 'zhaoyao') { const mx = V.sx(o.x + Math.cos(o.d) * 90), my = V.sy(o.y + Math.sin(o.d) * 90) - 50 * z, am = a * Math.max(0, 1 - Math.max(0, t - 0.2) / 0.15);   // 照妖鉴: the mirror turned on them beside him for a moment; its light a fan along the ground (lightsGround)
         if (am > 0) W.draw(c, 'wmirror', mx, my, 0, 0.65 * z, 0.65 * z, am * veil(V, mx, my)); } } }
+  // 斩仙飞刀's pictures (gen/knifepics.prep.mjs -> baked/knife/: 陆压's gourd and the white light with eyes and wings, generated in the
+  // figures' hand); drawn in newsDraw's knife branch
+  let KN = null; const KNIFE_JSON = new URL('../baked/knife/knife.json', import.meta.url).href, KNIFE_JSON_PICS = { 'knife-gourd': new URL('../baked/knife/knife-gourd.webp', import.meta.url).href, 'knife-fly': new URL('../baked/knife/knife-fly.webp', import.meta.url).href, 'knife-down': new URL('../baked/knife/knife-down.webp', import.meta.url).href };
+  fetch(KNIFE_JSON).then((r) => r.json()).then(async (m) => { const img = {}; for (const n of Object.keys(m)) { if (!KNIFE_JSON_PICS[n]) continue; img[n] = await createImageBitmap(await (await fetch(KNIFE_JSON_PICS[n])).blob()); warm(img[n]); } KN = { m, img }; }).catch((e) => console.warn('treasures: the knife did not load', e));
+  function kpic(c, n, X, Y, rot, kx, ky, a, ax = null, ay = null) { const M = KN.m[n], cs = Math.cos(rot), sn = Math.sin(rot); if (a <= 0.004) return;
+    // (the lead: pale on pale ground) the light gets a weightier ink outline: itself in ink, a touch larger, under it
+    if (n === 'knife-fly' && 'silhouette' in c) { const g = 1.07; c.silhouette = [27, 21, 18]; c.setTransform(cs * kx * g, sn * kx * g, -sn * ky * g, cs * ky * g, X, Y); c.globalAlpha = Math.min(1, a) * 0.8; c.drawImage(KN.img[n], -(ax ?? M.cx), -(ay ?? M.cy)); c.silhouette = null; }
+    c.setTransform(cs * kx, sn * kx, -sn * ky, cs * ky, X, Y); c.globalAlpha = Math.min(1, a); c.drawImage(KN.img[n], -(ax ?? M.cx), -(ay ?? M.cy)); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
   // ---------------------------------------------------------------- 玲珑宝塔 (round 2; the user: the old one "画得粗糙难看", drawn crudely,
   // ugly). The pagoda is a painted object (baked/tower/pagoda.webp: bronze and ink, matte gold line, bells under the eaves, a door on each
   // storey, a lotus plinth, a gold finial; gen/towerpics.prep.mjs), drawn from the rules' own zones so it stands as long as it crushes:
