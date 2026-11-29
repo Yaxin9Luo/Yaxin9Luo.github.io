@@ -77,8 +77,8 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       else if (e.shape === 'arc') blows.push({ tip, kind: id === 'glaive' || id === 'mountainSplitter' ? 'cleave' : id === 'steelWhip' || id === 'ninefold' ? 'lash' : 'sweep', at: clock, x: e.x, y: e.y, d: e.dir || 0, R: e.radius || 130, ang: ((e.angle || 180) * Math.PI) / 180, ev, turn: wturn, v: blows.length % 2 }); }
   }
   let tipFn = null, turn = 1, fireAt = -9, wturn = 1; const thrusts = [], blows = [];
-  // (the tower is drawn from the rules' own zones now: towerDraw below)
-  const NEW8 = { knife: 1, bell: 1, fan: 1, mirror: 1, lotus: 1, zhaoyao: 1, seal: 1 }, news = [], prints = [];
+  // (the tower and the mirror are drawn from the rules' own zones now: towerDraw and mirrorDraw below)
+  const NEW8 = { knife: 1, bell: 1, fan: 1, lotus: 1, zhaoyao: 1, seal: 1 }, news = [], prints = [];
   function newsDraw(c, V, G) {
     for (let i = 0; i < news.length; i++) { const o = news[i], t = clock - o.at; if (t < 0) continue;
       const end = o.id === 'seal' ? o.delay + 0.22 : o.id === 'tower' ? o.delay + 0.5 : o.id === 'lotus' ? o.delay + 0.45 : o.id === 'knife' ? o.delay + 0.35 : o.id === 'mirror' ? o.life + 0.2 : o.id === 'zhaoyao' ? 0.9 : o.id === 'fan' ? 1.0 : 0.45;   // over the figures under 0.4 s after the blow if (t > end) { news.splice(i--, 1); continue; }
@@ -144,6 +144,32 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       for (let row = -1; row <= 1; row++) for (let k = 0; k < n; k++) { const s = (k + 0.5) / n, x = z.x + cs * L * s - sn * off * row, y = z.y + sn * L * s + cs * off * row, X = V.sx(x), Y = V.sy(y), sx0 = ((k * 5 + row + 1 + z.id) % 6) * sw, hg = (14 + 6 * Math.sin((z.t || 0) * 9 + k)) * V.z;
         c.setTransform(((L / n) * V.z * 1.3) / sw, 0, 0, hg / Bm.h, X, Y); c.globalAlpha = a * (row ? 0.75 : 1); c.drawImage(FN.img['fan-band'], sx0, 0, sw, Bm.h, -sw / 2, -Bm.h, sw, Bm.h); } }
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
+  // ---------------------------------------------------------------- 阴阳镜 (the treasures audit: a few thin lines, the evolved second ray
+  // missing, drawn from where it was cast though the rule's beam follows him). Painted (baked/mirror/: the bronze mirror with its white
+  // and red faces as a taiji; the white ray, death; the red ray, life; gen/mirrorpics.prep.mjs), drawn from the rules' own beam zones (src
+  // mirror), so each ray follows him and sweeps as the rule's does: the ray lies on the ground from his feet along the zone, narrow at the
+  // mirror and widening to its full width; the second of an evolved pair is the red face's. The mirror is held at his side toward the
+  // first ray, over the figures, while it shines.
+  let MR = null; const MIRROR_JSON = new URL('../baked/mirror/mirror.json', import.meta.url).href, MIRROR_JSON_PICS = { 'mirror-mirror': new URL('../baked/mirror/mirror-mirror.webp', import.meta.url).href, 'mirror-white': new URL('../baked/mirror/mirror-white.webp', import.meta.url).href, 'mirror-red': new URL('../baked/mirror/mirror-red.webp', import.meta.url).href };
+  fetch(MIRROR_JSON).then((r) => r.json()).then(async (m) => { const img = {}; for (const n of Object.keys(m)) { if (!MIRROR_JSON_PICS[n]) continue; img[n] = await createImageBitmap(await (await fetch(MIRROR_JSON_PICS[n])).blob()); warm(img[n]); } MR = { m, img }; }).catch((e) => console.warn('treasures: the mirror did not load', e));
+  function mirrorDraw(c, V, layer) { const zs = G0 && G0.zones; if (!zs || !MR) return; const beams = [];
+    for (const z of zs) if (!z.dead && z.kind === 'beam' && z.src === 'mirror') beams.push(z);
+    for (const z of beams) { const t = z.t || 0, life = z.life || 2, a = Math.min(1, t / 0.1) * Math.min(1, (life - t) / 0.3), red = beams.some((q) => q !== z && Math.abs((q.t || 0) - t) < 0.02 && q.id < z.id);
+      const cs = Math.cos(z.dir), sn = Math.sin(z.dir), L = z.len || 240, Wd = z.w || 34;
+      // (round 1: on the ground under the figures the crowd it burns hid it; round 2, the lead: the base ray nearly invisible, pale on pale
+      // ground, starting a way off) it leaves the mirror's face at chest height and runs out along the zone; under it the same band in ink a
+      // little wider (a firm edge), over it the band opaque, and a gold line of the same band, thin, along its middle its whole length
+      if (layer === 'over') { const n = 10, nm = red ? 'mirror-red' : 'mirror-white', M = MR.m[nm], pw = Math.hypot(-sn, cs * V.KY), LIFT = 58, S0 = 58 / L;
+        const band = (rgb, wk, al) => { if ('silhouette' in c) c.silhouette = rgb; for (let i = 0; i < n; i++) { const s0 = S0 + (1 - S0) * (i / n), s1 = S0 + (1 - S0) * ((i + 1) / n), X0 = V.sx(z.x + cs * L * s0), Y0 = V.sy(z.y + sn * L * s0) - LIFT * V.z, X1 = V.sx(z.x + cs * L * s1), Y1 = V.sy(z.y + sn * L * s1) - LIFT * V.z, sl = Math.hypot(X1 - X0, Y1 - Y0) || 1, rot = Math.atan2(Y1 - Y0, X1 - X0);
+            const kx = (sl * 1.03) / (M.w / n), ky = (Wd * V.z * pw * wk * (0.4 + 0.6 * (i + 0.5) / n)) / M.h, cr = Math.cos(rot), sr = Math.sin(rot);
+            c.setTransform(cr * kx, sr * kx, -sr * ky, cr * ky, X0, Y0); c.globalAlpha = al * a * Math.max(0.45, veil(V, (X0 + X1) / 2, (Y0 + Y1) / 2)); c.drawImage(MR.img[nm], M.w * (i / n), 0, M.w / n + 1, M.h, 0, -M.cy, M.w / n + 1, M.h); }
+          if ('silhouette' in c) c.silhouette = null; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; };
+        band([27, 21, 18], 1.28, 0.85); band(null, 1, 1); band(red ? [236, 190, 120] : [200, 158, 70], 0.14, 0.95); }
+      if (layer !== 'over') continue;
+      if (red) continue; const Mm = MR.m['mirror-mirror'], k = (40 * V.z) / Mm.h, X = V.sx(z.x + cs * 58), Y = V.sy(z.y + sn * 58) - 58 * V.z;
+      // (round 1: veiled like a blow, the mirror vanished at his side: it is his, held out a little way, unveiled)
+      c.setTransform(k * (cs < 0 ? -1 : 1), 0, 0, k, X, Y); c.globalAlpha = a; c.drawImage(MR.img['mirror-mirror'], -Mm.cx, -Mm.cy); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
+  }
   // ---------------------------------------------------------------- 玲珑宝塔 (round 2; the user: the old one "画得粗糙难看", drawn crudely,
   // ugly). The pagoda is a painted object (baked/tower/pagoda.webp: bronze and ink, matte gold line, bells under the eaves, a door on each
   // storey, a lotus plinth, a gold finial; gen/towerpics.prep.mjs), drawn from the rules' own zones so it stands as long as it crushes:
@@ -752,8 +778,8 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     if (layer === 'ground') { W.draw(c, 'whalo_gold', X, Y, 0, k, k * V.KY, 0.75); if (ev) W.draw(c, 'whalo_gold', X, Y, 0, -k * 1.2, k * 1.2 * V.KY, 0.5);
       if (ev) { const sw = Math.sin(clock * 1.4) * 0.03; W.draw(c, 'wflag', V.sx(h.x - 165), V.sy(h.y - 50), sw, 0.46 * V.z, 0.46 * V.z, 0.95); } return; }   // the banner: over the crowd, and on screen when he is high in the view
     if (ev) for (let j = 0; j < 8; j++) { const b = (j / 8) * TAU + clock * 0.25, Xf = V.sx(h.x + Math.cos(b) * r * 1.05), Yf = V.sy(h.y + Math.sin(b) * r * 1.05) - 16 * V.z; W.draw(c, `wlotus_${j % 2}`, Xf, Yf, 0, 0.7 * V.z, 0.7 * V.z, 0.95 * veil(V, Xf, Yf)); } }
-  function drawGround(V, dt, G) { clock += dt; frame++; if (G) G0 = G; watchCovers(G); watchLanes(G); if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; coverGround(c, V); silksDraw(c, V, 'ground'); lanesDraw(c, V); thrustsDraw(c, V); hostsDraw(c, V, 'ground');   /* 火尖枪's thrusts with their lanes, under the figures */ generalsDraw(c, V, G, 'ground'); pearlsDraw(c, V, G, 'ground'); lightsGround(c, V); sealsGround(c, V); towerDraw(c, V, 'ground'); fanGround(c, V); ropesDraw(c, V, G0); spoilsDraw(c, V, G0, 'ground'); wearyDraw(c, V, G0, 'ground'); finale.drawGround(c, V, G0, dt); bannerDraw(c, V, G, 'ground'); bannerDraw(c, V, G, 'over'); ringsGround(c, V, G0); lastingDraw(c, V, G0, 'ground'); c.restore(); }
-  function drawOver(V, dt, G) { if (!W.ready) return; const c = ctx, cv = ctx.canvas; covMax = COVER * (cv && cv.width ? cv.width * cv.height : 2880 * 1800); cov = 0; budgetOn = true; c.save(); c.globalCompositeOperation = 'source-over'; silksDraw(c, V, 'over'); blowsDraw(c, V); arrowsDraw(c, V, G); newsDraw(c, V, G); towerDraw(c, V, 'over'); ropeDraw(c, V); budgetOn = false; sigsDraw(c, V); lastingDraw(c, V, G0, 'over'); statesDraw(c, V, G0); hostsDraw(c, V, 'over'); generalsDraw(c, V, G, 'over'); budgetOn = true; ringsOver(c, V); spoilsDraw(c, V, G0, 'over'); wearyDraw(c, V, G0, 'over'); antidoteDraw(c, V, G0); finale.drawOver(c, V, G0); columnsOver(c, V); budgetOn = false; c.restore(); }
+  function drawGround(V, dt, G) { clock += dt; frame++; if (G) G0 = G; watchCovers(G); watchLanes(G); if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; coverGround(c, V); silksDraw(c, V, 'ground'); lanesDraw(c, V); thrustsDraw(c, V); hostsDraw(c, V, 'ground');   /* 火尖枪's thrusts with their lanes, under the figures */ generalsDraw(c, V, G, 'ground'); pearlsDraw(c, V, G, 'ground'); lightsGround(c, V); sealsGround(c, V); towerDraw(c, V, 'ground'); fanGround(c, V); mirrorDraw(c, V, 'ground'); ropesDraw(c, V, G0); spoilsDraw(c, V, G0, 'ground'); wearyDraw(c, V, G0, 'ground'); finale.drawGround(c, V, G0, dt); bannerDraw(c, V, G, 'ground'); bannerDraw(c, V, G, 'over'); ringsGround(c, V, G0); lastingDraw(c, V, G0, 'ground'); c.restore(); }
+  function drawOver(V, dt, G) { if (!W.ready) return; const c = ctx, cv = ctx.canvas; covMax = COVER * (cv && cv.width ? cv.width * cv.height : 2880 * 1800); cov = 0; budgetOn = true; c.save(); c.globalCompositeOperation = 'source-over'; silksDraw(c, V, 'over'); blowsDraw(c, V); arrowsDraw(c, V, G); newsDraw(c, V, G); towerDraw(c, V, 'over'); ropeDraw(c, V); mirrorDraw(c, V, 'over'); budgetOn = false; sigsDraw(c, V); lastingDraw(c, V, G0, 'over'); statesDraw(c, V, G0); hostsDraw(c, V, 'over'); generalsDraw(c, V, G, 'over'); budgetOn = true; ringsOver(c, V); spoilsDraw(c, V, G0, 'over'); wearyDraw(c, V, G0, 'over'); antidoteDraw(c, V, G0); finale.drawOver(c, V, G0); columnsOver(c, V); budgetOn = false; c.restore(); }
   // drawn after every other effect, the impact's and the omen's included: the finale's ward (its cords are the fight's instruction)
   // the duel's boss, drawn after the player's side in each layer (index.js calls it: his warnings over the player's effects)
   function duelDraw(V, layer, dt = 0) { if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; if (layer === 'ground') duel.drawGround(c, V, G0, dt); else duel.drawOver(c, V, G0); c.restore(); }
