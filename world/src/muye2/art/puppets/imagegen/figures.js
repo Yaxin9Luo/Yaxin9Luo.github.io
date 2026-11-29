@@ -43,7 +43,7 @@ export const KEY_FIGURES = {
   'zhou:dengchanyu': { file: 'dengchanyu', height: 112, side: 'zhou', mounted: true, shadow: [30, 6, 0.4], attack: { up: [-70, -10], hit: [22, 10], fol: [12, 6] } },
   'zhou:yangjian': { file: 'yangjian', height: 103, side: 'zhou', foot: true, legs: true, freeArm: true, capeMax: 9, shadow: [30, 5, 0.35], level: ['hound'], roll: { hound: [1.2, 0] }, limits: { head: [-3, 3], arm: [-6, 8], cloak: [-3, 4] }, attack: { up: [-6, 0], hit: [8, 0], fol: [4, 0] } },
   'zhou:huangfeihu': { file: 'huangfeihu', height: 112, side: 'zhou', mounted: true, shadow: [32, 6, 0.4], attack: { up: [-40, 55], hit: [30, 85], fol: [22, 80] } },
-  'zhou:zhenglun': { file: 'zhenglun', height: 112, side: 'zhou', shadow: [32, 6, 0.4], attack: { up: [-70, 10], hit: [36, 50], fol: [22, 36] } },
+  'zhou:zhenglun': { file: 'zhenglun', height: 112, side: 'zhou', mounted: true, blow: { up: [-90, -30], hit: [15, 60], back: 15, fwd: 15, twice: 0.36 }, shadow: [32, 6, 0.4], attack: { up: [-70, 10], hit: [36, 50], fol: [22, 36] } },
   'zhou:longji': { file: 'longji', height: 112, side: 'zhou', shadow: [28, 5, 0.3], attack: { up: [-50, -20], hit: [24, 10], fol: [14, 6] } },
   'zhou:huangtianhua': { file: 'huangtianhua', height: 112, side: 'zhou', shadow: [31, 6, 0.4], attack: { up: [-80, 10], hit: [40, 50], fol: [24, 36] } },
   // 孔宣: his train is five feathers in the lights' order (train: their ids, top to bottom: malachite, vermilion, orpiment, lead white,
@@ -565,7 +565,7 @@ const ZW_BLOW = { high: yhP({ torso: 12, head: 4, arm: 35, hand: 25, T: 105 }), 
   back: yhP({ torso: 8, head: -2, arm: -25, hand: 0, T: 70 }), cast: yhP({ torso: 4, head: 2, arm: -10, hand: 0, T: -10 }) };
 const ZW_SHAPE = { goldBlade: 'high', bambooWhip: 'high', pillar: 'high', towerThrow: 'high', holdThree: 'lance', snowBlades: 'back', ringOfRiders: 'back',
   unhorsingShout: 'cast', dragonBanners: 'cast', foxBlades: 'cast', wrongedSouls: 'cast', yangQi: 'cast', towerFire: 'cast' };
-// ---- the mounted generals (KEY_FIGURES mounted: 黄飞虎, 邓婵玉, 姜子牙; 郑伦 and 黄天化 to follow): the rider alive on the mount's gait (unitPose
+// ---- the mounted generals (KEY_FIGURES mounted: 黄飞虎, 邓婵玉, 姜子牙, 郑伦; 黄天化 to follow): the rider alive on the mount's gait (unitPose
 // gives the mount and the old keys). The seat takes the mount's rock and pitch, the body leans into his speed and into a start and
 // sits back on a stop, the head held steadier than the body; the leg in the stirrup gives with each beat; cloth (cloak, banner, plume,
 // the breath) is drawn back with his speed and swings on a start or a stop (o.cloth, the spring drawUnit keeps) and sways at rest. His
