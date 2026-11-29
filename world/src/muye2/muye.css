@@ -794,3 +794,10 @@ html.test-run #timer::before{content:"测试";display:inline-grid;place-items:ce
 html.test-run[lang="en"] #timer::before{content:"TEST";font:500 11px/1 var(--mono)}
 html.test-run.test-preparing #timer::before{content:"测试 · 准备中";opacity:.7}
 html.test-run.test-preparing[lang="en"] #timer::before{content:"TEST · preparing"}
+/* which of the two a lead-in boss's test run is: his lead-in played, or straight into his duel */
+html.test-run.test-leadin #timer::before{content:"测试 · 前阵"}
+html.test-run.test-duel #timer::before{content:"测试 · 单挑"}
+html.test-run.test-leadin[lang="en"] #timer::before{content:"TEST · lead-in"}
+html.test-run.test-duel[lang="en"] #timer::before{content:"TEST · duel"}
+html.test-run.test-preparing #timer::before{content:"测试 · 准备中"}
+html.test-run.test-preparing[lang="en"] #timer::before{content:"TEST · preparing"}

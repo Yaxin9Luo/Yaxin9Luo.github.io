@@ -626,7 +626,7 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // the duel's boss, drawn after the player's side in each layer (index.js calls it: his warnings over the player's effects)
   function duelDraw(V, layer, dt = 0) { if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; if (layer === 'ground') duel.drawGround(c, V, G0, dt); else duel.drawOver(c, V, G0); c.restore(); }
   function drawLast(V) { if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; finale.drawWard(c, V, G0); c.restore(); }
-  return { useTip: (f) => { tipFn = typeof f === 'function' ? f : null; }, onEvent, drawGround, drawOver, drawLast, duelDraw, duck: duel.duck, has, duelOwns: duel.owns, wonders: W,
+  return { useTip: (f) => { tipFn = typeof f === 'function' ? f : null; }, onEvent, drawGround, drawOver, drawLast, duelDraw, duck: duel.duck, has, duelOwns: duel.owns, wonders: W, setUnroll: (u) => duel.setUnroll(u),
     /** resolves once the spoils' paintings and the duel sheet have loaded (and are queued for upload) */
     loaded: Promise.all([spoilsIn, duelIn]).catch(() => true), reset() { finale.reset(); duel.reset(); prints.length = 0; covers.clear(); lastAct = breakAt = -9; actStarts.length = 0; columns.length = 0; talismans.length = 0; silks.length = 0; lanes.clear(); thrusts.length = 0; blows.length = 0; news.length = 0; hosts.length = 0; manifests.length = 0; dives.length = 0; sigs.length = 0; tracks.clear(); }, get live() { return covers.size + columns.length + silks.length + lanes.size; } };
 }

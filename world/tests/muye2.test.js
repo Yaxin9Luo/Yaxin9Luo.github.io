@@ -2297,10 +2297,12 @@ test('campaign: a big boss\'s death: a march in which the Shang rout and nothing
   for (const d of z.foes.filter(f => f.retinue === yh.id && f.state !== 'dead')) killFoe(z, d, 'test');
   ev = run(z, 30, keep);
   assert.ok(ev.some(e => e.type === 'kinWard' && e.id === yh.id && e.by.length === 0 && e.share === 1), 'the ward is gone with the last of them');
-  // 袁洪 falls: the remnant routs, the march and the rest, then 纣王 rides out of the gate with all his host at once
+  // the hand-over (1.17): the ward broken, the rest of the last host breaks and flees, and his duel begins, he made whole
+  assert.ok(ev.some(e => e.type === 'duelClear' && e.count >= 1) && ev.some(e => e.type === 'duelBegin' && e.kind === 'yuanhong') && z.campaign.duel && yh.hp === yh.maxHp, 'the remnant flees and his duel begins, he whole again');
+  // 袁洪 falls: his fall is held, then the march and the rest, then 纣王 rides out of the gate with all his host at once
   killFoe(z, yh, 'test');
   ev = run(z, 60 * 10, keep, (game, now) => now.some(e => e.type === 'march'));
-  assert.ok(ev.some(e => e.type === 'rout' && e.count >= 1), 'the remnant routs');
+  assert.ok(ev.some(e => e.type === 'duelFall') && ev.some(e => e.type === 'duelEnd'), 'his fall is held, then the march');
   ev = run(z, Math.round((CAMPAIGN.march + CAMPAIGN.rest) * 60) + 30, keep, (game, now) => now.some(e => e.type === 'host'));
   const host = ev.find(e => e.type === 'host'), king = z.foes.find(f => f.kind === 'zhouwang');
   assert.ok(ev.some(e => e.type === 'restEnd') && (!z.gates.length || ev.some(e => e.type === 'gateOpen')) && host && king && king.tier === 'final' && z.campaign.scene === 3, `rest ${ev.some(e => e.type === 'restEnd')} gate ${ev.some(e => e.type === 'gateOpen')} host ${!!host} king ${king && king.tier} scene ${z.campaign.scene} gates ${z.gates.map(x => x.opensAfter)}`);
@@ -2309,7 +2311,7 @@ test('campaign: a big boss\'s death: a march in which the Shang rout and nothing
   assert.ok(kw && kw.by.length === 3 && kw.share === CAMPAIGN.guardAura, '纣王 is warded by his three generals, and the page is told');
   const total = Object.values(F.host.first).reduce((a, b) => a + b, 0) + Object.values(F.host.reserve).reduce((a, b) => a + b, 0);
   assert.ok(host.first + host.reserve === total && Object.values(host.roster).reduce((a, b) => a + b, 0) === total);
-  assert.ok(Number.isFinite(z.campaign.rageAt) && near(z.campaign.rageAt, king.born + SCHEDULE.late.after, .02));
+  assert.ok(Number.isFinite(z.campaign.rageAt) && near(z.campaign.rageAt, king.born - z.campaign.held + SCHEDULE.late.after, .02), 'the rage is on the campaign\'s clock (it stood through 袁洪\'s duel)');
   // the host is counted: the first rank, then (when it breaks) the reserve, then nobody
   let sorties = ev.filter(e => e.type === 'sortie').length;
   for (let k = 0; k < 8 && !z.campaign.lastGuard; k++) {
@@ -2674,9 +2676,65 @@ test('campaign: the test entry (stageBoss): each stage-final boss with each stag
     const arr = ev.findIndex(e => e.type === 'arrive' && e.kind === kind);
     assert.ok(arr >= 0 && g.phase !== 'lost', `${kind} ${b}: he comes`);
     assert.ok(Math.abs(info.at - t0 - 5) < .01, `${kind} ${b}: about 5 s`);
-    if (BY.foe[kind].duel) assert.ok(ev.some(e => e.type === 'duelBegin' && e.kind === kind), `${kind} ${b}: his duel`);
+    if (BY.foe[kind].duel && !BY.foe[kind].duel.afterWard) assert.ok(ev.some(e => e.type === 'duelBegin' && e.kind === kind), `${kind} ${b}: his duel`);
+    if (BY.foe[kind].duel && BY.foe[kind].duel.afterWard) assert.ok(ev.some(e => e.type === 'meishan'), `${kind} ${b}: his lead-in (the duel waits for his ward to break)`);
     assert.ok(!ev.some(e => e.type === 'won' || e.type === 'lost') && !g.stats.merit, `${kind} ${b}: nothing earned by staging`);
   }
+  // the options: straight into 袁洪's duel; the generals in their base forms; a longer calm before he comes
+  { const g = createGame(3, {}), info = stageBoss(g, 'yuanhong', 'run', {duel: true}), t0 = g.t;
+    const ev = run(g, 60 * 8, game => game.phase === 'offer' ? {...NONE, pick: 0} : NONE), at = ev.find(e => e.type === 'duelBegin');
+    assert.ok(info.duel && at && g.campaign.duel && g.campaign.duel.kind === 'yuanhong' && ev.some(e => e.type === 'duelClear'), 'straight into his duel'); }
+  { const g = createGame(3, {}), info = stageBoss(g, 'zhouwang', 'run', {duel: true});
+    assert.ok(info.duel === false, 'a boss with no duel yet says so'); }
+  { const g = createGame(3, {}), info = stageBoss(g, 'kongxuan', 'top', {form: 'base', lead: 15}), t0 = g.t;
+    assert.ok(info.form === 'base' && g.build.generals.length && g.build.generals.every(e => !e.trueForm) && g.build.generals.some(e => e.id === 'yangjian'), 'base forms, 杨戬 among them');
+    const ev = run(g, 60 * 20, game => game.phase === 'offer' ? {...NONE, pick: 0} : NONE);
+    assert.ok(Math.abs(info.at - t0 - 15) < .01 && ev.some(e => e.type === 'arrive' && e.kind === 'kongxuan'), 'he comes 15 s later'); }
+});
+
+test('campaign: 袁洪\'s duel (1.17): it begins when his six are dead, he whole again; the shadow apes strike with him, the hills hurt and stay, the peach staggers him only if the hero takes it, and he ends bound', async () => {
+  const {stageBoss} = await import('../src/muye2/sim.js');
+  const g = createGame(4, {}), c = g.campaign, pick = game => game.phase === 'offer' ? {...NONE, pick: 0} : NONE;
+  const keep = game => { game.hero.hp = game.hero.maxHp = 1e6; return pick(game); };
+  stageBoss(g, 'yuanhong', 'run');
+  run(g, 60 * 7, keep, (game, now) => now.some(e => e.type === 'meishan'));
+  const f = g.foes.find(o => o.kind === 'yuanhong');
+  assert.ok(f && !c.duel, 'the lead-in first, no duel');
+  f.hp = f.maxHp * .8;
+  for (const o of g.foes.filter(o => o.retinue === f.id && o.state !== 'dead')) killFoe(g, o, 'test');
+  let ev = run(g, 30, keep, (game, now) => now.some(e => e.type === 'duelBegin'));
+  assert.ok(c.duel && c.duel.kind === 'yuanhong' && f.hp === f.maxHp, 'his duel, he whole again');
+  run(g, Math.round(CAMPAIGN.duel.enter * 60) + 5, keep);
+  const pats = BY.foe.yuanhong.patterns, only = id => { for (let k = 0; k < pats.length; k++) f.pcd[k] = pats[k].id === id ? 0 : 1e9; };
+  // the shadow apes: three lanes, two from shadows at the arena's edge, all striking
+  f.phase = 1; c.duel.phase = 1; only('apeShadows');
+  ev = run(g, 60 * 2, keep, (game, now) => now.filter(e => e.type === 'warn' && e.kind === 'apeShadows').length >= 3);
+  const apes = ev.filter(e => e.type === 'warn' && e.kind === 'apeShadows');
+  assert.ok(apes.length === 3 && apes.filter(e => e.who === 'ape').length === 2 && g.zones.filter(z => z.pattern === 'apeShadows' && z.dmg > 0).length === 3, 'three lanes, two shadows, all strike');
+  // the hills: where they fall they stay a while as ground that hurts
+  f.phase = 2; c.duel.phase = 2; only('mountainsRise');
+  ev = run(g, 60 * 3, keep, game => game.zones.some(z => z.kind === 'hill' && !z.dead));
+  const hill = g.zones.find(z => z.kind === 'hill' && !z.dead);
+  assert.ok(hill && hill.dmg > 0 && hill.life > 1, 'a hill stays and hurts');
+  g.hero.x = hill.x; g.hero.y = hill.y; g.hero.safe = 0;
+  ev = run(g, 60 * 3, game => { game.hero.x = hill.x; game.hero.y = hill.y; return keep(game); });
+  assert.ok(ev.some(e => (e.type === 'hurt' || e.type === 'block') && e.by === 'yuanhong' && (e.pattern === 'hill' || !e.pattern)), 'standing on it hurts (or the ward takes it)');
+  // the peach: if he takes it nothing mends; if the hero takes it he staggers
+  only('peachTree'); f.poiseImmune = 0;
+  ev = run(g, 60, keep, (game, now) => now.some(e => e.type === 'peach'));
+  const p1 = c.duel.peach, hp1 = f.hp;
+  f.x = p1.x; f.y = p1.y;
+  ev = run(g, 3, keep);
+  assert.ok(ev.some(e => e.type === 'peachTaken' && e.by === 'yuanhong') && f.hp <= hp1 && !c.duel.peach, 'he takes it: a taunt, no mending');
+  f.pcd[pats.findIndex(p => p.id === 'peachTree')] = 0;
+  ev = run(g, 60, keep, (game, now) => now.some(e => e.type === 'peach'));
+  const p2 = c.duel.peach; g.hero.x = p2.x; g.hero.y = p2.y;
+  ev = run(g, 3, game => { game.hero.x = p2.x; game.hero.y = p2.y; return keep(game); });
+  assert.ok(ev.some(e => e.type === 'peachTaken' && e.by === 'hero') && ev.some(e => e.type === 'stagger' && e.id === f.id) && f.staggerT > 0, 'the hero takes it: he staggers');
+  // his end: bound
+  killFoe(g, f, 'test');
+  ev = run(g, 5, keep);
+  assert.ok(ev.some(e => e.type === 'duelFall' && e.how === 'bound'), 'bound with the demon-binding cord');
 });
 
 test('campaign: 孔宣\'s five lights (1.17): never more than CAMPAIGN.light.most elements taken at once, each warned with its element, and all back when he is staggered', () => {
@@ -2842,7 +2900,7 @@ test('6. named foes: after a normal reaction most ways out of every warned blow 
   };
   const PLACINGS = 6;
   for (const foe of CONTENT.foes) (foe.patterns || []).forEach((P, pi) => {
-    if (P.shape === 'summon' || P.shape === 'dark' || P.shape === 'guard' || P.shape === 'glare' || P.shape === 'stone') return;     // these wound nobody themselves
+    if (P.shape === 'summon' || P.shape === 'dark' || P.shape === 'guard' || P.shape === 'glare' || P.shape === 'stone' || P.shape === 'peach') return;     // these wound nobody themselves ('peach' added 2026-11-29: 袁洪's peach strikes no one; it is a race, not a blow)
     let stood = 0;
     for (let k = 0; k < PLACINGS; k++) if (trial(foe, pi, k, 0, null)) stood++;
     assert.equal(stood, PLACINGS, `${foe.id} ${P.id}: a rider who stands through it is struck (${stood} of ${PLACINGS})`);
@@ -2881,7 +2939,12 @@ test('6b. arena patterns (`read`, SPEC 1.17): who stands is struck, and after a 
           const departs = [t, ...zs.map(z => t + z.life - z.t + .08)];
           search: for (const D of departs) for (const [dx, dy] of SPOTS) {
             const go = Math.hypot(dx, dy) / T, at = s => s < D ? [x0, y0] : s >= D + go ? [x0 + dx, y0 + dy] : [x0 + dx * (s - D) / go, y0 + dy * (s - D) / go];
-            if (zs.every(z => { const [px, py] = at(t + z.life - z.t); return !inZone(z, px, py, HERO.r + 4); })) { plan = {D, x: x0 + dx, y: y0 + dy}; break search; }
+            // (and where a part leaves lasting ground, such as 袁洪's hills, the way must stay off it while it lasts). Changed
+            // 2026-11-29: before, the reader planned only against each part's strike and rode on through ground a part had just
+            // left behind; no player rides through a hill he has just seen rise. The bar is unchanged: a place must still exist.
+            const clear = z => { const S = t + z.life - z.t, [px, py] = at(S); if (inZone(z, px, py, HERO.r + 4)) return false; const L = z.P && z.P.leaves; if (!L) return true;
+              for (let s = S + (L.delay || 0); s <= S + L.life; s += .1) { const [qx, qy] = at(s); if (Math.hypot(qx - z.x, qy - z.y) < (L.r || z.r) + HERO.r * .5 + 4) return false; } return true; };
+            if (zs.every(clear)) { plan = {D, x: x0 + dx, y: y0 + dy}; break search; }
           }
           if (!plan) plan = {D: 1e9, x: h.x, y: h.y};
         }

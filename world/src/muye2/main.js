@@ -20,7 +20,7 @@ import {meritStandin, META_STANDIN} from './ui/camp-data.js';
 import {CODEX} from './ui/codex-data.js';
 import {portrait, warm} from './ui/portraits.js';
 import {newCard, startCard, stepCard, cardShowing, cardQuiet} from './ui/duelcard.js';
-import {testRunFrom, prepare} from './ui/testrun.js';
+import {testRunFrom, prepare, LEAD_IN, stageOpts} from './ui/testrun.js';
 import {spoilPic, warmSpoil, spoilMarkHTML} from './ui/spoil-pictures.js';
 import * as N from './ui/names.js';
 
@@ -88,7 +88,8 @@ const COPY = {
     afflict: {afoot: ['Unhorsed', 'no spring'], held: ['Held', 'cannot move'], bleed: ['Bleeding', 'ride over an antidote'], dizzy: ['Soul lost', 'no spring'], dazzled: ['Dazzled', 'warnings hard to see'], weak: ['Plague ground', 'treasures weaker']},
     weakBy: n => `treasures ${n}% weaker`, bleedBy: n => `${n}/s · find an antidote`,
     testEnd: 'A test run: no merit, nothing saved, no codex pages.',
-    lightBroken: 'his light breaks: all you lost comes back', bossTaken: name => `${name} is bound and taken away by Zhunti`,
+    lightBroken: 'his light breaks: all you lost comes back', bossTaken: name => `${name} is bound and taken away by Zhunti`, bossBound: name => `${name} is bound by the demon-binding rope, and Lu Ya's flying knife takes his head`,
+    peach: 'A peach of immortality', peachSub: 'reach it before him and he staggers', peachHero: 'You take the peach', peachHeroSub: 'he staggers', peachHis: name => `${name} takes the peach`,
     redSwallow: 'The red light swallows', redSwallowSub: 'shots and treasures that fly into it are lost: strike from outside it',
     lightTaken: el => `Kong Xuan's light takes your ${el} treasures`, lightBack: el => `Your ${el} treasures return`, takenFor: n => `taken by Kong Xuan's light, back in ${n} s`,
     bleedCut: 'The blood-dissolving blade: you bleed', bleedHint: 'ride over an antidote',  bleedWhere: n => `ride over one of the ${n} antidotes: the jade arrows lead to them`, cured: 'The bleeding stops', soulLost: 'The yellow breath: souls lost', glare: 'The golden crown blazes: warnings are hard to see',
@@ -148,7 +149,8 @@ const COPY = {
     afflict: {afoot: ['落马', '不能腾跃'], held: ['被擒', '不能移动'], bleed: ['失血', '骑过解药'], dizzy: ['失魂', '不能腾跃'], dazzled: ['目眩', '预警难辨'], weak: ['瘟疫', '法宝减弱']},
     weakBy: n => `法宝减弱 ${n}%`, bleedBy: n => `${n}/秒 · 寻解药`,
     testEnd: '测试局：不计功勋，不存档，不开图鉴。',
-    lightBroken: '神光已破，收去的法宝尽归', bossTaken: name => `${name}被准提道人收去`,
+    lightBroken: '神光已破，收去的法宝尽归', bossTaken: name => `${name}被准提道人收去`, bossBound: name => `${name}被缚妖索缚住，陆压飞刀斩之`,
+    peach: '仙桃现世', peachSub: '抢在他之前取得，他便踉跄', peachHero: '抢得仙桃', peachHeroSub: '他一时踉跄', peachHis: name => `${name}抢得仙桃`,
     redSwallow: '红光吞宝', redSwallowSub: '射入红光的箭与法宝都被吞去：从光外打他',
     lightTaken: el => `五色神光收去${el}系法宝`, lightBack: el => `${el}系法宝归来`, takenFor: n => `被孔宣的五色神光收去，${n} 秒后归还`,
     bleedCut: '化血神刀：血流不止', bleedHint: '骑过解药即止', bleedWhere: n => `骑过${n}剂解药之一即止，青玉箭头指路`, cured: '血已止住', soulLost: '黄气喷出：兵将失魂', glare: '金霞冠放光：预警难辨',
@@ -446,7 +448,7 @@ function arrival(e, last) {
     (a stretch, a march, a boss's arrival, the guard). One at a time; a newer one replaces it. */
 let heraldUntil = 0;
 /** The words of a boss's phase where the design names them (SPEC-CAMPAIGN 1.4a); none otherwise. */
-const PHASE_WORDS = {kongxuan: [{zh: '金鸡岭', en: 'The Golden Rooster Ridge'}, {zh: '五色神光', en: 'The Five-coloured Light'}, {zh: '孔雀现形', en: 'The Peacock Revealed'}], wenzhong: [{zh: '太师出征', en: 'The Grand Preceptor Rides Out'}, {zh: '雷部', en: 'The Thunder Ministry'}, {zh: '绝龙岭', en: 'The Dragon-ending Ridge'}], zhouwang: [{zh: '午门亲征', en: 'He rides out of the Meridian Gate'}, {zh: '困在垓心', en: 'Hemmed in at the heart of the ring'}, {zh: '气力难撑', en: 'His strength fails him'}]};
+const PHASE_WORDS = {yuanhong: [{zh: '梅山', en: 'Meishan'}, {zh: '八九玄功', en: 'The Eight-Nine Arts'}, {zh: '山河社稷图', en: 'The Scroll of Mountains and Rivers'}], kongxuan: [{zh: '金鸡岭', en: 'The Golden Rooster Ridge'}, {zh: '五色神光', en: 'The Five-coloured Light'}, {zh: '孔雀现形', en: 'The Peacock Revealed'}], wenzhong: [{zh: '太师出征', en: 'The Grand Preceptor Rides Out'}, {zh: '雷部', en: 'The Thunder Ministry'}, {zh: '绝龙岭', en: 'The Dragon-ending Ridge'}], zhouwang: [{zh: '午门亲征', en: 'He rides out of the Meridian Gate'}, {zh: '困在垓心', en: 'Hemmed in at the heart of the ring'}, {zh: '气力难撑', en: 'His strength fails him'}]};
 const phaseWords = (kind, n) => { const w = PHASE_WORDS[kind] && PHASE_WORDS[kind][n]; return w ? w[lang] : ''; };
 const heralds = [];
 /** Several great moments can come in one step (纣王 arrives as the guard changes; a boss arrives as a stretch begins):
@@ -511,7 +513,7 @@ function bossDown(e) {
   const tier = e.tier || '', n = nameOf(sim, e.kind, lang);
   runLog.down.push({kind: e.kind, tier, t: game.t});
   if (tier === 'final') herald(t.finalKicker, n.name, t.zhouEnd, 'final');
-  else if (tier === 'big') banner(e.id === duelPage.takenId ? t.bossTaken(n.name) : t.bossDown(n.name), false, '', true);      // 孔宣 is bound and carried off, not killed
+  else if (tier === 'big') banner((e.id === duelPage.endId && ENDS[duelPage.endHow] ? ENDS[duelPage.endHow].say() : t.bossDown)(n.name), false, '', true);      // 孔宣 is taken away, 袁洪 bound and beheaded: not simply killed
   else if (tier === 'small') banner(t.smallDown(n.name), false, '', true);
 }
 let freshSign = null;
@@ -533,6 +535,8 @@ function cardBeat(moment) {
     portraits; at a staged start), so the frame he lands in only shows it (render-spike's profile: 5-14 ms of forced layout
     and text in that frame). Filled again only if the kind or the language changed. */
 let cardFor = '';
+/** A duel's end as the rules send it (`duelFall.how`): the stamp across his bar and the words of his down banner. */
+const ENDS = {fall: {stamp: '败', say: () => t.bossDown}, taken: {stamp: '收', say: () => t.bossTaken}, bound: {stamp: '缚', say: () => t.bossBound}};
 function fillCard(kind) {
   const c = $('duelcard'); if (!c || !kind) return;
   const stretch = game && game.campaign ? game.campaign.stretch : cp ? cp.stretch : 0, key = `${kind}|${lang}|${stretch}`;
@@ -549,6 +553,9 @@ function duelBegin(e) {
   duelPage = {...newDuel(), id: e.id, kind: e.kind, card: startCard(newCard()), lastGT: game.t, lastNow: performance.now(), animsDue: 2};
   const c = $('duelcard'); if (!c) return;
   fillCard(e.kind);      // already done ahead in a real run: nothing to write now
+  for (let i = banners.length - 1; i >= 0; i--) if (!banners[i].pay) banners.splice(i, 1);      // lines still waiting from before (the six driven off as 袁洪's duel begins) are no news now; the player's payoffs stay
+  for (let i = heralds.length - 1; i >= 0; i--) if (!String(heralds[i][3]).startsWith('spoil') && !heldInDuel(heralds[i][3])) heralds.splice(i, 1);      // so are scrolls from the lead-in (the last host's): a spoil, or a stretch's or march's waiting for after the duel, stays
+  { const h = $('herald'); if (h && h.classList.contains('show') && !h.classList.contains('spoil')) { h.className = ''; heraldUntil = 0; } }      // one still unrolling gives way to the card
   // shown, not toggled: the card is hidden between duels, so its CSS animations start afresh as it shows. They are put on the
   // card's own clock (ui/duelcard.js) a frame later, when its styles are already worked out: no forced layout in this frame
   if (!c.hidden) for (const a of c.getAnimations ? c.getAnimations({subtree: true}) : []) a.currentTime = 0;
@@ -640,6 +647,8 @@ function handle(e) {
     case 'rankUp': { const r = rowOf('troop', e.troop); if (r && e.rank < 5) audio.take(r.element); freshSign = e.troop; buildKey = ''; break; }
     case 'blessed': { const r = rowOf('troop', e.troop); if (r) { payoff(t.blessedHost(r.name[lang] || r.name.en)); audio.evolve(r.element); } freshSign = e.troop; buildKey = ''; break; }
     case 'encircle': banner(t.encircled, true); audio.encircle(); break;
+    case 'peach': if (!duelPage.peachTold) { duelPage.peachTold = true; banner(t.peach, false, t.peachSub, true); } break;      // 袁洪's peach: what to do, the first time
+    case 'peachTaken': if (e.by === 'hero') payoff(t.peachHero, t.peachHeroSub); else banner(t.peachHis(nameOf(sim, e.by, lang).name), true); break;
     case 'warn': audio.warn(); if (e.kind === 'redSwallow' && !duelPage.redTold) { duelPage.redTold = true; banner(t.redSwallow, true, t.redSwallowSub, true); } break;      // 孔宣's red light: said once a duel, the first time (why the shots vanish)
     case 'hurt': {      // the one thing that shakes the view: the push comes from where the blow came
       hurtFlash = 1; audio.hurt();
@@ -670,7 +679,7 @@ function handle(e) {
     case 'duelPhase': case 'arena': if (e.id === duelPage.id && e.phase !== duelPage.phase) { duelPage.phase = e.phase; duelPage.turn = true; } break;
     case 'shrug': if (e.id === barWho) duelPage.shrugUntil = performance.now() + 900; break;
     case 'poiseReady': duelPage.immuneMax = 0; break;
-    case 'duelFall': duelPage.fallId = e.id; { const st = $('bossbar') && $('bossbar').querySelector('.bfallen'); if (st) st.textContent = e.how === 'taken' ? '收' : '败'; } framing.fall = {x: e.x, y: e.y}; break;
+    case 'duelFall': duelPage.fallId = e.id; { const st = $('bossbar') && $('bossbar').querySelector('.bfallen'); if (st) st.textContent = (ENDS[e.how] || ENDS.fall).stamp; } framing.fall = {x: e.x, y: e.y}; break;
     case 'duelEnd': duelEnd(e); break;
     case 'spoil': spoilTaken(e); break;
     // the finale (SPEC-CAMPAIGN 1.16): the last of everything, said and counted so the player sees the host is finite
@@ -1138,7 +1147,13 @@ async function begin(sameSeed) {
   audio.ensure();
   if (used) seed = sameSeed === true ? seed : +params.get('seed') || newSeed();
   game = sim.createGame(seed, runOptions());
-  if (testRun && sim.stageBoss) { sim.stageBoss(game, testRun.boss, testRun.build); if ((rowOf('foe', testRun.boss) || {}).duel) fillCard(testRun.boss); }      // the rules lay his field, the clock and the build, 5 s before he comes
+  if (testRun && sim.stageBoss) {
+    // &duel=1 asks the rules to skip his lead-in; the tag says what they staged (their answer's `duel`), not what was asked
+    const staged = sim.stageBoss(game, testRun.boss, testRun.build, stageOpts(testRun)) || {};
+    const root = document.documentElement; root.classList.remove('test-leadin', 'test-duel');
+    if (LEAD_IN.includes(testRun.boss)) root.classList.add(staged.duel ? 'test-duel' : 'test-leadin');
+    if ((rowOf('foe', testRun.boss) || {}).duel) fillCard(testRun.boss);
+  }      // the rules lay his field, the clock and the build, 5 s before he comes
   if (used) {
     if (art.reset) art.reset();
     else { starting = true; try { art = await artMod.loadArt({}); art.setView({width: W, height: H, dpr}); } finally { starting = false; } }
@@ -1264,7 +1279,7 @@ function frame(now) {
       const couldDash = (game.hero.dashCd || 0) <= 0;
       sim.step(game, input, STEP);
       acc -= STEP;
-      if (game.events.length) { const ms = game.events.find(e => e.type === 'meishan'); if (ms) finale.quiet = new Set([ms.id, ...(ms.demons || []).map(d => d.id)]); const db = game.events.find(e => e.type === 'duelBegin'); if (db) { finale.quiet.add(db.id); startCard(duelPage.card); } const df = game.events.find(e => e.type === 'duelFall'); if (df && df.how === 'taken') duelPage.takenId = df.id; for (const e of game.events) { art.onEvent(e, game); handle(e); if (perf.on && frameEvents.length < 12) frameEvents.push(e.type); } game.events.length = 0; }
+      if (game.events.length) { const ms = game.events.find(e => e.type === 'meishan'); if (ms) finale.quiet = new Set([ms.id, ...(ms.demons || []).map(d => d.id)]); const db = game.events.find(e => e.type === 'duelBegin'); if (db) { finale.quiet.add(db.id); startCard(duelPage.card); } const df = game.events.find(e => e.type === 'duelFall'); if (df) { duelPage.endId = df.id; duelPage.endHow = df.how || 'fall'; } for (const e of game.events) { art.onEvent(e, game); handle(e); if (perf.on && frameEvents.length < 12) frameEvents.push(e.type); } game.events.length = 0; }
       if (input.dash && !couldDash && game.phase === 'fight' && !bench) { const el = $('dash'); el.classList.remove('short'); void el.offsetWidth; el.classList.add('short'); audio.refuse(); }
       if (ended() && !endAt) endAt = performance.now() + 1000;
     }

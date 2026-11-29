@@ -190,7 +190,7 @@ export function addZone(g, kind, side, src, x, y, r, life) {
   const z = zonePool.pop() || {};
   z.id = g.nextId++; z.kind = kind; z.side = side; z.src = src; z.shape = 'circle'; z.x = x; z.y = y; z.r = r;
   z.dir = 0; z.len = 0; z.w = 0; z.t = 0; z.life = life; z.dps = 0; z.slow = 0; z.dmg = 0; z.tick = 0; z.chase = 0; z.spin = 0;
-  z.follow = false; z.hold = 0; z.level = 0; z.evolved = false; z.P = null; z.mul = 1; z.dead = false; z.el = null; z.unit = null; z.r0 = 0; z.angle = 0; z.pattern = ''; z.lightEl = null; z.unitId = 0; z.great = false; z.gap = 0;
+  z.follow = false; z.hold = 0; z.level = 0; z.evolved = false; z.P = null; z.mul = 1; z.dead = false; z.el = null; z.unit = null; z.r0 = 0; z.angle = 0; z.pattern = ''; z.lightEl = null; z.order = 0; z.unitId = 0; z.great = false; z.gap = 0;
   g.zones.push(z);
   return z;
 }

@@ -117,6 +117,8 @@ export function createMusic(E) {
   const DUELC = {midi: true, bus: 'duel'};
   /** The duel themes' one-shots (entrance, held beats, fall) write in MIDI on the duel bus. */
   const MD = {n: (inst, m, when, gain, dur = 1) => note(inst, m, when, gain, dur, DUELC), hit: (inst, f, when, gain) => E.play(inst, f, {gain, when, bus: 'duel'}),
+    /** A sound by name on the duel bus, with a playback rate (the cord, the knife). */
+    raw: (inst, arg, when, gain, rate = 1) => E.play(inst, arg, {gain, when, rate, bus: 'duel'}),
     /** Strokes the page's title card may move: [kind, inst, note, gain, dur] played at t0 + at, kept by name so duelCard() can stop them and play them at its own moment. */
     card(name, at, items) { const when = cardT0 + at; cards[name] = {when, items, srcs: items.map(it => playItem(it, when))}; }};
   let cards = {}, cardT0 = 0;

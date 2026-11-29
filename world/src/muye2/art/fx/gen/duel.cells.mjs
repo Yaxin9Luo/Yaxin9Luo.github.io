@@ -27,7 +27,16 @@
 export function duel({cell, PAINT, pts, off, part, spline}) {
   const TAU = Math.PI * 2;
   // a jagged path made of straight runs, each run filled with points so the paint keeps its corners
+  // scenes' 青绿 peaks round 袁洪's scroll ring (paint-duel-yh yh-scr*), sampled: the hills must be the same world
+  const TEAL = {dark: ['#375550', '#2E4A46'], mid: ['#6F9282', '#5F8476'], light: ['#91B09A', '#82A28B'], warm: ['#C2C49D', '#B3B58E']};
   const jag = (q, n = 4) => q.slice(0, -1).flatMap((a, i) => Array.from({length: n}, (_, k) => [a[0] + (q[i + 1][0] - a[0]) * k / n, a[1] + (q[i + 1][1] - a[1]) * k / n])).concat([q[q.length - 1]]);
+  // a shape filled solid: brush strokes laid across it row by row (a closed 'big' stroke paints only its outline: round-2 chips,
+  // gourd and peach came out hollow), each row a little uneven so the fill reads as brushwork
+  const fill = (st, poly, c, {brush = 'thick', w = 8, a = 1, R = Math.random} = {}) => { const ys = poly.map((p) => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    for (let y = y0 + w * .4; y < y1; y += w * .7) { const xs = [];
+      for (let k = 0; k < poly.length; k++) { const p0 = poly[k], p1 = poly[(k + 1) % poly.length]; if ((p0[1] <= y) !== (p1[1] <= y)) xs.push(p0[0] + (y - p0[1]) / (p1[1] - p0[1]) * (p1[0] - p0[0])); }
+      xs.sort((u, v) => u - v); for (let k = 0; k + 1 < xs.length; k += 2) st(brush, 'big', [[xs[k] + w * .3, y + R() * 2 - 1], [xs[k + 1] - w * .3, y + R() * 2 - 1]], {w, c, a, pr: [.9, 1, .9]}); } };
+  const blob = (cx, cy, rx, ry, n = 16, jit = 0, R = Math.random) => Array.from({length: n}, (_, k) => { const t = (k / n) * TAU, j = 1 + (R() * 2 - 1) * jit; return [cx + Math.cos(t) * rx * j, cy + Math.sin(t) * ry * j]; });
 
   for (let v = 0; v < 2; v++) cell(`dlane_${v}`, [-10, -96, 1210, 96], 'x', (st, {R}) => {
     // the band: the hairs of one big dry brush dragged along the lane, each starting and running out at its own place, so the
@@ -261,4 +270,270 @@ export function duel({cell, PAINT, pts, off, part, spline}) {
     st('pigment', 'line', off(part(p, .4, 1), -8), {w: 2, c: PAINT.white, pr: [.3, 1, 1, .6]});
   }, 'duel');
 
+
+  // ---- 袁洪 (render-spike, 2026-11-29; yuanhong-fx-plan.md). His three arenas go from wash to colour and the brush follows:
+  // 梅山 ink and lead white, 八九玄功 adds flying-white wind, 山河社稷图 blue-green mineral with gold outlines. His arena is
+  // pale mist, not night: the warnings are dark ink with a gold hairline inside (the house mark), so they read on pale ground.
+  //   yedge        flat along +x: a lane warned on pale ground: two dry ink edges, a gold hairline inside each, ink ticks inward
+  //   yiron        flat along +x: the iron staff's stroke: a heavy dry ink bar, a cold blue-grey glint along it, broken ends
+  //   yqi          flat along +x: his white air: lead-white curls over a soft ink under-wash (so white reads on mist)
+  //   ywind_{0,1}  flat along +x: a gust in flying white: one wide dry brush, its hairs running out, paper between them
+  //   ystone       flat: grey ink dust thrown round where he becomes a stone
+  //   ycrack       flat along +x: a crack with chips, where the stone breaks
+  //   yriver       flat along +x: a painted river (青绿): azurite body, lead-white wave lines, malachite shallows, gold-leaf banks
+  //   yfoam        flat along +x: the river's leading edge: lead-white foam curling forward
+  cell('yedge', [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    // a waiting lane (round 4, in the game: lanes are 90 wide and the camera far, so a cell's 6 px line came out 2 px): dry ink
+    // edges laid thick in overlapping runs, a gold hairline inside; drawn faint, it only says "this ground comes later"
+    for (const s2 of [-1, 1]) {
+      let t0 = R(0, .02); while (t0 < .98) { const t1 = Math.min(1, t0 + R(.32, .5)), ph = R(0, 6);
+        st('thick', 'big', pts((t) => [1200 * (t0 + (t1 - t0) * t), s2 * 76 + 3 * Math.sin((t0 + (t1 - t0) * t) * 11 + ph)], 20), {w: R(13, 16), c: PAINT.ink, a: .8, pr: [1, .95, .8, .6, .4, .2]}); if (t1 >= 1) break; t0 = t1 - R(.03, .08); }
+      st('pigment', 'line', pts((t) => [1200 * t, s2 * 60 + 1.5 * Math.sin(t * 6 + s2)], 30), {w: 5, c: PAINT.goldLeaf, pr: [1, 1, .95, .9, .8, .6, .3]}); }
+    for (const x of [0, 1200]) st('thick', 'big', [[x, -84], [x + R(-4, 4), 0], [x, 84]], {w: 12, c: PAINT.ink, a: .75, pr: [.6, 1, .6]});
+  }, 'duel');
+
+  // the lit warning (the lead: on 梅山 the next one must be found in 0.3 s among sixteen allies): the same dry-ink edges, a heavier
+  // gold-leaf line inside them and a lead-white inner edge inside that: light, gold and ink in three bands, which nothing else has
+  cell('yedgeL', [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    // (round 4: thick enough to read at the game's scale) ink, a broad gold-leaf band and a lead-white band, three bands inward
+    for (const s2 of [-1, 1]) {
+      let t0 = R(0, .02); while (t0 < .98) { const t1 = Math.min(1, t0 + R(.32, .5)), ph = R(0, 6);
+        st('thick', 'big', pts((t) => [1200 * (t0 + (t1 - t0) * t), s2 * 80 + 3 * Math.sin((t0 + (t1 - t0) * t) * 11 + ph)], 20), {w: R(18, 22), c: PAINT.ink, a: .92, pr: [1, .95, .85, .7, .55, .4]}); if (t1 >= 1) break; t0 = t1 - R(.03, .08); }
+      st('thick', 'big', pts((t) => [1200 * t, s2 * 62 + 1.5 * Math.sin(t * 6 + s2)], 30), {w: 13, c: PAINT.goldLeaf, pr: [1, 1, 1, .95, .95, .9, .85]});
+      st('thick', 'big', pts((t) => [1200 * t, s2 * 46 + 1.5 * Math.sin(t * 5 + s2 * 2)], 30), {w: 13, c: PAINT.leadWhite, a: .95, pr: [.85, 1, 1, 1, .95, .9, .8]}); }
+    for (const x of [0, 1200]) st('thick', 'big', [[x, -86], [x + R(-4, 4), 0], [x, 86]], {w: 18, c: PAINT.ink, a: .92, pr: [.6, 1, .6]});
+  }, 'duel');
+
+  // the same on 八九玄功's cold dark disc: there the edges are lead white (the brightest thing on it), the gold line inside
+  cell('yedgeW', [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    for (const s2 of [-1, 1]) {
+      let t0 = R(0, .02); while (t0 < .98) { const t1 = Math.min(1, t0 + R(.32, .5)), ph = R(0, 6);
+        st('thick', 'big', pts((t) => [1200 * (t0 + (t1 - t0) * t), s2 * 76 + 3 * Math.sin((t0 + (t1 - t0) * t) * 11 + ph)], 20), {w: R(20, 24), c: PAINT.leadWhite, a: .95, pr: [1, .95, .85, .7, .55, .4]}); if (t1 >= 1) break; t0 = t1 - R(.03, .08); }
+      st('thick', 'big', pts((t) => [1200 * t, s2 * 56 + 1.5 * Math.sin(t * 6 + s2)], 30), {w: 10, c: PAINT.goldLeaf, pr: [1, 1, .95, .9, .8, .7]}); }
+  }, 'duel');
+
+  cell('yiron', [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    // the bar: three passes of a heavy loaded brush, a little apart, dry and broken at both ends (飞白), black in its body
+    for (let k = 0; k < 3; k++) st('thick', 'big', pts((t) => [20 + 1160 * t, (k - 1) * R(6, 10) + 3 * Math.sin(t * 4 + k)], 26), {w: R(34, 46), c: PAINT[k === 1 ? 'ink' : 'inkMid'], a: R(.8, .95), pr: [.15, .55, .9, 1, 1, 1, .95, .8, .5, .15]});
+    for (let k = 0; k < 26; k++) { const d = R(-1, 1) * 30, t0 = R(0, .1), t1 = R(.85, 1);
+      st('chalk', 'drag', pts((t) => [1200 * (t0 + (t1 - t0) * t), d], 16), {w: R(3, 7), c: PAINT.ink, a: R(.4, .75), pr: [R(.3, 1), 1, .9, .7, R(.1, .4)]}); }
+    // the cold glint of iron along its upper edge, and a hairline of gold where it is struck hardest
+    st('chalk', 'drag', pts((t) => [120 + 960 * t, -16 + 2 * Math.sin(t * 5)], 24), {w: 5, c: PAINT.bluePale, a: .75, pr: [.2, .8, 1, 1, .8, .3]});
+    // (the lead: iron, not mud) a lead-white glint along its upper edge, broken in two or three runs
+    for (const [t0, t1] of [[.08, .38], [.44, .7], [.76, .95]]) st('pigment', 'line', pts((t) => [1200 * (t0 + (t1 - t0) * t), -24 + 1.5 * Math.sin(t * 4)], 12), {w: 3, c: PAINT.leadWhite, pr: [.2, 1, 1, .8, .3]});
+    st('pigment', 'line', pts((t) => [700 + 420 * t, -6], 10), {w: 2, c: PAINT.goldHi, pr: [.3, 1, .8, .2]});
+  }, 'duel');
+
+  cell('yqi', [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    // (round 2: no flat under-wash: it read as a grey tile) his white air as the painters' cloud scrolls (云气): each curl a
+    // broad lead-white stroke with its own ink line laid along its outer side, so it reads on mist and on dark ground alike;
+    // a tail of the next curl leading into it, the scrolls running along the lane
+    for (let x0 = 30; x0 < 1120; x0 += R(95, 140)) { const r = R(28, 46), dir = R(0, 1) < .5 ? 1 : -1, y0 = R(-24, 24), turns = R(.75, 1.05);
+      const curl = (k) => pts((t) => { const a = dir * (Math.PI + t * TAU * turns), rr = r * (1 - .55 * t) * k; return [x0 + Math.cos(a) * rr + 70 * (1 - t), y0 + Math.sin(a) * rr * .8]; }, 24);
+      st('thick', 'big', curl(1.18), {w: 4.5, c: PAINT.inkMid, a: .85, pr: [.3, 1, 1, .9, .7, .4]});
+      st('chalk', 'drag', curl(1), {w: R(14, 20), c: PAINT.leadWhite, a: .95, pr: [.6, 1, 1, .9, .7, .4]});
+      st('chalk', 'drag', [[x0 - 70, y0 + r * .7 * dir], [x0 + 10, y0 + r * .85 * dir], [x0 + 70, y0 + r * .9 * dir]], {w: R(8, 12), c: PAINT.leadWhite, a: .85, pr: [.2, .8, 1, .6]});
+    }
+    for (let k = 0; k < 10; k++) { const x = R(0, 1150), y = R(-60, 60); st('chalk', 'drag', [[x, y], [x + R(50, 90), y + R(-10, 10)]], {w: R(3, 6), c: PAINT.bluePale, a: R(.5, .8), pr: [.5, 1, .2]}); }
+  }, 'duel');
+
+  for (let v = 0; v < 2; v++) cell(`ywind_${v}`, [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    // one wide brush thrown fast along a long curve: its hairs, each running out at its own place, the paper showing between
+    const bend = v ? -1 : 1, path = (d, t0, t1) => pts((t) => { const u = t0 + (t1 - t0) * t; return [1200 * u, d + bend * 38 * Math.sin(u * Math.PI) - bend * 14 * Math.sin(u * TAU)]; }, 26);
+    for (let k = 0; k < 30; k++) { const d = (R(-1, 1) + R(-1, 1)) * 26, t0 = R(0, .15), t1 = R(.55, 1);
+      st('chalk', 'drag', path(d, t0, t1), {w: R(3, 8), c: PAINT[k % 6 === 0 ? 'ink' : 'inkMid'], a: R(.45, .85), pr: [1, 1, .9, .7, .45, .2, .05]}); }
+    // where the stroke turns, a few hairs flicked off it
+    for (let k = 0; k < 6; k++) { const u = R(.2, .8), x = 1200 * u, y = bend * 38 * Math.sin(u * Math.PI); st('chalk', 'drag', [[x, y], [x + R(60, 120), y - bend * R(20, 50)]], {w: R(2, 4), c: PAINT.inkMid, a: .6, pr: [1, .5, .1]}); }
+  }, 'duel');
+
+  // the same gust in lead white, for phase 1's cold dark disc (scenes, 2026-11-29: L about 38%, the wind the brightest thing)
+  for (let v = 0; v < 2; v++) cell(`ywindw_${v}`, [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    const bend = v ? -1 : 1, path = (d, t0, t1) => pts((t) => { const u = t0 + (t1 - t0) * t; return [1200 * u, d + bend * 38 * Math.sin(u * Math.PI) - bend * 14 * Math.sin(u * TAU)]; }, 26);
+    for (let k = 0; k < 30; k++) { const d = (R(-1, 1) + R(-1, 1)) * 26, t0 = R(0, .15), t1 = R(.55, 1);
+      st('chalk', 'drag', path(d, t0, t1), {w: R(3, 8), c: PAINT[k % 6 === 0 ? 'bluePale' : 'leadWhite'], a: R(.55, .95), pr: [1, 1, .9, .7, .45, .2, .05]}); }
+    for (let k = 0; k < 6; k++) { const u = R(.2, .8), x = 1200 * u, y = bend * 38 * Math.sin(u * Math.PI); st('chalk', 'drag', [[x, y], [x + R(60, 120), y - bend * R(20, 50)]], {w: R(2, 4), c: PAINT.leadWhite, a: .7, pr: [1, .5, .1]}); }
+  }, 'duel');
+
+  cell('ystone', [-200, -200, 200, 200], '', (st, {R}) => {
+    // (round 2: hollow chips) a struck-rock burst: a solid dark core where he stands, rays of ink dust driven out hard, and large
+    // angular chips flung along them, filled, each with a lit edge, the far ones smaller
+    fill(st, blob(0, 0, 40, 34, 12, .25, () => R(0, 1)), PAINT.ink, {w: 9, a: .9, R: () => R(0, 1)});
+    for (let k = 0; k < 26; k++) { const a = (k / 26) * TAU + R(-.1, .1), r1 = R(110, 190); st('chalk', 'drag', [[Math.cos(a) * 36, Math.sin(a) * 32], [Math.cos(a) * r1, Math.sin(a) * r1]], {w: R(10, 22), c: PAINT[k % 3 ? 'inkMid' : 'ink'], a: R(.55, .85), pr: [1, .85, .5, .15]}); }
+    for (let k = 0; k < 20; k++) { const a = R(0, TAU), r = R(60, 185), x = Math.cos(a) * r, y = Math.sin(a) * r, s2 = R(9, 20) * (1.3 - r / 200), q = [[x - s2, y + s2 * .3], [x - s2 * .2, y - s2], [x + s2, y - s2 * .2], [x + s2 * .3, y + s2 * .8]];
+      fill(st, q, PAINT[k % 4 ? 'ink' : 'inkMid'], {w: Math.max(3, s2 * .5), R: () => R(0, 1)}); st('pigment', 'line', [q[1], q[2]], {w: 2, c: PAINT.inkClear, pr: [1, .6]}); }
+  }, 'duel');
+
+  cell('ydust', [-200, -200, 200, 200], '', (st, {R}) => {
+    // (round 2: a pinwheel) the dust that hangs: soft pale dabs at random, denser low and in the middle, drifting a little sideways
+    for (let k = 0; k < 60; k++) { const r = Math.abs(R(-1, 1) * R(0, 1)) * 170, a = R(0, TAU), x = Math.cos(a) * r, y = Math.sin(a) * r * .7 + 20;
+      st('chalk', 'drag', [[x, y], [x + R(15, 40), y + R(-8, 4)]], {w: R(14, 30), c: PAINT[k % 3 ? 'inkClear' : 'white'], a: R(.25, .5), pr: [.5, 1, .4]}); }
+  }, 'duel');
+
+  cell('ychip', [-200, -200, 200, 200], '', (st, {R}) => {
+    // the stone breaking open: big angular chips thrown out from a split, filled, each with a pale lit face, white dust between
+    for (let k = 0; k < 14; k++) { const a = (k / 14) * TAU + R(-.2, .2), r = R(85, 175), x = Math.cos(a) * r, y = Math.sin(a) * r, s2 = R(13, 26), q = [[x - s2, y], [x - s2 * .2, y - s2], [x + s2, y - s2 * .3], [x + s2 * .4, y + s2 * .8]];
+      fill(st, q, PAINT.ink, {w: Math.max(4, s2 * .45), R: () => R(0, 1)}); st('pigment', 'line', [q[0], q[1], q[2]], {w: 3, c: PAINT.leadWhite, pr: [1, 1, .6]}); }
+    for (let k = 0; k < 18; k++) { const a = R(0, TAU), r1 = R(60, 150); st('chalk', 'drag', [[0, 0], [Math.cos(a) * r1, Math.sin(a) * r1]], {w: R(8, 16), c: PAINT.white, a: R(.5, .8), pr: [.4, 1, .5, .1]}); }
+  }, 'duel');
+
+  cell('ycrack', [-10, -90, 630, 90], 'x', (st, {R}) => {
+    // (the lead: a twig) a crack that runs out across the ground from him: wide and black at its root, narrowing, branching
+    // twice, chips along it; its far end a hairline
+    const p = [[0, 0]]; let x = 0, y = 0; while (x < 600) { x += R(30, 60); y = Math.max(-50, Math.min(50, y + R(-22, 22))); p.push([x, y]); }
+    st('thick', 'big', jag(p, 3), {w: 16, c: PAINT.ink, pr: [1, 1, .85, .65, .45, .3, .18, .08]});
+    st('pigment', 'line', off(jag(p, 3), -6), {w: 2.5, c: PAINT.inkPale, pr: [1, .8, .5, .2]});
+    for (const k of [Math.floor(p.length * .35), Math.floor(p.length * .6)]) { const a = p[k], q = [a]; let bx = a[0], by = a[1]; for (let m = 0; m < 4; m++) { bx += R(25, 45); by += R(-30, 30) * (k % 2 ? 1 : -1); q.push([bx, by]); }
+      st('thick', 'big', jag(q, 3), {w: 7, c: PAINT.ink, pr: [1, .7, .4, .1]}); }
+    for (let k = 0; k < 16; k++) { const q = p[Math.floor(R(0, p.length * .6))], cx = q[0] + R(-20, 20), cy = q[1] + R(-28, 28), s2 = R(5, 11); st('thick', 'big', [[cx - s2, cy], [cx, cy - s2], [cx + s2, cy + s2 * .3]], {w: s2, c: PAINT.inkMid, pr: [1, 1, .8]}); }
+  }, 'duel');
+
+  cell('yriver', [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    // (the lead, round 5: solid blue bars with a scallop tile read as a striped flag) painted water in a 青绿 scroll is line: a thin
+    // azurite wash, long ink wave lines in three or four rows, each its own length and curl, a few lead-white crests, the banks
+    // in gold line; the silk shows through it
+    // (round 6: one wash read as a hard-edged bar) the wash in five long strokes of their own widths and ends, so its banks come and go
+    for (let k = 0; k < 5; k++) { const d = (k - 2) * 20 + R(-5, 5), t0 = R(0, .08), t1 = R(.9, 1), ph = R(0, 6); st('wash', 'big', pts((t) => [1200 * (t0 + (t1 - t0) * t), d + 6 * Math.sin(t * 5 + ph)], 20), {w: R(20, 32), c: PAINT.azurite, a: R(.18, .3), pr: [.2, .8, 1, .9, 1, .8, .3]}); }
+    for (let row = 0; row < 4; row++) { const y0 = -48 + row * 32 + R(-4, 4); let x = R(-20, 40);
+      while (x < 1180) { const L = R(140, 260), amp = R(6, 12), ph = R(0, 6), turns = R(1.5, 2.6);
+        st('pigment', 'line', pts((t) => [x + L * t, y0 + amp * Math.sin(ph + t * TAU * turns)], 24), {w: R(2, 3.2), c: PAINT[row === 1 ? 'blue' : 'inkMid'], a: R(.6, .85), pr: [.2, .8, 1, 1, .8, .3]});
+        // a crest: the wave rolls over at its end, a small curl with a lead-white lip
+        if (R(0, 1) < .55) { const cx = x + L, cy = y0 + amp * Math.sin(ph + TAU * turns); st('pigment', 'line', pts((t) => [cx + Math.cos(-Math.PI / 2 + t * 4) * 9, cy + Math.sin(-Math.PI / 2 + t * 4) * 7], 8), {w: 2.4, c: PAINT.inkMid, pr: [1, 1, .6]});
+          st('chalk', 'drag', [[cx - 10, cy - 8], [cx + 4, cy - 10]], {w: 4, c: PAINT.leadWhite, a: .9, pr: [.5, 1, .3]}); }
+        x += L + R(20, 70); } }
+    for (const s2 of [-1, 1]) { let t0 = 0; while (t0 < .97) { const t1 = Math.min(1, t0 + R(.3, .5)), ph = R(0, 6); st('pigment', 'line', pts((t) => [1200 * (t0 + (t1 - t0) * t), s2 * (72 + 4 * Math.sin((t0 + (t1 - t0) * t) * 9 + ph))], 18), {w: 3, c: PAINT.goldLeaf, pr: [1, 1, .95, .9, .7, .3]}); t0 = t1 + R(.01, .04); } }
+  }, 'duel');
+
+  cell('yfoam', [-10, -96, 330, 96], 'x', (st, {R}) => {
+    // the flood's head, the danger: a deeper azurite body under it, then big foam curls breaking forward, cream with ink lines,
+    // the front thrown ahead dry
+    // (the lead, round 7: a hard-edged blue block) the head's body in dry azurite strokes, each its own reach forward and its own
+    // edge, ragged at top and bottom, strongest at the front and feathering back into the river behind
+    for (let k = 0; k < 26; k++) { const y = (R(-1, 1) + R(-1, 1)) * 34, x1 = R(200, 262) - Math.abs(y) * R(.2, .6), x0 = R(0, 90);
+      st('chalk', 'drag', pts((t) => [x0 + (x1 - x0) * t, y + 3 * Math.sin(t * 5 + k)], 12), {w: R(8, 16), c: PAINT[k % 5 === 0 ? 'blue' : 'azurite'], a: R(.35, .7), pr: [.05, .2, .45, .75, 1, .9]}); }
+    for (let k = 0; k < 8; k++) { const y = R(-64, 64), x = R(120, 220); st('wash', 'big', [[x - 60, y], [x, y + R(-4, 4)]], {w: R(10, 18), c: PAINT.azurite, a: .3, pr: [.1, 1]}); }
+    for (let k = 0; k < 7; k++) { const y0 = -66 + k * 22 + R(-5, 5), r = R(14, 24), x0 = R(170, 250), curl = pts((t) => [x0 + Math.sin(t * Math.PI * 1.3) * r * 1.4 - 70 * (1 - t), y0 - Math.cos(t * Math.PI * 1.3) * r * .7], 14);
+      st('thick', 'big', curl, {w: R(9, 14), c: PAINT.leadWhite, a: .95, pr: [.6, 1, .9, .6, .2]}); st('pigment', 'line', curl.map((p) => [p[0] + 3, p[1] + 5]), {w: 2, c: PAINT.inkMid, a: .7, pr: [.3, 1, .8, .3]}); }
+    for (let k = 0; k < 14; k++) { const x = R(250, 320), y = R(-80, 80); st('chalk', 'drag', [[x, y], [x + R(6, 16), y + R(-5, 5)]], {w: R(3, 6), c: PAINT.leadWhite, a: .85, pr: [1, .3]}); }
+  }, 'duel');
+
+  // ---- 袁洪, round 2 (the lead's go, 2026-11-29): the apes' iron, the unrolling, his end, the peach, the hills
+  //   yironG       flat along +x: a shadow ape's staff: the iron bar in pale grey ink (his own is black), so the player tells them
+  //   yroll        upright, foot at the pivot, 1000 tall: the scroll's roller (轴): a lacquered rod, gilt caps at both ends
+  //   ylip         upright, foot at the pivot, 1000 tall: the curled silk lip beside the roller, tan silk, a shadow in its curl
+  //   yrope        flat along +x: the 缚妖索: a twisted gold rope, its strands laid on the slant, an ink line under it
+  //   yknife       flat along +x: 陆压's flying knife: one crescent of lead white with a gold core, thrown fast
+  //   ygourd       upright: 陆压's gourd, small, its mouth open with a white light
+  //   ypeach       upright: the peach of the 山河社稷图, brushed: blush to cream, two malachite leaves
+  //   yhill        upright, foot at the pivot: a painted 青绿 mountain rising from the scroll, malachite and azurite, gold outline
+  cell('yironG', [-10, -96, 1210, 96], 'x', (st, {R}) => {
+    for (let k = 0; k < 3; k++) st('thick', 'big', pts((t) => [20 + 1160 * t, (k - 1) * R(6, 10) + 3 * Math.sin(t * 4 + k)], 26), {w: R(30, 40), c: PAINT[k === 1 ? 'inkPale' : 'inkClear'], a: R(.7, .85), pr: [.15, .55, .9, 1, 1, 1, .95, .8, .5, .15]});
+    for (let k = 0; k < 18; k++) { const d = R(-1, 1) * 26, t0 = R(0, .1), t1 = R(.85, 1); st('chalk', 'drag', pts((t) => [1200 * (t0 + (t1 - t0) * t), d], 16), {w: R(3, 6), c: PAINT.inkPale, a: R(.4, .7), pr: [R(.3, 1), 1, .9, .7, R(.1, .4)]}); }
+    for (const [t0, t1] of [[.1, .45], [.55, .9]]) st('pigment', 'line', pts((t) => [1200 * (t0 + (t1 - t0) * t), -20], 10), {w: 2.5, c: PAINT.leadWhite, pr: [.2, 1, .8, .2]});
+  }, 'duel');
+
+  cell('yroll', [-80, -1040, 80, 40], '', (st, {R}) => {
+    // (the lead, round 5: a thin red bar) a handscroll's roll: the wound silk's thickness, cream and tan in layers with fine
+    // turns lined along it, shaded round on its right; brocade bands at each end; the rod's two caps standing out beyond them
+    const rr = () => R(0, 1);
+    fill(st, [[-44, -60], [44, -60], [44, -940], [-44, -940]], PAINT.ochreHi, {brush: 'wash', w: 12, R: rr});
+    for (let x = -40; x <= 40; x += 6) st('chalk', 'drag', pts((t) => [x + R(-1, 1), -70 - 860 * t], 10), {w: 4, c: x > 16 ? PAINT.ochre : x < -24 ? TEAL.warm : PAINT.white, a: x > 16 ? .7 : .45, pr: [1, 1, 1, 1]});
+    st('wash', 'big', pts((t) => [34, -70 - 860 * t], 10), {w: 16, c: PAINT.inkPale, a: .45, pr: [1, 1, 1, 1]});
+    for (const y0 of [-60, -940]) { const d = y0 < -500 ? -1 : 1; fill(st, [[-46, y0], [46, y0], [46, y0 + d * 34], [-46, y0 + d * 34]], PAINT.blue, {w: 8, R: rr});
+      for (let x = -40; x < 44; x += 12) st('pigment', 'line', [[x, y0 + d * 8], [x + 6, y0 + d * 26]], {w: 2.5, c: PAINT.goldLeaf, pr: [1, 1]}); }
+    for (const y0 of [-26, -974]) { fill(st, blob(0, y0, 30, 24, 14), PAINT.goldLeaf, {w: 7, R: rr}); st('pigment', 'line', pts((t) => [Math.cos(t * TAU) * 30, y0 + Math.sin(t * TAU) * 24], 16), {w: 3, c: PAINT.gold, pr: [1, 1, 1, 1]}); fill(st, blob(-8, y0 - 6, 9, 7, 8), PAINT.leadWhite, {w: 4, a: .7, R: rr}); }
+  }, 'duel');
+
+  cell('ylip', [-70, -1010, 30, 10], '', (st, {R}) => {
+    // the silk as it comes off the roller: a band of tan silk curling, its shadowed inner face, a mounting edge of brocade
+    for (let k = 0; k < 4; k++) st('wash', 'big', pts((t) => [-40 + k * 8, -40 - 920 * t], 10), {w: 18, c: PAINT[k < 2 ? 'ochre' : 'ochreHi'], a: .85, pr: [1, 1, 1, 1]});
+    st('chalk', 'drag', pts((t) => [-48, -40 - 920 * t], 10), {w: 10, c: PAINT.inkMid, a: .55, pr: [1, 1, 1, 1]});
+    st('pigment', 'line', pts((t) => [-6, -40 - 920 * t], 10), {w: 4, c: PAINT.blue, pr: [1, 1, 1, 1]});
+    for (let y = -80; y > -960; y -= R(40, 70)) st('chalk', 'drag', [[-44, y], [-20, y - 8]], {w: 3, c: PAINT.ochreHi, a: .6, pr: [1, .3]});
+  }, 'duel');
+
+  cell('yrope', [-10, -60, 1210, 60], 'x', (st, {R}) => {
+    // the rope: an ink line under it for weight, then strands of gold on the slant, each a short loaded stroke, lit ones in lead white
+    st('thick', 'big', pts((t) => [1200 * t, 3 + 2 * Math.sin(t * 9)], 30), {w: 30, c: PAINT.ink, a: .6, pr: [.6, 1, 1, 1, 1, .6]});
+    for (let x = 0; x < 1190; x += 16) { st('thick', 'big', [[x, 14], [x + 14, -14]], {w: 9, c: PAINT[x % 48 ? 'goldLeaf' : 'gold'], pr: [.7, 1, .7]});
+      if (x % 32 === 0) st('pigment', 'line', [[x + 4, 4], [x + 11, -8]], {w: 2, c: PAINT.leadWhite, pr: [1, .5]}); }
+  }, 'duel');
+
+  cell('yknife', [-10, -70, 810, 70], 'x', (st, {R}) => {
+    // one crescent thrown fast: lead white, thickest just behind its tip, a gold core, hairs trailing off its back
+    const arc = (k) => pts((t) => [800 * t, -50 * Math.sin(t * Math.PI) * k], 30);
+    st('thick', 'big', arc(1), {w: 28, c: PAINT.leadWhite, a: .95, pr: [.05, .2, .45, .7, .9, 1, 1, .7, .2]});
+    st('pigment', 'line', arc(1), {w: 5, c: PAINT.goldHi, pr: [0, .2, .6, 1, 1, .7, .2]});
+    for (let k = 0; k < 10; k++) { const t0 = R(.1, .6), d = R(-14, 14); st('chalk', 'drag', pts((t) => [800 * (t0 * t), -50 * Math.sin(t0 * t * Math.PI) + d], 8), {w: R(2, 5), c: PAINT.leadWhite, a: R(.4, .7), pr: [.1, .5, 1]}); }
+  }, 'duel');
+
+  cell('ygourd', [-60, -170, 60, 10], '', (st, {R}) => {
+    // the gourd upright, filled: two rounds of cinnabar, gold-leaf rims, a cord at its waist, white light from its open mouth
+    const rr = () => R(0, 1); fill(st, blob(0, -44, 32, 32, 18), PAINT.red, {w: 8, R: rr}); fill(st, blob(0, -106, 21, 21, 16), PAINT.red, {w: 7, R: rr});
+    fill(st, blob(-9, -52, 12, 14, 10), PAINT.redHot, {w: 5, R: rr});
+    const ring = (cy, r) => pts((t) => [Math.cos(t * TAU) * r, cy + Math.sin(t * TAU) * r], 18);
+    st('pigment', 'line', ring(-44, 33), {w: 3, c: PAINT.goldLeaf, pr: [1, 1, 1, 1]}); st('pigment', 'line', ring(-106, 22), {w: 3, c: PAINT.goldLeaf, pr: [1, 1, 1, 1]});
+    st('thick', 'big', [[-13, -76], [13, -76]], {w: 8, c: PAINT.goldLeaf, pr: [1, 1]});
+    for (let k = 0; k < 9; k++) { const a = -Math.PI / 2 + R(-.5, .5); st('chalk', 'drag', [[0, -128], [Math.cos(a) * R(25, 45), -128 + Math.sin(a) * R(25, 45)]], {w: R(4, 8), c: PAINT.leadWhite, a: .9, pr: [1, .4]}); }
+  }, 'duel');
+
+  cell('ypeach', [-56, -60, 56, 50], '', (st, {R}) => {
+    // the fruit, filled: cream, a blush deepening to its cheek, the seam, an ink outline, two malachite leaves at the stalk
+    const rr = () => R(0, 1), shape = Array.from({length: 22}, (_, k) => { const t = (k / 22) * TAU, pinch = 1 - .12 * Math.max(0, -Math.sin(t)) ** 6; return [Math.cos(t) * 38 * pinch, 6 + Math.sin(t) * 36 - (Math.sin(t) < -.9 ? 6 : 0)]; });
+    fill(st, shape, PAINT.leadWhite, {w: 8, R: rr}); fill(st, blob(8, 2, 26, 24, 14), PAINT.vermilion, {brush: 'wash', w: 10, a: .55, R: rr}); fill(st, blob(12, 0, 13, 12, 10), PAINT.redHot, {brush: 'wash', w: 7, a: .6, R: rr});
+    st('pigment', 'line', [...shape, shape[0]], {w: 3, c: PAINT.inkMid, pr: shape.map(() => 1).concat(1)});
+    st('pigment', 'line', [[0, -28], [-5, 4], [0, 38]], {w: 2, c: PAINT.redDeep, pr: [.3, 1, .3]});
+    for (const s2 of [-1, 1]) fill(st, [[0, -32], [s2 * 18, -50], [s2 * 40, -44], [s2 * 18, -36]], PAINT.malachite, {w: 5, R: rr});
+  }, 'duel');
+
+  // (the lead, round 5: flat two-colour triangles beside scenes' painted peaks) a peak in scenes' hand: two rocks standing, the
+  // tall one and a low one, filled with the sage teal, the lit side lighter, the folds and the shadow side dark teal, hemp-fibre
+  // texture strokes (披麻皴) down them, an ink contour broken where the light hits, a gold-leaf hairline on the lit edge, and a band
+  // of cloud scrolls (cream, ink-lined) at the foot. yhillL is its ink alone (contour and texture), laid first when it rises.
+  // (round 6: domes) angular rock, faceted as scenes' are
+  const HILL = { tall: [[-30, 0], [-46, -70], [-38, -140], [-50, -190], [-28, -250], [-14, -298], [6, -318], [20, -282], [36, -244], [30, -196], [50, -132], [44, -70], [56, 0]], low: [[-150, 0], [-146, -42], [-128, -82], [-114, -118], [-88, -142], [-70, -128], [-60, -98], [-44, -72], [-36, 0]] };
+  const FACETS = [[[-8, -300], [-14, -220], [-4, -150], [-12, -60]], [[18, -270], [10, -190], [22, -110], [16, -20]], [[-90, -136], [-96, -80], [-86, -20]]];
+  const hillInk = (st, R) => { for (const k of ['tall', 'low']) { const q = HILL[k];
+      st('thick', 'big', [...q.slice(0, Math.ceil(q.length / 2) + 1)], {w: 4.5, c: PAINT.inkMid, a: .9, pr: q.map(() => 1).slice(0, Math.ceil(q.length / 2) + 1)});
+      st('pigment', 'line', q.slice(Math.ceil(q.length / 2)), {w: 3, c: PAINT.inkMid, a: .8, pr: q.slice(Math.ceil(q.length / 2)).map(() => .8)});
+      const [x0, x1] = [Math.min(...q.map((p) => p[0])), Math.max(...q.map((p) => p[0]))], top = Math.min(...q.map((p) => p[1]));
+      for (const f of FACETS) st('pigment', 'line', f, {w: 2.4, c: PAINT.inkMid, a: .75, pr: [.3, 1, .8, .3]});
+      for (let n = 0; n < (k === 'tall' ? 18 : 10); n++) { const x = R(x0 + 10, x1 - 8), y = R(top * .85, -20); st('chalk', 'drag', pts((t) => [x + 4 * Math.sin(t * 3 + n), y + t * R(40, 80)], 6), {w: R(1.5, 3), c: PAINT.inkMid, a: R(.45, .7), pr: [.4, 1, .8, .2]}); } } };
+  cell('yhillL', [-170, -330, 120, 40], '', (st, {R}) => { hillInk(st, R); }, 'duel');
+  cell('yhill', [-170, -330, 120, 40], '', (st, {R}) => {
+    const rr = () => R(0, 1);
+    for (const k of ['low', 'tall']) { const q = HILL[k]; fill(st, q, TEAL.light, {brush: 'wash', w: 10, a: .95, R: rr});      // (round 6: too dark and even) light ground, mid and dark laid over it
+      const xs = q.map((p) => p[0]), x0 = Math.min(...xs), x1 = Math.max(...xs), top = Math.min(...q.map((p) => p[1]));
+      // the lit (left) side lighter, the shadow side and the folds dark, both in long vertical strokes so the form stands
+      for (let n = 0; n < 9; n++) { const x = x0 + (x1 - x0) * R(.05, .4); st('wash', 'big', pts((t) => [x + 2 * Math.sin(t * 4), top * R(.6, .9) * (1 - t)], 8), {w: R(6, 12), c: TEAL.light, a: R(.5, .8), pr: [.4, 1, 1, .6]}); }
+      for (let n = 0; n < 9; n++) { const x = x0 + (x1 - x0) * R(.62, .95); st('wash', 'big', pts((t) => [x + 2 * Math.sin(t * 4), top * R(.5, .85) * (1 - t)], 8), {w: R(6, 12), c: TEAL.dark, a: R(.45, .75), pr: [.4, 1, 1, .6]}); }
+      for (let n = 0; n < 7; n++) { const x = x0 + (x1 - x0) * R(.35, .7); st('wash', 'big', pts((t) => [x + 2 * Math.sin(t * 4), top * R(.5, .9) * (1 - t)], 8), {w: R(5, 9), c: TEAL.mid, a: R(.35, .6), pr: [.4, 1, 1, .6]}); }
+      for (let n = 0; n < 16; n++) { const x = R(x0 + 6, x1 - 6), y = R(top * .55, -6) * (n < 8 ? .35 : 1); st('chalk', 'drag', [[x, y], [x + R(-6, 6), y + R(6, 18)]], {w: R(4, 8), c: TEAL.warm, a: R(.45, .75), pr: [.6, 1, .3]}); } }
+    hillInk(st, R);
+    // the gold-leaf hairline on the lit edges
+    for (const k of ['tall', 'low']) { const q = HILL[k]; st('pigment', 'line', q.slice(1, Math.ceil(q.length / 2) + 1).map((p) => [p[0] + 3, p[1] + 2]), {w: 2, c: PAINT.goldLeaf, pr: q.slice(1, Math.ceil(q.length / 2) + 1).map(() => .9)}); }
+    // the cloud band at the foot: cream scrolls, ink-lined, as scenes' clouds
+    // (round 6: the clouds sat on a flat slab) a few small scrolls of cloud, cream lined in ink, and dry mist strokes between them
+    for (let x0 = -150; x0 < 80; x0 += R(30, 44)) { const r = R(8, 13), y0 = R(-10, 8), curl = pts((t) => { const a = Math.PI + t * TAU * .9, rr = r * (1 - .5 * t); return [x0 + Math.cos(a) * rr + 20 * (1 - t), y0 + Math.sin(a) * rr * .8]; }, 16);
+      st('thick', 'big', curl, {w: R(6, 9), c: PAINT.leadWhite, a: .95, pr: [.6, 1, 1, .8, .4]}); st('pigment', 'line', curl.map((p) => [p[0], p[1] + 3]), {w: 1.5, c: PAINT.inkMid, a: .65, pr: [.3, 1, 1, .6, .2]}); }
+    for (let k = 0; k < 8; k++) { const x = R(-160, 60), y = R(-4, 16); st('chalk', 'drag', [[x, y], [x + R(30, 70), y + R(-3, 3)]], {w: R(4, 8), c: PAINT.leadWhite, a: R(.35, .6), pr: [.3, 1, .3]}); }
+  }, 'duel');
+
+  // ---- 袁洪, round 7: one edge of a wide lane (whiteQi's rows are 200 wide: a two-edged cell scaled to that drew its lines as
+  // heavy bars across the arena). Drawn twice, once on each border, at a fixed width; inward is +y. yrim waiting, yrimL lit
+  // (梅山, the scroll), yrimW lit on 八九玄功's dark disc.
+  for (const [name, bands] of [['yrim', [['ink', -10, 13, .8, 'thick'], ['goldLeaf', 8, 5, 1, 'pigment']]], ['yrimL', [['ink', -14, 20, .92, 'thick'], ['goldLeaf', 4, 12, 1, 'thick'], ['leadWhite', 18, 12, .95, 'thick']]], ['yrimW', [['leadWhite', -12, 22, .95, 'thick'], ['goldLeaf', 8, 9, 1, 'thick']]]])
+    cell(name, [-10, -40, 1210, 40], 'x', (st, {R}) => { for (const [c, y, w, a, brush] of bands) {
+      if (brush === 'pigment') { st('pigment', 'line', pts((t) => [1200 * t, y + 1.5 * Math.sin(t * 6)], 30), {w, c: PAINT[c], a, pr: [1, 1, .95, .9, .8, .6, .3]}); continue; }
+      let t0 = R(0, .02); while (t0 < .98) { const t1 = Math.min(1, t0 + R(.32, .5)), ph = R(0, 6);
+        st(brush, 'big', pts((t) => [1200 * (t0 + (t1 - t0) * t), y + 3 * Math.sin((t0 + (t1 - t0) * t) * 11 + ph)], 20), {w: R(w * .9, w * 1.1), c: PAINT[c], a, pr: [1, .95, .85, .7, .55, .4]}); if (t1 >= 1) break; t0 = t1 - R(.03, .08); } } }, 'duel');
+
+  // ---- 袁洪, round 8 (the lead's joint look: ink rims on the light silk read as a black striped flag): the scroll phase's own
+  // warning medium, no ink: a gold-leaf line with a thin azurite wash inside it. yedgeS two-sided (a 90 lane), yrimS one edge.
+  cell('yedgeS', [-10, -96, 1210, 96], 'x', (st, {R}) => { for (const s2 of [-1, 1]) {
+      for (let k = 0; k < 4; k++) { const t0 = R(0, .1), t1 = R(.9, 1); st('wash', 'big', pts((t) => [1200 * (t0 + (t1 - t0) * t), s2 * (60 + R(-3, 3)) + 3 * Math.sin(t * 7 + k)], 16), {w: R(12, 18), c: PAINT.azurite, a: R(.25, .4), pr: [.3, 1, 1, .9, .4]}); }
+      st('thick', 'big', pts((t) => [1200 * t, s2 * 74 + 1.5 * Math.sin(t * 6 + s2)], 30), {w: 7, c: PAINT.goldLeaf, pr: [1, 1, 1, .95, .9, .85, .7]}); }
+    for (const x of [0, 1200]) st('thick', 'big', [[x, -76], [x, 0], [x, 76]], {w: 6, c: PAINT.goldLeaf, pr: [.6, 1, .6]}); }, 'duel');
+  cell('yrimS', [-10, -40, 1210, 40], 'x', (st, {R}) => {
+    for (let k = 0; k < 4; k++) { const t0 = R(0, .1), t1 = R(.9, 1); st('wash', 'big', pts((t) => [1200 * (t0 + (t1 - t0) * t), 8 + R(-3, 3) + 3 * Math.sin(t * 7 + k)], 16), {w: R(12, 18), c: PAINT.azurite, a: R(.25, .4), pr: [.3, 1, 1, .9, .4]}); }
+    st('thick', 'big', pts((t) => [1200 * t, -8 + 1.5 * Math.sin(t * 6)], 30), {w: 8, c: PAINT.goldLeaf, pr: [1, 1, 1, .95, .9, .85, .7]}); }, 'duel');
 }

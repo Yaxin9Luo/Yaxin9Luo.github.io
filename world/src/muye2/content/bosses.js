@@ -149,11 +149,30 @@ bosses.push(
       {id: 'wingBeatBack', read: true, from: 2, shape: 'wings', axis: 1, warn: 1.4, angle: 90, radius: 520, dmg: 7, cd: 1e9, within: 2000}],
     text: T('His duel: three phases. On 金鸡岭 he rides with the great blade, his five lights and a red light that swallows your shots. Then the five lights fill the sky: the yellow seizes, the white throws your soldiers aside. Last he shows his true form, the peacock: a fan of five colours, a rain of feathers, wings that beat at you twice, the second time where you went. A light that catches you takes away your treasures of its element for a while.', '与他单挑，共三段。金鸡岭上他持大刀，放五色神光，红光吞去你的箭矢与法宝。随后五色神光漫天：黄光一刷将人拿住，白光一刷把你的兵马扫开。最后他现出孔雀原形：五色尾屏、漫天翎羽、双翅扇来两次，第二次扇向你躲去之处。被哪一道光刷中，你那一行的法宝便暂时失灵。')},
   {id: 'yuanhong', element: 'metal', name: T('Yuan Hong', '袁洪'), title: T('the White Ape of Plum Mountain, with the iron staff and the Eight-Nine Arts', '梅山白猿，宾铁棍，八九玄功'), treasure: T('Eight-Nine Arts', '八九玄功'), ch: 88,
-    ai: 'named', tier: 'big', phases: [1, .66, .33], hp: 600000, weary: 115, armour: 62, speed: 104, dmg: 38, r: 31, xp: 0, elite: true, heavy: true, boss: true, named: true,
-    // the finale (SPEC-CAMPAIGN 1.16): the six of 梅山 come with him at once, and while any lives he takes `kin` of every blow
+    ai: 'named', tier: 'big', duel: {afterWard: true, minT: [35, 45, 50], layer: .4, fall: 'bound'}, phases: [1, .66, .33], hp: 600000, weary: 115, armour: 62, speed: 104, dmg: 12, r: 31, xp: 0, elite: true, heavy: true, boss: true, named: true,
+    // the finale (SPEC-CAMPAIGN 1.16): the six of 梅山 come with him at once, and while any lives he takes `kin` of every blow;
+    // when the last of them falls his duel begins (1.17; duel-events.md "袁洪's duel"): 梅山, 八九玄功, 山河社稷图 (ch. 88-93)
     retinue: [{kind: 'wulong'}, {kind: 'changhao'}, {kind: 'daili'}, {kind: 'jindasheng'}, {kind: 'zhuzizhen'}, {kind: 'yangxian'}], kin: .2,
-    patterns: [pat('ironStaff', 'rush', {dmg: 50, cd: 6}), {id: 'stoneForm', shape: 'stone', warn: .4, life: 3, cd: 12, within: 700}, pat('clearWind', 'scatter', {great: true, dmg: 43, cd: 6.8, vanish: true, from: 1}), pat('staffRing', 'ring', {dmg: 43, cd: 4.7})],
-    text: T('He comes with all six of 梅山 at once, and the Shang then on the field are the last of their host: none come after them. While any of the six lives he takes only a fifth of every blow: kill them first. Under the blade he turns to stone (blows do little for a while) or to a clear wind (he is gone, and comes back beside you as five blows fall round you). When he falls the Shang left on the field break and flee.', '他与梅山六怪一同现身，此时场上的商军便是最后一批，再无后援。六怪有一个活着，他便只受五分之一的伤害：先除六怪。刀下化为顽石（一时刀枪难伤），或化清风而去（不见踪影，再现于你身旁，同时五处落击）。他一倒下，场上残余商军溃逃。')},
+    patterns: [
+      {id: 'ironStaff', then: 'staffBlows', thenAfter: .45, shape: 'lane', warn: .9, length: 780, width: 90, chargeSpeed: 720, rest: .8, dmg: 5, cd: 6.5, within: 620},
+      // the staff's blows: where the hero is and where he is going (laid while he is still on his charge)
+      {id: 'staffBlows', shape: 'circles', warn: 1.25, count: 2, radius: 110, ahead: 215, lead: .9, dmg: 5, cd: 4.5, within: 900},
+      {id: 'staffRing', shape: 'ring', warn: .95, r0: 150, r: 232, through: true, dmg: 6, cd: 5, within: 600},
+      // 「隨刀化一道白氣」(92): white air rolling across the mountain path, row after row
+      {id: 'whiteQi', then: 'ironStaff', thenAfter: .9, read: true, shape: 'rows', warn: 1.1, count: 6, gap: 1, dmg: 4, cd: 7, within: 2000},
+      // 「隨變一塊怪石」(92): a strange stone by the road; blows do little
+      {id: 'stoneForm', shape: 'stone', warn: .4, life: 3, cd: 12, within: 700},
+      // 「化陣清風」(92): gone on a clear wind; five blows fall round the hero and he is back beside him
+      {id: 'clearWind', then: 'staffRing', thenAfter: .6, from: 1, great: true, shape: 'circles', warn: 1.05, count: 5, radius: 70, near: 3.2, scatter: 330, vanish: true, dmg: 7, cd: 7, within: 900},
+      // 山河社稷图, 思水即水: rivers rush across the painted world
+      {id: 'riversRun', read: true, from: 2, shape: 'rows', warn: 1.2, count: 6, gap: 1.1, dmg: 5, cd: 8, within: 2000},
+      // 八九玄功: two shadow apes at the arena's edge cast with him: three lanes through the hero, all strike, a gap to find (the user)
+      {id: 'apeShadows', then: 'clearWind', thenAfter: .9, read: true, from: 1, shape: 'apes', warn: 1.1, spread: 2.1, gap: .25, width: 100, dmg: 6, cd: 8, within: 2000},
+      // 思山即山: hills rise where they fall and stay a while as ground that hurts (they do not block: the user)
+      {id: 'mountainsRise', read: true, from: 2, shape: 'circles', warn: 1.2, count: 4, radius: 90, near: 1.6, scatter: 420, dmg: 5, cd: 9, within: 2000, leaves: {kind: 'hill', r: 60, delay: .5, life: 6, dmg: 2}},
+      // he fell for a stolen peach (93): one appears; the hero who reaches it first staggers him (he gains nothing if first: the user)
+      {id: 'peachTree', from: 2, shape: 'peach', warn: 0, life: 8, near: 250, cd: 18, within: 2000}],
+    text: T('He comes with all six of 梅山 at once, and the Shang then on the field are the last of their host. While any of the six lives he takes only a fifth of every blow: kill them first. When the last falls, the host breaks and his duel begins, whole again: on 梅山 he charges with the iron staff, turns to white air, to a stone under the blade; in his Eight-Nine Arts he is gone on a clear wind and five blows fall round you; last, in the painted world of the 山河社稷图, rivers rush across and hills rise where they fall as he thinks of them; two shadow apes cast his lanes with him; and a peach appears: reach it first and he staggers. He ends bound with the demon-binding cord.', '他与梅山六怪一同现身，此时场上的商军便是最后一批。六怪有一个活着，他便只受五分之一的伤害：先除六怪。最后一怪倒下，残兵溃逃，与他单挑开始，他重回全盛：梅山上他持宾铁棍冲来，随刀化一道白气，又变作路旁怪石；八九玄功中他化一阵清风而去，五道攻击落在你身旁；最后入山河社稷图，思山即山、思水即水，江河横流，山峰落地成丘；八九玄功中两个猿影与他同出一道；图中现出仙桃：你先拿到，他便踉跄。终被缚妖索捆住。')},
   // 梅山七怪 (ch. 91-92): 袁洪's six, each a small boss of the finale with two warned blows; each leaves a peach, not a chest
   demon('wulong', 'Wu Long', '吴龙', T('the Centipede, who hides in black mist', '蜈蚣精，藏于黑雾'), 91, [pat('blackMist', 'scatter', {dmg: 34, cd: 7}), pat('coil', 'ring', {dmg: 30, cd: 6.5})]),
   demon('changhao', 'Chang Hao', '常昊', T('the White Snake', '白蛇精'), 91, [pat('serpentStrike', 'charge', {dmg: 36, cd: 6}), pat('venom', 'one', {dmg: 24, cd: 8, leaves: {kind: 'plague', life: 6, slow: .3, weak: .3}})]),

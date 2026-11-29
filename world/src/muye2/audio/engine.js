@@ -220,7 +220,7 @@ export function createSound({context = null, bank: shared = null} = {}) {
 
   /** 闻仲's attacks, voiced as they land (the warning has already knocked). Each is short and placed in stereo; the
       repeated ones are rate-limited so a sweep of lanes or a storm of nine strikes is a pattern, not a wall. */
-  const blowAt = new Map(), riders = []; let fiveBand = 0;
+  const blowAt = new Map(), riders = []; let fiveBand = 0, hillK = 0, staffK = 0;
   const once = (key, gap) => { const t = now(), last = blowAt.get(key) ?? -9; if (t - last < gap) return false; blowAt.set(key, t); return true; };
   const BLOWS_WZ = {
     // 雷部: the rows land in two waves (two claps); the last storm's nine strikes crack one after another
@@ -281,11 +281,49 @@ export function createSound({context = null, bank: shared = null} = {}) {
   const CHARGES = {
     qilinRush: (pan, at) => { if (once('qilin', .5)) play('gallop', undefined, {bus: 'blows', gain: .8, pan, at}); },
     qilinReturn: (pan, at) => { if (once('qilin', .5)) play('gallop', undefined, {bus: 'blows', gain: .8, rate: 1.05, pan, at}); },
+    // 袁洪's iron staff on the white horse: the gallop, then the long bar's blow at the charge's end
+    ironStaff: (pan, at) => { if (once('yhStaff', .5)) { play('gallop', undefined, {bus: 'blows', gain: .6, rate: .95, pan, at}); play('whoosh', undefined, {bus: 'blows', gain: .28, rate: .45, at: at + .45, pan}); play('clash', 480, {bus: 'blows', gain: .34, at: at + .55, pan}); play('drum', 52, {bus: 'blows', gain: .4, at: at + .55, pan}); } },
     greatBlade: (pan, at) => { if (once('kxBlade', .5)) { play('gallop', undefined, {bus: 'blows', gain: .6, rate: 1.1, pan, at}); play('shing', undefined, {bus: 'blows', gain: .3, rate: .55, at: at + .5, pan}); play('clash', 700, {bus: 'blows', gain: .3, at: at + .55, pan}); } },
   };
-  const CHARGE_OF = {qilinRush: 'wenzhong', qilinReturn: 'wenzhong', greatBlade: 'kongxuan'};
+  /** 八九玄功's shadow apes: he and two shadows strike the same way at once, three lanes that all hurt. Each warning is
+      voiced at its strike, placed where it comes from, at its own pitch (him lowest), so three read as three. */
+  let apeN = 0, apeAt = -9;
+  const apeStrike = (e, hero) => {
+    const t = now(); if (t - apeAt > .4) apeN = 0; apeAt = t; const k = apeN++; if (k > 2) return;
+    const x = e.who === 'ape' && e.fromX != null ? e.fromX : e.x, pan = hero && x != null ? clamp((x - hero.x) / 420, -1, 1) * .7 : 0;
+    const at = Math.max(0, e.time || 0), body = e.who !== 'ape', f = body ? 160 : [260, 330][k % 2];
+    play('tramp', undefined, {bus: 'blows', gain: body ? .3 : .22, rate: body ? 1 : 1.25, pan, at: Math.max(0, at - .25)});
+    play('whoosh', undefined, {bus: 'blows', gain: .22, rate: body ? .55 : .8, pan, at});
+    play('wood', f, {bus: 'blows', gain: body ? .32 : .26, pan, at: at + .05});
+    if (body) play('clash', 480, {bus: 'blows', gain: .26, pan, at: at + .08});
+  };
+  const CHARGE_OF = {qilinRush: 'wenzhong', qilinReturn: 'wenzhong', greatBlade: 'kongxuan', ironStaff: 'yuanhong'};
+  /** 袁洪's attacks (duel-events.md, final and tuned). In his theme's mode, E Phrygian: the half-step E–F is in his white air too. */
+  const BLOWS_YH = {
+    // the staff swept round him: iron through the air, round and back, and the ring's blow
+    staffRing: pan => { if (once('yhRing', .4)) { play('whoosh', undefined, {bus: 'blows', gain: .26, rate: .55, pan: -.5}); play('whoosh', undefined, {bus: 'blows', gain: .26, rate: .6, at: .12, pan: .5}); play('clash', 600, {bus: 'blows', gain: .3, at: .2, pan}); play('drum', 70, {bus: 'blows', gain: .35, at: .2, pan}); } },
+    // he becomes white air (随刀化一道白气): lane by lane, a breath of white wind, each a step up the mode
+    // white air rolls across the arena in rows, two beats (order 0, then 1): one strike per beat, E then F, his half-step
+    // (a land carries no order: the second beat is the strike within 1.6 s of the first)
+    whiteQi: pan => { if (!once('yhQi', .4)) return; const t = now(), o = t - (blowAt.get('yhQiBeat') ?? -9) < 1.6 ? 1 : 0; blowAt.set('yhQiBeat', o ? -9 : t);
+      play('wind', undefined, {bus: 'blows', gain: .3, rate: 1.1, pan: pan * .5}); play('whoosh', undefined, {bus: 'blows', gain: .22, rate: .5, pan: pan * .5}); play('harm', mf(o ? 65 : 64), {bus: 'blows', gain: .14}); },
+    // the staff falls twice while he charges (two circles, order 0 and 1): two iron blows
+    // (the two circles land together: both blows, at most two a cast)
+    staffBlows: pan => { const t = now(); if (t - (blowAt.get('yhBlowCast') ?? -9) > .5) staffK = 0; blowAt.set('yhBlowCast', t); if (staffK++ >= 2) return;
+      play('clash', 480, {bus: 'blows', gain: .3, pan}); play('drum', 70, {bus: 'blows', gain: .36, pan}); play('whoosh', undefined, {bus: 'blows', gain: .14, rate: .45, pan}); },
+    // he is gone on a clear wind, and five blows fall round the hero: one flurry of five
+    clearWind: () => { if (once('yhWind', .6)) [[0, -.6], [.08, .6], [.17, -.2], [.25, .3], [.34, 0]].forEach(([at, p], i) => { play('drum', 80, {bus: 'blows', gain: .32 - i * .02, at, pan: p}); play('whoosh', undefined, {bus: 'blows', gain: .12, rate: 1.3, at, pan: p}); }); },
+    // 思山即山: a painted mountain rises where the circle lands (its lasting ground hurts but has no sound of its own)
+    // (four circles land in one step: four mountains rise one after another, each a little higher)
+    mountainsRise: pan => {
+      const t = now(); if (t - (blowAt.get('yhHillCast') ?? -9) > 1) hillK = 0; blowAt.set('yhHillCast', t); const k = hillK++; if (k > 3) return;
+      const at = k * .16; play('rumble', undefined, {bus: 'blows', gain: .28, rate: .8 + k * .08, pan, at}); play('drum', 52, {bus: 'blows', gain: .34, pan, at}); play('harm', mf([52, 55, 57, 59][k]), {bus: 'blows', gain: .11, pan, at});
+    },
+    // 思水即水: painted rivers rush across the arena (two waves, as the rows land)
+    riversRun: pan => { if (once('yhRiver', .25)) { play('whoosh', undefined, {bus: 'blows', gain: .3, rate: .45, pan}); [220, 185, 150].forEach((f, i) => play('drop', f, {bus: 'blows', gain: .16, at: .05 + i * .07, pan})); play('wind', undefined, {bus: 'blows', gain: .2, rate: .7, pan}); } },
+  };
   /** Whose attacks are whose: each duel's memory set carries only its own boss's. */
-  const BLOWS_BY = {wenzhong: BLOWS_WZ, kongxuan: BLOWS_KX}, BLOWS = Object.assign({}, ...Object.values(BLOWS_BY));
+  const BLOWS_BY = {wenzhong: BLOWS_WZ, kongxuan: BLOWS_KX, yuanhong: BLOWS_YH}, BLOWS = Object.assign({}, ...Object.values(BLOWS_BY));
   /** A shot swallowed (孔宣's red light, or 混元伞): a small dark gulp, at most eight a second. */
   const gulp = pan => { if (once('gulp', .12)) { play('drop', 180, {bus: 'blows', gain: .2, rate: vary(1, .1), pan}); play('thup', undefined, {gain: .1, rate: .6, pan}); } };
 
@@ -334,6 +372,7 @@ export function createSound({context = null, bank: shared = null} = {}) {
           for (const id in CHARGES) if (part === 'all' || CHARGE_OF[id] === part) { step(); blowAt.clear(); CHARGES[id](0, 0); }
           if (mine.fourGenerals) for (const w of ['xinhuan', 'zhangjie', 'taorong']) { step(); riders.length = 0; riders.push(w); mine.fourGenerals(0, {}); }
           if (part === 'all' || part === 'wenzhong') { step(); api.fallPillars(); }
+          if (part === 'all' || part === 'yuanhong') { for (let k = 0; k < 4; k++) { step(); blowAt.set('yhHillCast', fakeT); hillK = k; BLOWS_YH.mountainsRise(0); } for (const who of ['', 'ape', 'ape']) { step(); apeAt = -9; apeN = who ? 1 : 0; apeStrike({who, fromX: 0, x: 0, time: 0}, null); } step(); apeN = 2; apeStrike({who: 'ape', time: 0}, null); }
         }
         music.wanted(part === 'all' ? 'all' : field ? 'field' : part);
         if (!field) return list;
@@ -345,8 +384,8 @@ export function createSound({context = null, bank: shared = null} = {}) {
           () => api.withdraw(), () => api.spoil(false), () => api.spoil(true), () => api.named(true), () => api.named(false), () => api.resonance(), () => api.elite(), () => api.boss(),
           () => api.encircle(true), () => api.warn(), () => api.hurt(), () => api.block(), () => api.dash(), () => api.cry(true), () => api.cry(false), () => api.trample(), () => api.kill(true), () => api.kill(false),
           () => api.fall(), () => api.hooves(400, 300, .1), () => api.bossPhase(), () => api.enrage(), () => api.gateOpen(false), () => api.gateOpen(true), () => api.merge('fire'),
-          () => api.guards(), () => api.landmark(), () => api.rear(), () => api.unhorsed(), () => api.remount(), () => api.transform('wind'), () => api.transform('stone'), () => api.transform('back'), () => api.burrow(), () => api.emerge(),
-          () => api.meishan(), () => api.lastWave(), () => api.kinWard(false), () => api.kinWard(true), () => api.rout(), () => api.host(), () => api.sortie(), () => api.hostReserve(), () => api.lastGuard(), () => api.lightReturned(), () => api.stagger(), () => api.shrug(), () => api.phaseGate(), () => gaze(1, {}), () => gulp(0), () => api.peacock()];
+          () => api.guards(), () => api.landmark(), () => api.rear(), () => api.unhorsed(), () => api.remount(), () => api.transform('wind'), () => api.transform('stone'), () => api.transform('back'), () => api.transform(null), () => api.burrow(), () => api.emerge(),
+          () => api.meishan(), () => api.lastWave(), () => api.kinWard(false), () => api.kinWard(true), () => api.rout(), () => api.host(), () => api.sortie(), () => api.hostReserve(), () => api.lastGuard(), () => api.lightReturned(), () => api.stagger(), () => api.shrug(), () => api.phaseGate(), () => gaze(1, {}), () => gulp(0), () => api.peacock(), () => api.peachAppears(), () => api.peachHero(), () => api.peachTaunt(), () => play('se', mf(76), {gain: .12, bend: -5})];
         for (const el of ELEMENTS) calls.push(() => FEATS.yangjian(el));
         for (const el of ELEMENTS) calls.push(() => api.take(el), () => api.evolve(el), () => api.skill('x' + el, el, 5), () => api.general(el, false), () => api.general(el, true), () => trueFormDefault(el), () => api.merge(el));
         for (const i of [0, 1, 2]) calls.push(() => stretchCall(i));
@@ -367,7 +406,7 @@ export function createSound({context = null, bank: shared = null} = {}) {
       switch (e.type) {
         case 'kill': if (alive()) { const t = now(); kills = kills * Math.exp(-(t - killsAt) * .5) + 1; killsAt = t; } if (live.delete(e.id)) setBoss(); return;      // a boss killed outside the campaign's rules sends no bossDown
         case 'spoilStrike': api.spoilStrike(e.id, pan); return;
-        case 'warn': if (e.kind === 'fourGenerals' && e.who) { riders.push(e.who); if (riders.length > 8) riders.shift(); } if (CHARGES[e.kind]) CHARGES[e.kind](pan, Math.max(0, e.time || 0)); return;
+        case 'warn': if (e.kind === 'fourGenerals' && e.who) { riders.push(e.who); if (riders.length > 8) riders.shift(); } if (CHARGES[e.kind]) CHARGES[e.kind](pan, Math.max(0, e.time || 0)); if (e.kind === 'apeShadows') apeStrike(e, hero); return;
         case 'bleed': case 'held': case 'soulLost': case 'glare': case 'dazzle': case 'lightTaken': case 'cured': case 'freed': api.afflict(e.type); return;
         case 'lightReturned': api.lightReturned(); return;
         case 'stretch': stretchNo = e.index || 0; stretchCall(stretchNo); if (STRETCH_DUEL[stretchNo]) api.prepareDuel(STRETCH_DUEL[stretchNo]); return;
@@ -397,6 +436,10 @@ export function createSound({context = null, bank: shared = null} = {}) {
         case 'duelEnd': { bank.hold = false; const k = e.kind || duelKind; if (NEXT_DUEL[k]) api.prepareDuel(NEXT_DUEL[k]); api.freeDuel(k); return; }
         case 'land': if (e.side === 'shang' && e.id && BLOWS[e.id]) BLOWS[e.id](pan, e); return;
         case 'taken': gulp(pan); return;
+        // 袁洪's peach (山河社稷图): it appears; the hero takes it (a reward and an opening) or he does (a taunt, never a mend)
+        case 'peach': api.peachAppears(pan); return;
+        case 'peachTaken': if (e.by === 'hero') api.peachHero(); else api.peachTaunt(pan); return;
+        case 'peachGone': play('se', mf(76), {gain: .12, pan, bend: -5}); return;      // nobody took it: the string slides down, quietly
         case 'stagger': api.stagger(pan); return;
         case 'shrug': api.shrug(pan); return;
         case 'phaseGate': api.phaseGate(pan); return;
@@ -526,6 +569,12 @@ export function createSound({context = null, bank: shared = null} = {}) {
     duel(id) { if (music && ctx) music.duel(id); },
     duelPhase(n) { if (music && ctx) music.duelPhase(n); },
     duelEnd() { if (music && ctx) music.duelEnd(); },
+    /** A peach appears in the painted world: a bright sign, a 瑟 string and a high bell, from where it hangs. */
+    peachAppears(pan = 0) { play('se', mf(76), {gain: .22, pan}); play('bell', mf(88), {gain: .12, at: .08, pan}); play('chime', mf(81), {gain: .1, at: .16, pan}); },
+    /** The hero takes it first: a reward and the opening it gives, harmonics rising over a drum. */
+    peachHero() { play('harm', mf(76), {gain: .12, bus: 'moment'}); play('harm', mf(83), {gain: .1, at: .1, bus: 'moment'}); play('bell', mf(88), {gain: .09, at: .18, bus: 'moment'}); play('drum', 80, {gain: .19, at: .05, bus: 'moment'}); play('drum', 52, {gain: .18, at: .3, bus: 'moment'}); },
+    /** He gets there first: a short mocking chatter and a horn bent up, nothing more. */
+    peachTaunt(pan = 0) { for (let i = 0; i < 5; i++) play('wood', [520, 640, 560, 700, 600][i], {gain: .16, at: i * .06, pan}); play('horn', [mf(52), .5, .9], {gain: .14, at: .3, pan, bend: 4}); },
     /** His fall (绝龙岭): his qilin collapses at 0.7 s; 云中子's fire pillars rise round him one by one and close on him; his soul goes up. */
     fallPillars() {
       // 0.7 s in, the 墨麒麟 goes down under him: a heavy body on the ground, a skid of dust
@@ -597,6 +646,7 @@ export function createSound({context = null, bank: shared = null} = {}) {
     /** A telegraph on the ground: two hard knocks of wood, high, where nothing else in the mix sits. */
     warn() { if (!alive() || now() - warnAt < .33) return; const c = takeCur(e => e.type === 'warn'), pan = c ? c.pan * .6 : 0; warnAt = now(); duckDuel(12, .28, .35); if (buses) duckBus('blows', BLOWS_GAIN, 14, .28, .35); for (const at of [0, .11]) play('wood', 1400, {gain: .9, at, pan, bus: 'alert'}); },
     hurt() {
+      if (takeCur(e => e.type === 'hurt' && e.pattern === 'hill')) { if (once('hillBurn', .45)) { play('tear', undefined, {gain: .14, rate: .7, bus: 'alert'}); play('drumSoft', 70, {gain: .22, bus: 'alert'}); } return; }      // a hill's ground, every 0.5 s: a short burn, no duck
       duck(6, .25, .4); duckCasts(5, .25, .35); duckDuel(14, .28, .45); if (buses) duckBus('blows', BLOWS_GAIN, 8, .25, .35);      // in a duel, a hit stops the theme for a breath
       const k = music && music.duelState ? 1.4 : 1;      // in a duel the theme is fuller: a hit lands about 3 dB harder
       play('drum', 70, {gain: .75 * k, bus: 'alert', rate: vary(1)}); play('tear', undefined, {gain: .22 * k, rate: .6, bus: 'alert'});
@@ -624,7 +674,8 @@ export function createSound({context = null, bank: shared = null} = {}) {
     /** 孔宣 shows his true form, the peacock (in his last held beat): the five lights fan open on the chimes, low, a
         harmonic rising over them, the bronze under it. */
     peacock(pan = 0) { [74, 76, 79, 81, 83].forEach((m, i) => play('chime', 440 * Math.pow(2, (m - 69) / 12), {gain: .14, at: i * .08, pan, bus: 'moment'})); play('harm', pent(7), {gain: .2, at: .1, pan, bus: 'moment', bend: 2}); play('whoosh', undefined, {gain: .22, rate: .5, pan, bus: 'moment'}); play('bellDark', pent(1), {gain: .3, pan, bus: 'moment'}); },
-    transform(form, pan = 0) { if (form === 'peacock') return api.peacock(pan); if (form === 'wind') play('wind', undefined, {gain: .3, rate: 1.2, pan, bus: 'alert'}); else if (form === 'stone') { play('chime', pent(-1), {gain: .35, pan, bus: 'alert'}); play('drumSoft', 70, {gain: .3, pan, bus: 'alert'}); } else play('whoosh', undefined, {gain: .24, rate: .8, pan, bus: 'alert'}); },
+    transform(form, pan = 0) { if (form === 'peacock') return api.peacock(pan); if (form == null) { play('clash', 500, {gain: .24, rate: .8, pan, bus: 'alert'}); play('rumble', undefined, {gain: .2, rate: 1.4, pan, bus: 'alert'}); return; }      // the stone gives him back: it cracks
+      if (form === 'wind') play('wind', undefined, {gain: .3, rate: 1.2, pan, bus: 'alert'}); else if (form === 'stone') { play('chime', pent(-1), {gain: .35, pan, bus: 'alert'}); play('drumSoft', 70, {gain: .3, pan, bus: 'alert'}); } else play('whoosh', undefined, {gain: .24, rate: .8, pan, bus: 'alert'}); },
     burrow(pan = 0) { play('rumble', undefined, {gain: .35, pan, bus: 'alert'}); },
     emerge(pan = 0) { play('rumble', undefined, {gain: .3, rate: 1.3, pan, bus: 'alert'}); play('drum', 52, {gain: .45, pan, bus: 'alert'}); },
     fall() { duck(12, 2, 2); play('drum', 52, {gain: .6, bus: 'alert'}); play('bellDark', pent(-6), {gain: .45, at: .1, bus: 'alert'}); play('horn', [pent(-3), 2, .8], {gain: .3, at: .4, bus: 'alert', bend: -3}); },

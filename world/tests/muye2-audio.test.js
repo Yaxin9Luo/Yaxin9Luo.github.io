@@ -269,3 +269,42 @@ test('ready keeps its deadline when idle time never comes (every frame busy): th
     if (saved.navigator) Object.defineProperty(globalThis, 'navigator', saved.navigator); else delete globalThis.navigator;
   }
 });
+
+test('袁洪\'s settled attacks have voices: the staff ring, white air lane by lane, the clear wind\'s five blows, the rivers; the iron staff\'s charge from its warning', () => {
+  for (const id of ['staffRing', 'whiteQi', 'clearWind', 'riversRun']) { const {S, ctx} = sound(); S.event({type: 'land', id, side: 'shang', order: 3, x: 0, y: 0}, {x: 0, y: 0}); assert.ok(n(ctx) > 0, id); }
+  const {S, ctx} = sound(); S.event({type: 'warn', kind: 'ironStaff', shape: 'lane', time: 1, x: 0, y: 0}, {x: 0, y: 0});
+  assert.ok(n(ctx) > 0 && Math.min(...ctx.started) >= ctx.currentTime + .99, 'the staff at the charge, 1 s on');
+  const names = new Set(createSound({context: fakeContext(), bank: BANK}).duelSet('yuanhong').map(([nm]) => nm));
+  assert.ok(names.has('gallop') && !names.has('clap') && !names.has('pillar'), 'his set: his white horse, none of 闻仲\'s thunder or fire');
+});
+
+test('袁洪\'s apes, hills, peach and end as the user settled them', () => {
+  // three ape lanes at once (him and two shadows): three voices, each at its strike, placed apart
+  { const {S, ctx} = sound(), hero = {x: 0, y: 0};
+    S.event({type: 'warn', kind: 'apeShadows', time: 1, x: 0, y: 0}, hero);
+    S.event({type: 'warn', kind: 'apeShadows', who: 'ape', fromX: -500, fromY: 0, time: 1, x: 0, y: 0}, hero);
+    S.event({type: 'warn', kind: 'apeShadows', who: 'ape', fromX: 500, fromY: 0, time: 1, x: 0, y: 0}, hero);
+    assert.ok(n(ctx) >= 9, `three voices (${n(ctx)} sources)`); }
+  // a hill rises where it lands
+  { const {S, ctx} = sound(); S.event({type: 'land', id: 'mountainsRise', side: 'shang', life: 6, x: 0, y: 0}, {x: 0, y: 0}); assert.ok(n(ctx) > 0, 'a hill'); }
+  // the peach: appears; the hero's take and his taunt are different sounds
+  { const a = sound(); a.S.event({type: 'peach', x: 0, y: 0}, {x: 0, y: 0}); assert.ok(n(a.ctx) > 0, 'it appears');
+    const h = sound(); h.S.event({type: 'peachTaken', by: 'hero'}); const y = sound(); y.S.event({type: 'peachTaken', by: 'yuanhong'});
+    assert.ok(n(h.ctx) > 0 && n(y.ctx) > 0 && n(h.ctx) !== n(y.ctx), 'reward and taunt differ'); }
+  // his end: the bound fall plays in his theme
+  { const {S, ctx} = sound(); S.event({type: 'duelBegin', id: 1, kind: 'yuanhong'}); ctx.endAll(); const k = n(ctx);
+    S.event({type: 'duelFall', id: 1, how: 'bound'}); assert.ok(n(ctx) - k > 15, 'the cord, the knife, the stroke, the chant'); assert.equal(S.music.duelState, null); }
+});
+
+test('袁洪 tuned: white air is two strikes (one per beat, not one per row); the staff falls twice; a hill\'s hurt is a short burn, not the full hurt', () => {
+  { const {S, ctx} = sound(); for (let i = 0; i < 3; i++) S.event({type: 'land', id: 'whiteQi', side: 'shang', x: 0, y: 0}, {x: 0, y: 0});      // a land carries no order
+    const one = n(ctx); ctx.currentTime += 1; for (let i = 0; i < 3; i++) S.event({type: 'land', id: 'whiteQi', side: 'shang', x: 0, y: 0}, {x: 0, y: 0});
+    assert.ok(one > 0 && n(ctx) === 2 * one, `two strikes for six rows (${one}, ${n(ctx)})`); }
+  { const {S, ctx} = sound(); S.event({type: 'land', id: 'staffBlows', side: 'shang', x: -100, y: 0}, {x: 0, y: 0}); const one = n(ctx);
+    S.event({type: 'land', id: 'staffBlows', side: 'shang', x: 100, y: 0}, {x: 0, y: 0}); assert.ok(one > 0 && n(ctx) === 2 * one, 'two blows, landing together');
+    S.event({type: 'land', id: 'staffBlows', side: 'shang', x: 0, y: 0}, {x: 0, y: 0}); assert.equal(n(ctx), 2 * one, 'no third'); }
+  { const full = sound(); full.S.event({type: 'hurt', pattern: 'ironStaff'}); full.S.hurt();
+    const hill = sound(); hill.S.event({type: 'hurt', pattern: 'hill'}); hill.S.hurt();
+    assert.ok(n(hill.ctx) > 0 && n(hill.ctx) < n(full.ctx), `a burn (${n(hill.ctx)}) smaller than a hurt (${n(full.ctx)})`);
+    hill.S.event({type: 'hurt', pattern: 'hill'}); hill.S.hurt(); assert.equal(n(hill.ctx), 2, 'not again within the half-second'); }
+});

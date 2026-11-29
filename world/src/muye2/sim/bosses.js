@@ -21,7 +21,7 @@ export function startPattern(g, f, A) {
   // a light that takes an element shows which before it strikes: each lane or band its own, in the order the lights go (孔宣's duel)
   let lightI = 0;
   const lightEl = () => f.duelFoe && A.effect === 'light' ? LIGHT_ELS[(g.lightN + lightI++) % LIGHT_ELS.length] : null;
-  const warn = (z, more) => { z.lightEl = lightEl(); if (z.lightEl) more = {...more, element: z.lightEl}; z.pattern = A.id; z.dmg = (A.dmg || 0) * k; z.P = A; z.great = !!A.great; g.events.push({type: 'warn', kind: A.id, shape: z.shape, by: f.kind, id: f.id, time: z.life, x: z.x, y: z.y, hidden: f.glareT > 0 && !(f.eyeUntil > g.t), ...more}); return z; };
+  const warn = (z, more) => { z.lightEl = lightEl(); if (z.lightEl) more = {...more, element: z.lightEl}; z.order = more && more.order || 0; z.pattern = A.id; z.dmg = (A.dmg || 0) * k; z.P = A; z.great = !!A.great; g.events.push({type: 'warn', kind: A.id, shape: z.shape, by: f.kind, id: f.id, time: z.life, x: z.x, y: z.y, hidden: f.glareT > 0 && !(f.eyeUntil > g.t), ...more}); return z; };
   // 张奎 goes under the earth and comes up where the blow falls; 袁洪 goes on the wind and comes back beside the hero
   if (A.burrow) { f.under = true; f.ex = h.x; f.ey = h.y; setState(f, 'under'); g.events.push({type: 'burrow', id: f.id, x: f.x, y: f.y}); }
   if (A.vanish) { f.gone = true; setState(f, 'gone'); g.events.push({type: 'transform', id: f.id, form: 'wind', time: A.warn, x: f.x, y: f.y}); }
@@ -62,6 +62,25 @@ export function startPattern(g, f, A) {
       }
       break;
     }
+    case 'apes': {                                          // 袁洪's 八九玄功: two shadow apes at the arena's edge and he: three lanes through the hero, all strike
+      const C = arenaOf(g), a0 = Math.atan2(f.y - C.y, f.x - C.x);
+      const from = [[f.x, f.y, ''], ...[1, -1].map(sg => [C.x + Math.cos(a0 + sg * A.spread) * C.r * .95, C.y + Math.sin(a0 + sg * A.spread) * C.r * .95, 'ape'])];
+      from.forEach(([x, y, who], i) => {
+        const d2 = Math.atan2(h.y - y, h.x - x), z = addZone(g, 'warn', 'shang', f.kind, x, y, 0, A.warn + i * A.gap);
+        z.shape = 'lane'; z.dir = d2; z.len = 2 * C.r; z.w = A.width;
+        warn(z, {dir: d2, length: 2 * C.r, width: A.width, order: i, who, fromX: x, fromY: y});
+      });
+      break;
+    }
+    case 'peach': {                                         // 山河社稷图: a peach appears; whoever reaches it first takes it (campaign.js)
+      const C = arenaOf(g), du = g.campaign.duel;
+      if (!du) break;
+      let x = 0, y = 0;
+      for (let k = 0; k < 12; k++) { const a = rand(g) * TAU, q = (.35 + .45 * rand(g)) * C.r; x = C.x + Math.cos(a) * q; y = C.y + Math.sin(a) * q; if (Math.hypot(x - h.x, y - h.y) > A.near && Math.hypot(x - f.x, y - f.y) > A.near) break; }
+      du.peach = {x, y, t: 0, life: A.life};
+      g.events.push({type: 'peach', id: f.id, x, y, time: A.life});
+      break;
+    }
     case 'wings': {                                         // 孔宣 as the peacock: two wide cones beat out from him, on either side (`axis` 0) or before and behind (1)
       for (const side of A.axis ? [0, Math.PI] : [Math.PI / 2, -Math.PI / 2]) {
         const z = addZone(g, 'warn', 'shang', f.kind, f.x, f.y, A.radius, A.warn);
@@ -90,7 +109,7 @@ export function startPattern(g, f, A) {
           } else { const a = h.moving ? h.head : dir + Math.PI; x += Math.cos(a) * A.ahead; y += Math.sin(a) * A.ahead; }
         }
         else if (i > 0) { const near = A.radius * (A.near || 1.6), a = rand(g) * TAU, d = near + rand(g) * (A.scatter - near); x += Math.cos(a) * d; y += Math.sin(a) * d; }
-        warn(addZone(g, 'warn', 'shang', f.kind, x, y, A.radius, A.warn), {radius: A.radius});
+        warn(addZone(g, 'warn', 'shang', f.kind, x, y, A.radius, A.warn), {radius: A.radius, order: i});
       }
       break;
     }
@@ -134,7 +153,7 @@ export function startPattern(g, f, A) {
       break;
     }
     case 'stone': {                                         // 袁洪 turns to stone under the blade
-      f.guardT = A.warn + A.life;
+      f.guardT = A.warn + A.life; f.stoned = true;
       g.events.push({type: 'transform', id: f.id, form: 'stone', time: f.guardT, x: f.x, y: f.y});
       break;
     }

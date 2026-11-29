@@ -4,19 +4,29 @@
 //   ?boss=wenzhong|kongxuan|yuanhong|zhouwang   (or 闻仲 孔宣 袁洪 纣王, or 1 2 3 4)
 //   &build=run|top|weak                         (run by default: a planner's build at that time)
 //   &god=1                                      (the hero cannot fall; off by default: the real fight)
+//   &duel=1                                     (袁洪, later 纣王: straight into his duel, the lead-in skipped by the rules'
+//                                                stageBoss; without it his lead-in is played, as in a run)
+//   &form=base                                  (the staged generals in their base forms, no true form)
+//   &lead=N                                     (he comes N s after the start, 5 by default, a calm stretch first; 3-120)
 //   &seed=…                                     (as for any run)
 
 const BOSSES = ['wenzhong', 'kongxuan', 'yuanhong', 'zhouwang'];
 const ALIAS = {闻仲: 'wenzhong', 孔宣: 'kongxuan', 袁洪: 'yuanhong', 纣王: 'zhouwang', 1: 'wenzhong', 2: 'kongxuan', 3: 'yuanhong', 4: 'zhouwang'};
 export const TEST_BUILDS = ['run', 'top', 'weak'];
+/** The bosses whose fight has a lead-in before his duel (his six and the last host; 纣王's guard): &duel=1 can skip it. */
+export const LEAD_IN = ['yuanhong', 'zhouwang'];
+/** The options stageBoss takes from a test run (only those the URL set). */
+export const stageOpts = r => { const o = {}; if (r.duel) o.duel = true; if (r.form) o.form = r.form; if (r.lead) o.lead = r.lead; return Object.keys(o).length ? o : undefined; };
 
-/** The test run a URL asks for, or null: {boss, build, god}. `params`: a URLSearchParams. */
+/** The test run a URL asks for, or null: {boss, build, god, duel, form, lead}. `params`: a URLSearchParams. */
 export function testRunFrom(params) {
   const raw = (params.get('boss') || '').trim(), key = raw.toLowerCase();
   const boss = BOSSES.includes(key) ? key : ALIAS[raw] || null;
   if (!boss) return null;
   const b = (params.get('build') || '').trim().toLowerCase();
-  return {boss, build: TEST_BUILDS.includes(b) ? b : 'run', god: params.get('god') === '1'};
+  const lead = Number(params.get('lead'));
+  return {boss, build: TEST_BUILDS.includes(b) ? b : 'run', god: params.get('god') === '1', duel: params.get('duel') === '1',
+    form: params.get('form') === 'base' ? 'base' : null, lead: Number.isFinite(lead) && lead > 0 ? Math.min(120, Math.max(3, lead)) : null};
 }
 
 /** Before a staged run's clock starts: wait for the art to have his scene laid and its images on the GPU (art.warmed(game),

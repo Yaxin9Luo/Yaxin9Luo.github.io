@@ -167,7 +167,7 @@ export function stepZones(g, dt) {
       // the warned blow lands: on the hero if he is still on its ground, and on the soldiers who are
       // a great blow throws those round it outward (SPEC-CAMPAIGN.md 1.10); the hero is not thrown by it
       const sh = z.great ? shock(g, z.x, z.y, (z.shape === 'lane' ? z.w : z.r) * CAMPAIGN.shock.blow.reach, CAMPAIGN.shock.blow.strength) : null;
-      g.events.push({type: 'land', id: z.pattern || z.src, shape: z.shape, x: z.x, y: z.y, radius: z.r, inner: z.r0, dir: z.dir, length: z.len, width: z.w, angle: z.angle, gap: z.gap, side: 'shang', great: !!z.great, shock: sh});
+      g.events.push({type: 'land', id: z.pattern || z.src, shape: z.shape, x: z.x, y: z.y, radius: z.r, inner: z.r0, dir: z.dir, length: z.len, width: z.w, angle: z.angle, gap: z.gap, order: z.order || 0, side: 'shang', great: !!z.great, shock: sh});
       const P = z.P;
       if (P && P.leaves) leave(g, z, P.leaves);
       if (!z.dmg) continue;
@@ -202,7 +202,7 @@ export function stepZones(g, dt) {
 }
 
 // ------------------------------------------------------------------------------------------- the later bosses' marks (SPEC 1.11)
-const LASTING = new Set(['fire', 'plague', 'bone', 'wind', 'pillar']), soul = [], ELS = ['wood', 'fire', 'earth', 'metal', 'water'];
+const LASTING = new Set(['fire', 'plague', 'bone', 'wind', 'pillar', 'hill']), soul = [], ELS = ['wood', 'fire', 'earth', 'metal', 'water'];
 /** What a struck hero suffers, by the pattern's `effect`. */
 function strike(g, P, z) {
   const h = g.hero;
@@ -232,17 +232,18 @@ function leave(g, z, L) {
   const o = addZone(g, L.kind, 'shang', z.src, z.x, z.y, L.r || z.r, L.life);
   if (z.shape === 'lane') { o.shape = 'lane'; o.dir = z.dir; o.len = z.len; o.w = z.w; }
   o.dmg = (L.dmg || 0) * (z.dmg && z.P && z.P.dmg ? z.dmg / z.P.dmg : 1); o.slow = L.slow || 0; o.hold = L.hold || 0; o.dps = L.push || 0; o.pattern = z.pattern;
+  if (L.delay) o.tick = L.delay;                           // it first strikes this long after it lands (a hill of the 山河社稷图)
   o.P = L;
   g.events.push({type: 'land', id: z.pattern + ':' + L.kind, shape: o.shape, x: o.x, y: o.y, radius: o.r, dir: o.dir, length: o.len, width: o.w, side: 'shang', life: L.life, kind: L.kind});
 }
 /** Lasting ground of the Shang, each step: fire burns, plague drags and weakens, the bone banner seizes, wind pushes, a fallen beam blocks. */
 function lasting(g, z, dt) {
   const h = g.hero, on = h.fallT <= 0 && inZone(z, h.x, h.y, HERO.r * .5);
-  if (z.kind === 'fire') {
+  if (z.kind === 'fire' || z.kind === 'hill') {      // a hill of the 山河社稷图 hurts who stands on it, as fire does (it does not block: the user, 2026-11-29)
     z.tick -= dt;
     if (z.tick > 0) return;
     z.tick += .5;
-    if (on) hurtHero(g, z.dmg, z.src, z.x, z.y, '');      // lasting ground, not the warned blow itself
+    if (on) hurtHero(g, z.dmg, z.src, z.x, z.y, z.kind === 'hill' ? 'hill' : '');      // lasting ground, not the warned blow itself (a hill says so)
     for (const a of g.allies) if (a.state !== 'dead' && a.state !== 'away' && inZone(z, a.x, a.y, 0)) hurtAlly(g, a, z.dmg * .5, z.src);
   } else if (z.kind === 'plague') {
     if (on) { h.drag = Math.min(h.drag, 1 - z.slow); h.dragT = .1; h.weak = Math.max(h.weak, z.P.weak || 0); h.weakT = .1; }

@@ -24,6 +24,8 @@ const GODS = process.env.SET === 'gods';
 const DUEL = process.env.SET === 'duel';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+// OUTDIR=<dir>: a trial bake written there instead of ../baked (direction sheets before a set is baked for the game)
+const BAKED = process.env.OUTDIR || join(root, 'baked');
 const sharp = createRequire(join(root, '../../../../package.json'))('sharp');
 const {arc, spline, clamp} = P.util;
 
@@ -111,7 +113,7 @@ function surface(pg, color) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  mkdirSync(join(root, 'baked'), {recursive: true});
+  mkdirSync(BAKED, {recursive: true});
   const json = {pages: {}, cells: {}}, only = process.env.ONLY;
   for (const [pname, pg] of Object.entries(pages)) {
     if (only && only !== pname) continue;
@@ -135,11 +137,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       json.cells[c.name] = [PAGE_NO[pname], x0, y0, x1 - x0, y1 - y0, +(c.x + c.px - x0 / S).toFixed(2), +(c.y + c.py - y0 / S).toFixed(2), +((x1 - x0) / S).toFixed(2), +((y1 - y0) / S).toFixed(2), {x: 1, up: 2, down: 3}[c.axis] || 0];
     }
     const file = FILE[pname], img = sharp(out, {raw: {width: W, height: H, channels: 4}});
-    await img.clone().webp({quality: +(process.env.Q || pg.q), alphaQuality: +(process.env.AQ || 60), effort: 6}).toFile(join(root, 'baked', file));
+    await img.clone().webp({quality: +(process.env.Q || pg.q), alphaQuality: +(process.env.AQ || 60), effort: 6}).toFile(join(BAKED, file));
     json.pages[pname] = {file, scale: S, w: W, h: H};
     if (process.env.ATLAS) { const labels = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${pg.cells.map(c => `<text x="${c.x * S + 4}" y="${c.y * S + 11 * S}" font-family="Menlo" font-size="${Math.round(8 * S)}" fill="#6B645C">${c.name}</text>`).join('')}</svg>`;
       await sharp({create: {width: W, height: H, channels: 3, background: '#EFE7D6'}}).composite([{input: await img.png().toBuffer()}, {input: Buffer.from(labels)}]).png().toFile(join(root, 'review', `_atlas-${pname}.png`)); }
     console.log(`${file} ${W}x${H} ${pg.cells.length} cells ${((performance.now() - t0) / 1000).toFixed(1)} s`);
   }
-  if (!only) writeFileSync(join(root, 'baked', DUEL ? 'duel.json' : GODS ? 'gods.json' : WONDERS ? 'wonders.json' : 'atlas.json'), JSON.stringify(json));
+  if (!only) writeFileSync(join(BAKED, DUEL ? 'duel.json' : GODS ? 'gods.json' : WONDERS ? 'wonders.json' : 'atlas.json'), JSON.stringify(json));
 }

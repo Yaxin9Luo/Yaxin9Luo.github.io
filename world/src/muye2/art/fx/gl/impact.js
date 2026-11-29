@@ -72,7 +72,7 @@ void main(){
 }`);
   // ---- after the figures, ONE pass for all: the wave that throws them back, dust, the column of light, bloom, the flash
   const OVER = post.program(post.LIB + `
-uniform sampler2D T0; uniform vec2 at[${N}]; uniform float k[${N}], power[${N}], seed[${N}], column[${N}]; uniform vec3 light[${N}]; uniform float zc, n, flash, tier;
+uniform sampler2D T0; uniform vec2 at[${N}]; uniform float k[${N}], power[${N}], seed[${N}], column[${N}]; uniform vec3 light[${N}]; uniform float zc, n, flash, tier, amt;
 void main(){
   vec2 p = sp(), P = p / uDpr; float z = zc; vec2 off = vec2(0.0);
   for (int i = 0; i < ${N}; i++){ if (float(i) >= n) break; float t = k[i]; if (t > 1.6) continue;
@@ -83,19 +83,21 @@ void main(){
   for (int i = 0; i < ${N}; i++){ if (float(i) >= n) break; float t = k[i]; vec2 A = at[i] / uDpr; float pw = power[i];
     vec2 dq = vec2(P.x - A.x, (P.y - A.y + t * 60.0 * z)) / z; float dl = length(dq * vec2(1.0, 1.4));
     if (tier > 0.5 && dl < 340.0 * pw && t < 3.0) { float dust = smoothstep(0.48, 0.72, fbm3(dq * 0.012 + vec2(seed[i], -t * 0.5))) * smoothstep(320.0 * pw, 60.0, dl) * smoothstep(0.02, 0.12, t) * exp(-t * 1.1);
-      c = mix(c, vec3(0.94, 0.9, 0.82), clamp(dust * 0.8, 0.0, 0.85)); }
+      c = mix(c, vec3(0.94, 0.9, 0.82), clamp(dust * 0.8 * amt, 0.0, 0.85)); }
     float colW = (26.0 + 30.0 * pw) * z, cx = abs(P.x - A.x + (P.y - A.y) * 0.08), cl = column[i];
     float col = cl * smoothstep(colW * 2.6, 0.0, cx) * smoothstep(A.y + 20.0 * z, A.y - 30.0 * z, P.y) * (0.75 + 0.25 * vn(vec2(P.y * 0.03, t * 30.0)));
     float core = cl * smoothstep(colW * 0.45, 0.0, cx) * smoothstep(A.y + 10.0 * z, A.y - 20.0 * z, P.y);
     float bloom = smoothstep(260.0 * pw, 0.0, length(vec2(P.x - A.x, (P.y - A.y) / 0.7)) / z) * exp(-t * 3.0) * smoothstep(0.0, 0.03, t);
     // light as the painter shows it (the design board: matte mineral gold, never metal shine): pigment and bright paper
-    c = mix(c, light[i] * 0.69, clamp(col * 0.55 + bloom * 0.22, 0.0, 0.7));                         // a wash of matte pigment, not light
+    c = mix(c, light[i] * 0.69, clamp(col * 0.55 + bloom * 0.22 * amt, 0.0, 0.7));                         // a wash of matte pigment, not light
     c = mix(c, PAPER * 1.03, core * 0.9); }                                                            // its core: paper left bright
   c = mix(c, vec3(1.0, 0.96, 0.86), flash);
+  // amt (the duel's duck): only the wash that tints the ground round each hit (its bloom and dust) gives way in a duel; the hit
+  // itself (the wave, its column and bright core, the flash) lands at full strength (the lead: earned power must look earned)
   o = vec4(c, 1.0);
 }`);
   const OVER_LITE = post.program(post.LIB + `
-uniform vec2 at[${N}]; uniform float k[${N}], power[${N}], column[${N}]; uniform vec3 light[${N}]; uniform float zc, n, flash;
+uniform vec2 at[${N}]; uniform float k[${N}], power[${N}], column[${N}]; uniform vec3 light[${N}]; uniform float zc, n, flash, amt;
 void main(){
   vec2 P = sp() / uDpr; float z = zc; vec3 col3 = vec3(0.0); float a = 0.0;
   for (int i = 0; i < ${N}; i++){ if (float(i) >= n) break; float t = k[i]; vec2 A = at[i] / uDpr; float pw = power[i];
@@ -103,7 +105,7 @@ void main(){
     float col = cl * smoothstep(colW * 2.6, 0.0, cx) * smoothstep(A.y + 20.0 * z, A.y - 30.0 * z, P.y);
     float core = cl * smoothstep(colW * 0.45, 0.0, cx) * smoothstep(A.y + 10.0 * z, A.y - 20.0 * z, P.y);
     float bloom = smoothstep(260.0 * pw, 0.0, length(vec2(P.x - A.x, (P.y - A.y) / 0.7)) / z) * exp(-t * 3.0) * smoothstep(0.0, 0.03, t);
-    float m = clamp(col * 0.55 + bloom * 0.22, 0.0, 0.7); vec3 c = mix(light[i] * 0.69, PAPER * 1.03, core);
+    float m = clamp(col * 0.55 + bloom * 0.22 * amt, 0.0, 0.7); vec3 c = mix(light[i] * 0.69, PAPER * 1.03, core);
     m = max(m, core * 0.95); col3 = col3 * (1.0 - m) + c * m; a = a + m * (1.0 - a); }
   float f = flash; col3 = col3 * (1.0 - f) + vec3(1.0, 0.96, 0.86) * f; a = a + f * (1.0 - a);
   o = vec4(col3, a);
@@ -126,7 +128,8 @@ void main(){
   const A = new Float32Array(N * 2), K = new Float32Array(N), PW = new Float32Array(N), SD = new Float32Array(N), CL = new Float32Array(N), LT = new Float32Array(N * 3);
   function arrays(V) { let fl = 0; live.forEach((b, i) => { A[i * 2] = V.sx(b.x); A[i * 2 + 1] = V.sy(b.y); K[i] = b.t; PW[i] = b.power; SD[i] = b.seed; LT.set(b.light, i * 3);
     CL[i] = b.t < b.column ? Math.min(1, b.t / 0.03) * (1 - b.t / b.column) ** 0.5 : 0; fl = Math.max(fl, b.flash * Math.max(0, 1 - b.t / 0.09) * Math.min(1, b.t / 0.01 + 0.3)); }); return fl; }
-  const setArr = (V, fl) => (u) => { gl.uniform2fv(u.at, A); gl.uniform1fv(u.k, K); gl.uniform1fv(u.power, PW); gl.uniform1fv(u.seed, SD); if (u.column) gl.uniform1fv(u.column, CL); gl.uniform3fv(u.light, LT); gl.uniform1f(u.zc, V.z / V.dpr); gl.uniform1f(u.n, live.length); if (u.flash) gl.uniform1f(u.flash, fl); if (u.tier) gl.uniform1f(u.tier, Q.tier); };
+  // (?fxoff=overduck: no duck on the hits' wash, to compare)
+  const setArr = (V, fl) => (u) => { gl.uniform2fv(u.at, A); gl.uniform1fv(u.k, K); gl.uniform1fv(u.power, PW); gl.uniform1fv(u.seed, SD); if (u.column) gl.uniform1fv(u.column, CL); gl.uniform3fv(u.light, LT); gl.uniform1f(u.zc, V.z / V.dpr); gl.uniform1f(u.n, live.length); if (u.flash) gl.uniform1f(u.flash, fl); if (u.tier) gl.uniform1f(u.tier, Q.tier); if (u.amt) gl.uniform1f(u.amt, (api.off && api.off.has('overduck')) ? 1 : api.amt ?? 1); };
   function drawGround(V, dt) {
     for (let i = 0; i < live.length; i++) { const b = live[i]; b.t += dt; if (b.t > b.life) { free.push(b.F); live.splice(i--, 1); continue; } }
     if (!live.length) return;
@@ -144,6 +147,6 @@ void main(){
       else post.pass(OVER_LITE, null, [], setArr(V, fl), 'over'); }
     if (!off.has('debris')) debris.draw(V, dt);
   }
-  const api = { hit, drawGround, drawOver, get live() { return live.length + debris.live; }, reset() { while (live.length) free.push(live.pop().F); debris.reset(); }, LIGHT, off: null };
+  const api = { hit, drawGround, drawOver, get live() { return live.length + debris.live; }, reset() { while (live.length) free.push(live.pop().F); debris.reset(); }, LIGHT, off: null, amt: 1 };
   return api;
 }

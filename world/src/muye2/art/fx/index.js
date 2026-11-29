@@ -1028,5 +1028,7 @@ export async function loadFx({ ky = 0.62, horizon = 0.52 } = {}) {
   return { onEvent, drawGround, drawOver, setTime, reset, kick, setWeather, hold, useFigures, get gl() { return !!glfx; }, shotKinds: SHOT_KINDS, get ready() { return !!(IMG[0] && IMG[1]); },
     /** shadersReady(): resolves once the WebGL effects exist and every shader of theirs is compiled and linked and their start-up sheets uploaded (made on the first
      *  frame drawn, compiled on the driver's threads); at once without WebGL. For art.warmed, so a staged clock starts after it. */
-    shadersReady };
+    shadersReady,
+    /** setUnroll(u): scenes' unrolling edge each frame (art/index.js, from ground.arenaState().unroll): {u, x device px, dir, h0, h1} or null */
+    setUnroll: (u) => { if (glfx && glfx.setUnroll) glfx.setUnroll(u); } };
 }

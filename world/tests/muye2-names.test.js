@@ -102,8 +102,13 @@ test('?boss= reads every name and each staged boss reaches his fight within 10 s
   for (const [q, boss] of [['boss=wenzhong', 'wenzhong'], ['boss=闻仲', 'wenzhong'], ['boss=1', 'wenzhong'], ['boss=KongXuan', 'kongxuan'], ['boss=孔宣', 'kongxuan'], ['boss=2', 'kongxuan'], ['boss=袁洪', 'yuanhong'], ['boss=3', 'yuanhong'], ['boss=zhouwang', 'zhouwang'], ['boss=纣王', 'zhouwang'], ['boss=4', 'zhouwang']])
     assert.equal(read(q).boss, boss, q);
   assert.equal(read('x=1'), null); assert.equal(read('boss=nobody'), null); assert.equal(read('boss=5'), null);
-  assert.deepEqual(read('boss=1'), {boss: 'wenzhong', build: 'run', god: false});
-  assert.deepEqual(read('boss=2&build=top&god=1'), {boss: 'kongxuan', build: 'top', god: true});
+  assert.deepEqual(read('boss=1'), {boss: 'wenzhong', build: 'run', god: false, duel: false, form: null, lead: null});
+  assert.deepEqual(read('boss=2&build=top&god=1'), {boss: 'kongxuan', build: 'top', god: true, duel: false, form: null, lead: null});
+  { const {stageOpts} = await import('../src/muye2/ui/testrun.js');
+    assert.equal(stageOpts(read('boss=2')), undefined);
+    assert.deepEqual(stageOpts(read('boss=kongxuan&build=top&form=base&lead=15')), {form: 'base', lead: 15});
+    assert.deepEqual(stageOpts(read('boss=3&duel=1&lead=999')), {duel: true, lead: 120}); assert.equal(read('boss=3&lead=x').lead, null); assert.equal(read('boss=3&form=odd').form, null); }
+  assert.equal(read('boss=yuanhong&duel=1').duel, true); assert.equal(read('boss=3&duel=0').duel, false);
   assert.equal(read('boss=3&build=odd').build, 'run');
   assert.ok(typeof sim.stageBoss === 'function', 'the rules stage the fight');
   const FIGHT = {wenzhong: e => e.type === 'duelBegin', kongxuan: e => e.type === 'duelBegin', yuanhong: e => e.type === 'meishan', zhouwang: e => e.type === 'sortie'};

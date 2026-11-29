@@ -224,7 +224,15 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
   const pool = [], order = []; let used = 0;
   const put = (y, type, ref, x) => { let e = pool[used]; if (!e) e = pool[used] = { y: 0, type: 0, ref: null, x: 0, yy: 0 }; used++; e.y = y; e.type = type; e.ref = ref; e.x = x; order.push(e); return e; };
   const byY = (a, b) => a.y - b.y;
-  const P_PROP = 0, P_PICK = 1, P_FOE = 2, P_ALLY = 3, P_HERO = 4, P_SHOT = 5, P_BEAST = 6;
+  const P_PROP = 0, P_PICK = 1, P_FOE = 2, P_ALLY = 3, P_HERO = 4, P_SHOT = 5, P_BEAST = 6, P_APE = 7;
+  // 袁洪's shadow apes (apeShadows: the rules' warn who 'ape', at fromX/fromY on the arena's edge, its lane aimed through the hero; the
+  // lead, 11-29): each stands where its warning says, rises out of the ink, gathers through its warning, lunges as its lane lands and
+  // sinks back into the ink (figures.js apePose); the pair's second (order 2) is posed differently. { x, y, face, life, at, v, id }
+  const apes = []; let apeN = 0;
+  function drawApe(ctx, a) { const t = now - a.at; if (!live || !live.has('shang:yuanhong-ape') || t < 0) return;
+    const al = Math.min(1, t / 0.25) * (1 - clamp((t - a.life - 0.35) / 0.4));
+    if (al <= 0) return; const u = { id: a.id, kind: 'yuanhong-ape', state: 'idle', stateT: 1, facing: a.face }, o = { ape: { t, life: a.life, v: a.v } };
+    live.drawUnit(ctx, 'shang:yuanhong-ape', u, sx(a.x), sy(a.y), z * 1.5, now, a.x, a.y, al, true, a.face, o); }
   const levels = {}, firstTier = {}, RANK = ['1', '1', '2', '3', '4', '5'];
   // The sheet for a unit, by the figures' own rule (puppets `keyOf`): a soldier by his kind and HIS rank, a general by
   // his id, plain or in his true form, a foe by its kind. Only when the figures have no such key does a stand-in show.
@@ -365,10 +373,11 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
     warmed: (game) => { const cg = game && game.campaign, st = CAMPAIGN && CAMPAIGN.stretches; if (!cg || !ground.warmed) return Promise.resolve(true); const si = Math.min((st ? st.length : 1) - 1, cg.stretch ?? cg.scene ?? 0), big = st && st[si] && st[si].big;
       return Promise.all([ground.warmed(big ? big.kind : 'wenzhong', SCENE_OF[cg.scene] || 'xiqi'), figsReady(game), fx && fx.shadersReady ? fx.shadersReady() : true]); },   // and the figures (figsReady) and the effects' shaders (render-spike)
     paperAt: (k) => ground.paperAt(k),
-    reset() { heroPhase = 0; heroAt = null; castAt = -9; warns.clear(); lastGame = null; hitT = 9; lastFlash = 0; if (fx && fx.reset) fx.reset(); },
+    reset() { apes.length = 0; heroPhase = 0; heroAt = null; castAt = -9; warns.clear(); lastGame = null; hitT = 9; lastFlash = 0; if (fx && fx.reset) fx.reset(); },
     /** The page calls this ahead of a named foe's arrival (cp.next): his key figure's parts are uploaded a few a frame before he comes. kind: a foe kind ('wenzhong') or a key ('shang:wenzhong'). */
     warm(kind) { const k = String(kind).includes(':') ? String(kind) : 'shang:' + kind; if (live && live.has(k)) warmKeys.add(k); },
-    onEvent(e, game) { if (ground.setArena) { if (e.type === 'arena') ground.setArena({ x: e.x, y: e.y, r: e.r, phase: e.phase || 0, kind: e.kind || String(e.scene || '').split(':')[0] }); else if (e.type === 'duelPhase') ground.arenaBeat(e.hold); else if (e.type === 'duelEnd') ground.setArena(null); }   /* the duel's arena (ground/ground.js; rules: duel-events.md) */ if (e.type === 'cast' && e.weapon) { castAt = now; castReach = e.length || e.radius || 0; castHeavy = !!e.heavy; } if (e.type === 'warn' && e.id != null) warns.set(e.id, { shape: e.shape, time: e.time, kind: e.kind }); if (fx && fx.onEvent) fx.onEvent(e, game); },   // the hero's weapon struck: his arm's beat keys off it
+    onEvent(e, game) { if (e.type === 'warn' && e.kind === 'apeShadows' && e.who === 'ape') apes.push({ x: e.fromX ?? e.x, y: e.fromY ?? e.y, face: Math.cos(e.dir || 0) >= 0 ? 1 : -1, life: e.time || 1.1, at: now, v: (e.order || 0) === 2 ? 1 : 0, id: 950000 + apeN++ });
+      if (ground.setArena) { if (e.type === 'arena') ground.setArena({ x: e.x, y: e.y, r: e.r, phase: e.phase || 0, kind: e.kind || String(e.scene || '').split(':')[0] }); else if (e.type === 'duelPhase') ground.arenaBeat(e.hold); else if (e.type === 'duelEnd') ground.setArena(null); }   /* the duel's arena (ground/ground.js; rules: duel-events.md) */ if (e.type === 'cast' && e.weapon) { castAt = now; castReach = e.length || e.radius || 0; castHeavy = !!e.heavy; } if (e.type === 'warn' && e.id != null) warns.set(e.id, { shape: e.shape, time: e.time, kind: e.kind }); if (fx && fx.onEvent) fx.onEvent(e, game); },   // the hero's weapon struck: his arm's beat keys off it
     /** the effects' camera kick for a heavy blow, [dx, dy] in CSS px; [0, 0] when idle or without art/fx */
     kick: () => (fx && fx.kick ? fx.kick() : NO_KICK),
     /** seconds the page should hold the rules still now (a held frame on a great blow), 0 if none */
@@ -439,6 +448,7 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
       // the hero's own beast (spoil `marten`, 魔礼寿's 花狐貂 taken): a body the rules move (sim/spoils.js: x, y, px, py, dir, state, stateT)
       const beast = game.build && game.build.spoils && game.build.spoils.find((x) => x.id === 'marten');
       if (beast && beast.x != null && beast.x > x0 && beast.x < x1 && beast.y > y0 && beast.y < y1) put(beast.y, P_BEAST, beast, 0);
+      for (let i = apes.length - 1; i >= 0; i--) { if (now - apes[i].at > apes[i].life + 0.8) apes.splice(i, 1); else put(apes[i].y, P_APE, apes[i], 0); }
       put(h.y + HERO_FRONT, P_HERO, h, 0);                                                    // rule 1: what touches him from the front does not cover him
       order.sort(byY);
       for (const e of (game.build && game.build.troops) || []) levels[e.id] = e.level || 1;
@@ -473,6 +483,7 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
           const face = faceOf(u, dt); if (PUP[key] && PUP[key].liveBanner) liveBanner(ctx, PUP[key], S, f, u, sx(x), sy(y), face, a, dt);
           sprite(ctx, S, f, sx(x), sy(y), face, a, u.flash); }
         else if (e.type === P_BEAST) drawBeast(ctx, u, alpha, dt);
+        else if (e.type === P_APE) drawApe(ctx, u);
         else if (e.type === P_PROP) { const big = u.r >= 100, front = u.y > hy && (ground.hides ? ground.hides(u, hx, hy) : u.y - hy < (big ? 640 : 300) && Math.abs(u.x - hx) < (big ? u.r * 1.5 : 95)); ctx.globalAlpha = front ? (big ? 0.42 : 0.32) : 1;      /* a landmark the hero is behind goes thin too */ ground.prop(ctx, u, sx(u.x), sy(u.y), z); }     // rule 5
         else if (e.type === P_PICK) { const x = u.px + (u.x - u.px) * alpha, y = u.py + (u.y - u.py) * alpha; ground.mark(ctx, u.kind === 'spirit' ? 'spirit' + (u.size || 0) : u.kind, sx(x), sy(y) - (u.kind === 'spirit' ? (1.5 + 1.5 * Math.sin(now * 3.1 + u.id)) * z : 0), z); }
         else if (e.type === P_HERO && heroUnder(game)) { /* under the earth with 张奎's 地行术: nothing of him shows; art/fx draws the mound */ }
@@ -507,6 +518,7 @@ export async function loadArt({ onProgress = () => {}, puppets, fx: wantFx = tru
     },
 
     drawOver(ctx, cam, dt = 0) { view(cam);
+      if (fx && fx.setUnroll && ground.arenaState) { const st = ground.arenaState(); fx.setUnroll(st && st.unroll ? st.unroll : null); }   /* the scroll's unrolling edge (袁洪's 山河社稷图) to the effects each frame: the roller is drawn where the ground's edge is */
       if (fx && fx.gl && ground.weatherState) { const w = ground.weatherState(); ground.ownFall = true; fx.setWeather(w.fall || null, w.amount ?? 1, w.wind || 0); }      // on WebGL2 the effects draw what falls; on Canvas 2D the ground's sheets do
       if (ground.drawOver) ground.drawOver(ctx, V); if (fx && fx.drawOver) { fx.drawOver(ctx, cam, dt, lastGame); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; } },
   };

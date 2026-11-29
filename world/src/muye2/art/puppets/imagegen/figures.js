@@ -38,7 +38,7 @@ export const KEY_FIGURES = {
   'zhou:leizhenzi': { file: 'leizhenzi', height: 84, side: 'zhou', foot: true, hover: 19, shadow: [17, 4, 0.25], attack: { up: [-70, 20], hit: [44, 60], fol: [28, 44] } },
   'zhou:tuxingsun': { file: 'tuxingsun', height: 71, side: 'zhou', foot: true, shadow: [19, 5, 0.3], attack: { up: [-40, -30], hit: [30, 40], fol: [20, 30] } },
   'zhou:dengchanyu': { file: 'dengchanyu', height: 112, side: 'zhou', shadow: [30, 6, 0.4], attack: { up: [-70, -10], hit: [22, 10], fol: [12, 6] } },
-  'zhou:yangjian': { file: 'yangjian', height: 93, side: 'zhou', foot: true, shadow: [30, 5, 0.35], level: ['hound'], roll: { hound: [1.2, 0] }, limits: { head: [-3, 3], arm: [-6, 8], cloak: [-3, 4] }, attack: { up: [-6, 0], hit: [8, 0], fol: [4, 0] } },
+  'zhou:yangjian': { file: 'yangjian', height: 103, side: 'zhou', foot: true, legs: true, freeArm: true, capeMax: 9, shadow: [30, 5, 0.35], level: ['hound'], roll: { hound: [1.2, 0] }, limits: { head: [-3, 3], arm: [-6, 8], cloak: [-3, 4] }, attack: { up: [-6, 0], hit: [8, 0], fol: [4, 0] } },
   'zhou:huangfeihu': { file: 'huangfeihu', height: 112, side: 'zhou', shadow: [32, 6, 0.4], attack: { up: [-40, 55], hit: [30, 85], fol: [22, 80] } },
   'zhou:zhenglun': { file: 'zhenglun', height: 112, side: 'zhou', shadow: [32, 6, 0.4], attack: { up: [-70, 10], hit: [36, 50], fol: [22, 36] } },
   'zhou:longji': { file: 'longji', height: 112, side: 'zhou', shadow: [28, 5, 0.3], attack: { up: [-50, -20], hit: [24, 10], fol: [14, 6] } },
@@ -57,7 +57,10 @@ export const KEY_FIGURES = {
   'shang:kongxuan-peacock': { file: 'kongxuan-peacock', height: 143, grow: 1.4, duel: 2.1, side: 'shang', foot: true, bird: true, shadow: [44, 8, 0.4],
     fan: { ids: ['feather1', 'feather2', 'feather3', 'feather4', 'feather5', 'feather6', 'feather7', 'feather8'], spread: [54, 42, 27, 11, -2, -15, -28, -36], paint: [-116, -123, -126, -129, -134, -140, -145, -156], twin: true },
     attack: { up: [0, 0], hit: [0, 0], fol: [0, 0] } },
-  'shang:yuanhong': { file: 'yuanhong', height: 143, side: 'shang', shadow: [37, 7, 0.42], forms: { stone: 'shang:yuanhong-stone' }, attack: { up: [-40, -20], hit: [30, 20], fol: [18, 12] } },
+  'shang:yuanhong': { file: 'yuanhong', height: 143, duel: 1.5, riderLive: true, end: 'bound', side: 'shang', shadow: [37, 7, 0.42], forms: { stone: 'shang:yuanhong-stone' }, attack: { up: [-40, -20], hit: [30, 20], fol: [18, 12] } },
+  // 袁洪's shadow apes (apeShadows, the rules' warn who 'ape'): ink shadows of him, cut from one painted ape (rigs/yuanhong-ape.json by
+  // yh_ape.py); art/index.js stands two at the arena's edge, each on its own warning, and poses them by o.ape (apePose)
+  'shang:yuanhong-ape': { file: 'yuanhong-ape', height: 104, side: 'shang', foot: true, ape: true, shadow: [22, 4, 0.22] },
   'shang:yuanhong-stone': { file: 'yuanhong-stone', height: 124, side: 'shang', foot: true, still: true, shadow: [25, 5, 0.4] },
   'shang:wulong': { file: 'wulong', height: 93, side: 'shang', foot: true, shadow: [18, 4, 0.4], attack: { up: [-70, 10], hit: [40, 50], fol: [26, 36] } },
   'shang:changhao': { file: 'changhao', height: 93, side: 'shang', foot: true, shadow: [17, 4, 0.4], attack: { up: [-35, 62], hit: [38, 88], fol: [26, 84] } },
@@ -235,6 +238,8 @@ export async function loadKeyFigures(keys = Object.keys(KEY_FIGURES), { base = B
   const TAU = Math.PI * 2, frac = (v) => v - Math.floor(v);
   const seen = new Map();
   const lastSt = new Map(), strikes = new Map();
+  const windAt = new Map(), stoneAt = new Map();   // 袁洪's wind ([out|back, since]) and stone (since) by unit id
+  const gaitAt = new Map();   // unit id -> { d: ground covered (px), x, y } (legs figures)
   const formAt = new Map();   // unit id -> the time his true form was first seen (drawUnit's crossfade)
   const lastPos = new Map();   // unit id -> [x, y, time, smoothed speed]   // unit id -> [state, time it left a wind-up]: a named foe's pattern ends its wind-up with no 'attack' state, so the blow is played here   // unit id -> 'under' while it is under the earth, then the time it came up
   const queue = Object.values(figs).flatMap((f) => [...f.mount.parts, ...f.rider.parts].map((p) => p.cv));
@@ -293,9 +298,14 @@ export async function loadKeyFigures(keys = Object.keys(KEY_FIGURES), { base = B
     },
     /** For the art module: shadow and figure of a unit at screen (X, Y), scale z (the camera's zoom times the pixel ratio). */
     drawUnit(ctx, key, u, X, Y, z, now, x, y, alpha = 1, shadow = true, face = null, o = {}) {   // face: the eased facing (-1..1, art/index.js faceOf)
-      if (u.state === 'gone' || u.state === 'under') { if (u.state === 'under') seen.set(u.id, 'under'); return null; }   // on the wind, under the earth: the effects draw that
       const F0 = figs[key].F;
-      if (F0.forms && F0.forms.stone && u.guardT > 0 && figs[F0.forms.stone]) key = F0.forms.stone;                   // 袁洪 turned to a stone by the road
+      // 袁洪 on the wind (KEY_FIGURES end 'bound', his clearWind: the rules' state 'gone'): his figure lifts and thins away over 0.3 s inside
+      // render-spike's gusts, and when he is back it thickens in over 0.3 s on their closing swirl
+      if (F0.riderLive && !o.windOut) { if (u.state === 'gone') { if (!windAt.has(u.id) || windAt.get(u.id)[0] !== 'out') windAt.set(u.id, ['out', now]); const t = now - windAt.get(u.id)[1];
+          if (t >= 0.3) return null; return this.drawUnit(ctx, key, { ...u, state: 'idle', stateT: 1 }, X, Y - 30 * z * easeS(t / 0.3), z, now, x, y, alpha * (1 - easeS(t / 0.3)), false, face, { ...o, windOut: true }); }
+        const w0 = windAt.get(u.id); if (w0 && w0[0] === 'out') windAt.set(u.id, ['back', now]); const w1 = windAt.get(u.id); if (w1 && w1[0] === 'back') { const t = now - w1[1]; if (t < 0.3) alpha *= easeS(t / 0.3); else windAt.delete(u.id); } }
+      if (u.state === 'gone' || u.state === 'under') { if (u.state === 'under') seen.set(u.id, 'under'); return null; }   // on the wind, under the earth: the effects draw that
+      let stoneT = -1; if (F0.forms && F0.forms.stone && u.guardT > 0 && figs[F0.forms.stone]) { key = F0.forms.stone; if (!stoneAt.has(u.id)) stoneAt.set(u.id, now); stoneT = now - stoneAt.get(u.id); } else stoneAt.delete(u.id);   // 袁洪 turned to a stone by the road
       // 孔宣's true form (u.form 'peacock' from the rules' transform, sim/campaign.js): timed from the first frame that shows it, under
       // render-spike's sweep: the rider fades out over 0.2-0.35 s, the peacock fades in over 0.35-0.55 s and unfurls (o.formT)
       if (F0.forms && F0.forms.peacock && figs[F0.forms.peacock]) {
@@ -311,17 +321,30 @@ export async function loadKeyFigures(keys = Object.keys(KEY_FIGURES), { base = B
         const L2 = lastSt.get(u.id); if (L2[1] != null && now - L2[1] < 0.6 && u.state !== 'windup') u = { ...u, state: 'attack', stateT: now - L2[1] }; }
       if (!o.rising) { const L = lastPos.get(u.id), dt = L ? now - L[2] : 0;   // his speed on the ground, smoothed over ~0.15 s
         if (!L) lastPos.set(u.id, [x, y, now, 0]); else if (dt > 0.001) { const v = Math.hypot(x - L[0], y - L[1]) / dt, k = Math.min(1, dt / 0.15); L[3] += (v - L[3]) * k; L[0] = x; L[1] = y; L[2] = now; }
-        o = { ...o, v: (lastPos.get(u.id) || [0, 0, 0, 0])[3] }; }
+        o = { ...o, v: (lastPos.get(u.id) || [0, 0, 0, 0])[3] };
+        // a figure with planted feet (KEY_FIGURES legs): the ground he has covered, so his step is keyed to it (a jump of the rules is not a step)
+        if (figs[key].F.legs) { const G0 = gaitAt.get(u.id) || { d: 0, x, y, t: now, v: 0, acc: 0, c: 0, cv: 0 }, dd = Math.hypot(x - G0.x, y - G0.y), dt = Math.min(0.1, Math.max(0, now - G0.t));
+          G0.d += dd < 40 ? dd : 0; G0.x = x; G0.y = y; G0.t = now;
+          // the gait's phase, accumulated at each moment's own step (a step that grows with speed must not jump the feet)
+          { const LG = legGeom(figs[key]); if (LG && dd < 40) G0.ph = (G0.ph || 0) + dd / (2 * legStep(LG, o.v || 0).S * figs[key].scale); }
+          // his acceleration (smoothed) and the cloth's spring: cape, plume and tassel are blown back with speed, swing on a start or a stop, and settle
+          if (dt > 0) { const v1 = o.v || 0, a1 = (v1 - G0.v) / dt; G0.acc += (a1 - G0.acc) * Math.min(1, dt / 0.12); G0.v = v1;
+            const tgt = 16 * Math.min(1, v1 / 260) - 0.025 * G0.acc; G0.cv += (90 * (tgt - G0.c) - 11 * G0.cv) * dt; G0.c += G0.cv * dt; }
+          gaitAt.set(u.id, G0); o = { ...o, gait: G0.d, ph: G0.ph, acc: G0.acc, cloth: G0.c }; } }
       // a true form's strike: the time of his last cast and the period between casts (strikes: id -> [cast, period]), so the
       // blow travels on past the rules' 0.3 s attack state and he gathers a little before the next one is due
-      if ((figs[key].F.glide || figs[key].F.travel) && !o.rising) { const r = strikes.get(u.id), st0 = now - (u.stateT || 0);
+      if ((figs[key].F.glide || figs[key].F.travel || figs[key].F.legs) && !o.rising) { const r = strikes.get(u.id), st0 = now - (u.stateT || 0);
         if (u.state === 'attack' && (!r || st0 - r[0] > 0.35)) strikes.set(u.id, [st0, r ? Math.min(2, Math.max(0.4, st0 - r[0])) : 0]);
         const r2 = strikes.get(u.id); if (r2) { let sk = now - r2[0]; const d = sk - r2[1];
           if (sk >= 0.7 && r2[1] && d > -0.22 && d < 0.35) { const f = d < 0 ? 0.6 * (d + 0.22) / 0.22 : d < 0.15 ? 0.6 : 0.6 * Math.max(0, 1 - (d - 0.15) / 0.2); sk = -0.22 + 0.25 * f; }
           o = { ...o, strike: sk }; } }
-      const fig = figs[key], P = unitPose(fig, u, now, x, y, o), st = u.state === 'dead' && o.fallen == null ? 'fall' : '', sh = shadow && fig.F.shadow, flip = legible(face ?? (u.facing < 0 ? -1 : 1));
+      const fig = figs[key]; let P = fig.F.legs ? legsPose(fig, unitPose(fig, u, now, x, y, o), u, now, o) : fig.F.riderLive ? riderPose(fig, unitPose(fig, u, now, x, y, o.fallen != null && fig.F.end ? { ...o, fallen: null } : o), u, now, x, y, o) : unitPose(fig, u, now, x, y, o), st = u.state === 'dead' && o.fallen == null ? 'fall' : '', sh = shadow && fig.F.shadow, flip = legible(face ?? (u.facing < 0 ? -1 : 1));
       if (sh && st !== 'fall') { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(30,26,22,${sh[2]})`); g.addColorStop(0.6, `rgba(30,26,22,${sh[2] * 0.6})`); g.addColorStop(1, 'rgba(30,26,22,0)');
         ctx.setTransform(sh[0] * z, 0, 0, sh[1] * z, X, Y + z); ctx.globalAlpha = alpha; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, TAU); ctx.fill(); }
+      if (fig.F.end === 'bound' && o.fallen != null) alpha *= 1 - easeS((o.fallen - BOUND_FLASH - 0.02) / 0.08);   // into the ink, over the frames of the flash (gone by 2.03 s)
+      // his stone comes down the last of its fall inside render-spike's burst and lands with weight: dropped, squashed on the ground, settled
+      if (stoneT >= 0 && stoneT < 0.6) { const fallK = 1 - easeS(Math.min(1, stoneT / 0.18)), land = stoneT > 0.18 ? Math.sin(Math.PI * Math.min(1, (stoneT - 0.18) / 0.32)) * (1 - (stoneT - 0.18) / 0.42) : 0;
+        P = { ...P, rider: { ...P.rider, $bob: -0.22 * fallK * fig.F.height / fig.scale, $sq: { torso: [1 + 0.07 * land, 1 - 0.1 * land] } } }; }
       const box = drawFigure(ctx, fig, o.eye && fig.eye ? { ...P, rider: { ...P.rider, $eye: 1 } } : P, X, Y, fig.scale * z, flip, alpha); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; return box;
     },
     /** a named point of the figure (the atlas json's anchors: 'eye', 'head') as it was in this figure's last draw, in the context's px; null if none */
@@ -435,6 +458,184 @@ function godStrike(F, base, s, foot) {
 // raise them both for the beat (wingBeat); the blow that follows is the same shape's release. stun: he staggers. o.formT: seconds
 // since he showed (the fan unfurls). o.fallen: seconds into his duel fall, 准提's taking: he is held, head bowed, the fan folded,
 // then rises with the column from 1.8 s (render-spike's taking: branch 0-0.8, cords 0.6-1.8, column 1.8-3.0).
+// ---- planted feet (KEY_FIGURES legs: parts thighN/shinN/footN and thighF/shinF/footF, the user 11-29: generals read as stickers sliding):
+// each leg is solved from where its foot must be. A stance foot stays where it landed while he moves over it (its ankle runs back at his
+// own ground speed, from o.gait, the distance he has covered); the swing foot lifts and comes through; the hips rise at mid-stance. The
+// step is set from his leg length (longer as he runs), so feet do not slide. At rest the legs keep the painted stance; between, a blend by
+// speed. His blow (o.strike, the clock drawUnit keeps from his casts): gather (weight back, arm drawn up), the thrust with a lunge that his
+// back foot holds against, follow-through, recovery. Angles: parts' turns from the painting, degrees, + clockwise facing right.
+const D2R_ = Math.PI / 180;
+function legGeom(fig) {
+  if (fig._legs !== undefined) return fig._legs; const B = fig.rider.byId;
+  if (!['N', 'F'].every((s) => B['thigh' + s] && B['shin' + s] && B['foot' + s])) return (fig._legs = null);
+  const one = (s) => { const d1 = B['shin' + s].at, d2 = B['foot' + s].at, sole = (fig.rider.feet.find((f) => f.id === 'foot' + s) || { pt: [0, 0] }).pt;
+    return { sole, hip: B['thigh' + s].at, L1: Math.hypot(d1[0], d1[1]), L2: Math.hypot(d2[0], d2[1]), a1: Math.atan2(d1[1], d1[0]), a2: Math.atan2(d2[1], d2[0]), ankle0: [d1[0] + d2[0], d1[1] + d2[1]] }; };
+  const N = one('N'), F = one('F');
+  for (const Lg of [N, F]) Lg.off = solveLeg({ ...Lg, off: [0, 0] }, Lg.ankle0[0], Lg.ankle0[1]);   // the painted knee as the zero of the solution
+  // one ground for both feet (the hips sit at different heights in the painting), as low as both legs reach
+  fig.cycleAt = (v) => 2 * legStep(fig._legs, v).S * fig.scale;   // one cycle (two steps) in game px at speed v, for the review tools
+  return (fig._legs = { N, F, L: (N.L1 + N.L2 + F.L1 + F.L2) / 2, yG: Math.min(N.hip[1] + (N.L1 + N.L2) * 0.93 + N.sole[1], F.hip[1] + (F.L1 + F.L2) * 0.93 + F.sole[1]) });   // yG: the soles' ground (each foot's sole sits its own depth below its ankle)
+}
+function solveLeg(G, tx, ty) {   // the ankle at (tx, ty) from the hip (torso frame): [thigh, shin] turns from the painting, degrees; the knee bends forward
+  let D = Math.hypot(tx, ty); const mx = (G.L1 + G.L2) * 0.995; if (D > mx) { tx *= mx / D; ty *= mx / D; D = mx; }
+  const aT = Math.atan2(ty, tx), al = Math.acos(Math.max(-1, Math.min(1, (G.L1 * G.L1 + D * D - G.L2 * G.L2) / (2 * G.L1 * D))));
+  const t1 = aT - al, t2 = Math.atan2(ty - G.L1 * Math.sin(t1), tx - G.L1 * Math.cos(t1)), th = (t1 - G.a1) / D2R_;
+  const off = G.off || [0, 0]; return [th - off[0], (t2 - G.a2) / D2R_ - th - off[1]];
+}
+// ---- 袁洪's shadow ape (KEY_FIGURES ape): o.ape = { t: seconds since its warning, life: the warning's time (its lane lands then), v: 0 or 1,
+// the pair's two }. It rises out of the ink and gathers back on its haunches through the warning, trembling; as its lane lands it lunges
+// along it (a drive off the back leg, the leading arm thrust, the other flung back, the tail lashing), then sinks back into the ink
+// (art/index.js fades it). The second of the pair (v 1) leads with the other arm, lashes its tail the other way and trembles a
+// half-cycle out of step, so the two are not one stamp twice. As cut (it faces right): + turns clockwise.
+function apePose(fig, A, now) {
+  const t = A.t, L = A.life, v = A.v ? 1 : 0, sgn = v ? -1 : 1, tr = Math.sin(now * 23 + v * Math.PI) * (t < L ? 1 : 0), gk = easeS(Math.min(1, t / Math.max(0.2, L * 0.7)));
+  const lunge = t < L ? 0 : t < L + 0.1 ? easeS((t - L) / 0.1) : Math.max(0, 1 - easeS((t - L - 0.25) / 0.4));
+  const R = {};
+  // gathered: weight back, the leading arm drawn back, the other reaching, knees deep
+  const G = { torso: -14, head: -8, thighN: 18, shinN: 22, thighF: -10, shinF: 12, tail: 18 * sgn };
+  const B = { torso: 16, head: 6, thighN: -22, shinN: -14, thighF: 14, shinF: -6, tail: -30 * sgn };
+  for (const k in G) R[k] = G[k] * gk * (1 - lunge) + B[k] * lunge;
+  // the near arm as painted reaches forward; the far arm hangs back (each turned to lead or trail by the pair's v)
+  const AG = v ? { arm: 50, fore: 25, arm2: -70, fore2: -30 } : { arm: 35, fore: 30, arm2: -25, fore2: 10 }, AB = v ? { arm: 60, fore: 10, arm2: -110, fore2: -20 } : { arm: -15, fore: -10, arm2: 45, fore2: 15 };
+  for (const k in AG) R[k] = AG[k] * gk * (1 - lunge) + AB[k] * lunge;
+  R.torso += 1.5 * tr; R.head += 2 * tr; R.tail += 6 * Math.sin(now * 5 + v * Math.PI);
+  R.$run = 0.45 * lunge - 0.05 * gk * (1 - lunge);
+  return { mount: {}, rider: R };
+}
+// ---- 袁洪's rider alive on his horse (KEY_FIGURES riderLive; rigs/yuanhong.json by yh_rig2.py: arm, fore, hand, the staff 'weapon' in
+// his fist, arm2, head, the wisps qiH/qiT/qiB/qiL). Angles as cut (he faces right; + turns clockwise on screen): the staff rests over his
+// shoulder, its front end 12° below level (-12 levels it), the upper arm forward and down from the shoulder, the far arm hanging back.
+// The seat: his body takes up most of the horse's rock and leans into speed; the staff rides the stride; the far arm and the wisps
+// swing and trail. His patterns, read from the warning (o.warn.kind) in the wind-up and kept for the blow that follows (the rules'
+// timings: the gather fills the warning, the blow is the 0.6 s after it):
+//   ironStaff: the staff levelled like a lance, leaning in; the blow drives it forward and he holds it through the charge
+//   staffBlows: raised high; two blows brought down, at once and 0.45 s later (the rules' two circles)
+//   staffRing: drawn back with a twist; the blow spins it round him twice in 0.5 s
+//   the casts (whiteQi, riversRun, mountainsRise, peachTree, apeShadows): the staff planted upright, the far arm raised, the wisps
+//   blown wide; the blow sweeps the arm forward
+// stun (the peach's stagger): thrown back. His end (o.fallen, F.end 'bound'): the 缚妖索 pins his arms, the staff falls from his fist,
+// he strains against the rope; at the knife's flash his head tips and is gone, and his figure goes into the ink (drawUnit's alpha)
+const BOUND_FLASH = 1.93;   // render-spike's fall: the knife's gold flash at his chest (art/fx/gl/yuanhong.js fall)
+const yhKind = new Map();   // unit id -> the pattern of his last wind-up, for its blow
+const CASTS = { whiteQi: 1, riversRun: 1, mountainsRise: 1, peachTree: 1, apeShadows: 1 };
+function addP(R, D, k) { for (const id in D) R[id] = (R[id] || 0) + D[id] * k; }
+// each pose gives T, the staff's own angle on screen (the sum down the chain arm, fore, hand, weapon; 0 as painted, its front end 12°
+// below level): the staff's turn in the fist is what is left, so the arm and the staff are set apart and the staff lands where meant
+const yhP = (P) => { const { T, ...D } = P; D.weapon = T - (P.arm || 0) - (P.fore || 0) - (P.hand || 0); return D; };
+const YH_GATHER = { lance: yhP({ torso: -6, head: -2, arm: 22, fore: -12, hand: 0, T: -12, arm2: 10 }),   // drawn back, the staff level at his side
+  high: yhP({ torso: -8, head: -6, arm: -80, fore: -20, hand: -10, T: -75, arm2: 20 }),                     // raised high, the front end up
+  back: yhP({ torso: -10, head: 4, arm: 26, fore: 30, hand: 20, T: 40, arm2: -20 }),                        // drawn back and down, twisted
+  cast: yhP({ torso: -5, head: -8, arm: 20, fore: -30, hand: -20, T: -78, arm2: -115 }) };                  // planted upright, the far arm raised
+const YH_BLOW = { lance: yhP({ torso: 12, head: -2, arm: -35, fore: 30, hand: 5, T: -6, arm2: 22 }),     // driven forward level
+  high: yhP({ torso: 14, head: 6, arm: -10, fore: 30, hand: 15, T: 45, arm2: -10 }),                        // brought down hard in front
+  back: yhP({ torso: 8, head: -2, arm: -10, fore: 10, hand: 0, T: 0, arm2: 10 }),
+  cast: yhP({ torso: 6, head: 2, arm: 20, fore: -20, hand: -10, T: -70, arm2: -60 }) };
+function riderPose(fig, P, u, now, x, y, o) {
+  const R = { ...P.rider }, M = P.mount || {}, st = u.state, t = u.stateT || 0, id = u.id || 0, v = o.v || 0, g = Math.min(1, v / 260);
+  const stride = 2.1 * fig.F.height + 30, ph = frac((x * 0.9 + y * 0.6) / stride + id * 0.37) * Math.PI * 2, bob = Math.sin(2 * ph), cl = 10 * g;
+  if (o.fallen != null && fig.F.end === 'bound') return { ...P, rider: boundPose(R, o.fallen, now) };
+  let kind = yhKind.get(id); if (st === 'windup' && o.warn && o.warn.kind) { kind = o.warn.kind; yhKind.set(id, kind); }
+  const shape = kind === 'ironStaff' ? 'lance' : kind === 'staffBlows' ? 'high' : kind === 'staffRing' ? 'back' : kind && CASTS[kind] ? 'cast' : null;
+  // a known pattern's moves replace the shared mounted keys' arm and staff (they would add a second swing)
+  if (shape && (st === 'windup' || st === 'attack' || st === 'charge')) { R.arm = 0; R.weapon = 0; R.arm2 = 0; R.torso = 0; R.head = 0; }
+  // the seat and the carriage
+  const t0 = R.torso || 0; R.torso = t0 - 0.6 * (M.body || 0) + 7 * g + 1.6 * g * Math.sin(2 * ph + 0.7) + 0.8 * Math.sin(now * 1.4 + id) * (1 - g);
+  R.head = (R.head || 0) - 0.5 * (R.torso - t0) + 1.5 * Math.sin(now * 1.1 + id);
+  R.arm = (R.arm || 0) + 3 * g * bob; R.fore = (R.fore || 0) - 2.5 * g * Math.sin(2 * ph + 0.5); R.hand = (R.hand || 0) - 1.5 * g * bob; R.weapon = (R.weapon || 0) + 2.5 * g * Math.sin(2 * ph + 1.1);
+  R.arm2 = (R.arm2 || 0) + 8 * g * Math.sin(2 * ph + 1.4) + 2.5 * Math.sin(now * 1.6 + id);
+  // the white qi about him: curling slowly at rest, streaming back with speed
+  const qi = (ph0, a) => a * Math.sin(now * (0.8 + 0.2 * ph0) + id + ph0) + cl * (0.6 + 0.2 * ph0);
+  R.qiH = qi(0, 7); R.qiT = -qi(1, 6); R.qiB = -qi(2, 8); R.qiL = -qi(3, 7);
+  // the pattern
+  if (st === 'windup' && shape) { const k = easeS(Math.min(1, (o.warn && o.warn.time > 0 && u.actT != null ? Math.max(0, 1 - u.actT / o.warn.time) : t / 0.45) * 1.5));
+    addP(R, YH_GATHER[shape], k); if (shape === 'cast') { R.qiH += 18 * k; R.qiT -= 16 * k; R.qiB -= 20 * k; R.qiL -= 16 * k; } }
+  else if ((st === 'attack' || st === 'charge') && shape) {
+    if (shape === 'lance') { const k = st === 'charge' ? 1 : easeS(Math.min(1, t / 0.08)) * (1 - easeS(Math.max(0, (t - 0.35) / 0.25)));
+      addP(R, YH_BLOW.lance, k); R.$off = { weapon: [60 * k, 0] }; }
+    else if (shape === 'high') { const one = (t1) => (t1 < 0 ? 0 : t1 < 0.08 ? easeS(t1 / 0.08) : Math.max(0, 1 - easeS((t1 - 0.08) / 0.3))), a = one(t), b = one(t - 0.45), k = Math.max(a, b);
+      const up = t < 0.45 ? 0 : easeS(Math.min(1, (t - 0.38) / 0.07)) * (1 - b);   // between the two blows he lifts it again
+      addP(R, YH_GATHER.high, (1 - k) * (t < 0.45 ? Math.max(0, 1 - t / 0.2) : up)); addP(R, YH_BLOW.high, k); }
+    else if (shape === 'back') { const q = Math.min(1, t / 0.5), k = 1 - easeS(Math.max(0, (t - 0.5) / 0.1));
+      addP(R, YH_BLOW.back, k); R.weapon += -720 * easeS(q) * k; R.torso += 8 * Math.sin(q * Math.PI * 4) * k; }
+    else { const k = easeS(Math.min(1, t / 0.1)) * (1 - easeS(Math.max(0, (t - 0.3) / 0.3))); addP(R, YH_BLOW.cast, k); R.qiH += 24 * k; R.qiT -= 20 * k; R.qiB -= 26 * k; R.qiL -= 20 * k; } }
+  else if (st === 'stun') { const k = t < 0.1 ? easeS(t / 0.1) : Math.max(0, 1 - (t - 0.1) / 1.4); R.torso -= 14 * k; R.head -= 12 * k; R.arm += 20 * k; R.weapon += 25 * k; R.arm2 += 30 * k; }
+  return { ...P, rider: R };
+}
+// bound: the rope pins his arms to his body (0-0.8 s, as render-spike's three bands close top to bottom), the staff slips from his
+// fist; he strains against it, twitching, until the knife; at the flash his head tips back and is gone
+function boundPose(R, s, now) { const pin = easeS(Math.min(1, s / 0.8)), drop = easeS(Math.min(1, Math.max(0, (s - 0.25) / 0.55))), tw = Math.sin(now * 31) * (s > 0.8 && s < BOUND_FLASH ? 1 : 0);
+  R.torso = (R.torso || 0) - 6 * pin + 2.5 * tw; R.head = (R.head || 0) - 10 * pin + 3 * tw; R.arm = (R.arm || 0) + 34 * pin; R.fore = (R.fore || 0) + 52 * pin; R.hand = (R.hand || 0) + 20 * pin;
+  // the staff slips down through his opened fist and is gone (its fall to the ground is under the rope's flash)
+  R.arm2 = (R.arm2 || 0) - 12 * pin; R.weapon = (R.weapon || 0) + 40 * drop; R.$off = { weapon: [-140 * drop * drop, 0] };
+  if (s > 0.62) R.$hide = { ...(R.$hide || {}), weapon: 1 };
+  for (const q of ['qiH', 'qiT', 'qiB', 'qiL']) R[q] = (R[q] || 0) + 20 * pin * Math.sin(now * 2 + q.length);
+  if (s >= BOUND_FLASH) { const k = Math.min(1, (s - BOUND_FLASH) / 0.05); R.head -= 30 * k; R.$off = { ...R.$off, head: [-20 * k, -40 * k] }; if (s > BOUND_FLASH + 0.05) R.$hide = { ...(R.$hide || {}), head: 1, qiH: 1, qiT: 1 }; }
+  return R; }
+// the step (one foot's stride, in the cut's px; G.L is hip to ankle), the stance's share of a cycle and how far the gait is a run, for
+// a speed. A walk's step is set from the leg's reach: about one leg (hip to ankle) at 120 px/s, as a brisk walk, with both feet down
+// for a moment at each step (stance 0.55); from 150 px/s it turns into a run (twice a brisk walk is a jog), a run by 240: a longer
+// step (1.45 legs, 1.9 at 340), a shorter stance (0.35 of the cycle) and a flight between the steps
+const runOf = (v) => Math.max(0, Math.min(1, (v - 150) / 90));
+function legStep(G, v) { const gw = Math.min(1, v / 220), r = runOf(v), rv = Math.max(0, Math.min(1, (v - 240) / 100));
+  return { S: G.L * (Math.min(1.05, 0.9 + 0.25 * gw) * (1 - r) + (1.45 + 0.45 * rv) * r), d: 0.55 - 0.2 * r, r }; }
+function legsPose(fig, P, u, now, o) {
+  const G = legGeom(fig); if (!G || u.state === 'dead' || o.fallen != null) return P;
+  const R = { ...P.rider }, v = o.v || 0, g = Math.min(1, v / 260), walk = u.state === 'stun' ? 0 : Math.max(0, Math.min(1, (v - 12) / 40));
+  const st_ = legStep(G, v), S = st_.S, d = st_.d, r = st_.r * walk, gw = Math.min(1, v / 220), lift = G.L * (0.1 + 0.06 * gw + 0.22 * r);
+  const phase = o.ph != null ? frac(o.ph) : o.gait != null ? frac(o.gait / (2 * S * fig.scale)) : 0;
+  // the blow: lunge l (-0.3 gathered back .. 1 thrust), on the strike clock
+  let l = 0, armK = 0, torK = 0; const s = o.strike;
+  if (s != null && s > -0.22 && s < 0.7) { if (s < 0) { const k = easeS((s + 0.22) / 0.22); l = -0.3 * k; armK = -1 * k; torK = -1 * k; }
+    else if (s < 0.08) { const k = easeS(s / 0.08); l = -0.3 + 1.3 * k; armK = -1 + 2 * k; torK = -1 + 2 * k; }
+    else if (s < 0.3) { l = 1; armK = 1 - 0.3 * (s - 0.08) / 0.22; torK = 1 - 0.3 * (s - 0.08) / 0.22; }
+    else { const k = 1 - easeS((s - 0.3) / 0.4); l = k; armK = 0.7 * k; torK = 0.7 * k; } }
+  const strike = s != null && s > -0.22 && s < 0.7, w = strike ? 0 : walk;
+  // the blow replaces the old keys (they tipped the whole painting): the body leans back then drives forward from the hips, the weapon
+  // drawn up then levelled into the thrust; the lunge carries him forward (the back foot holds)
+  if (strike) { R.torso = 2 + (torK < 0 ? 7 : 8) * torK; R.head = -4 * torK; R.arm = armK < 0 ? 16 * armK : 7 * armK; R.cloak = -6 * torK + 4 * Math.max(0, l); R.$run = 0.13 * Math.max(0, l) - 0.03 * Math.max(0, -l); }
+  // hurt: thrown back from the hips, the knees giving (the hips sink over planted feet), the weapon flung up; not the whole painting tipped
+  let sink = 0; if (u.state === 'stun' && !strike) { const t = u.stateT || 0, k = t < 0.1 ? easeS(t / 0.1) : Math.max(0, 1 - (t - 0.1) / 0.5); R.torso = -9 * k; R.head = -7 * k; R.arm = -14 * k; R.cloak = 8 * k; sink = 0.07 * k; }
+  else if (walk > 0) { R.torso = (R.torso || 0) + 4 * g * walk + 9 * r; R.arm = (R.arm || 0) * (1 - walk) + 3 * Math.sin(phase * Math.PI * 4) * walk; }   // leans into speed; the weapon carried, bobbing with the steps
+  // the upper body: a lean into a start and back on a stop; each step the shoulders turn against the hips, the head held steadier than the
+  // torso, the blade lagging; at rest he breathes. Cloth (o.cloth, the spring drawUnit keeps): cape, plume, tassel
+  const B = fig.rider.byId, acc = Math.max(-6, Math.min(6, (o.acc || 0) * 0.008)), step = Math.sin(phase * Math.PI * 4), cl = o.cloth || 0;
+  if (!strike) { const sw = walk * (1.6 + 1.6 * g); R.torso = (R.torso || 0) + acc + sw * Math.sin(phase * Math.PI * 4 + 0.6);
+    R.head = (R.head || 0) - 0.6 * (acc + sw * Math.sin(phase * Math.PI * 4 + 0.6));
+    R.arm = (R.arm || 0) - walk * (2 + 3 * g) * Math.sin(phase * Math.PI * 4 - 0.5) - 0.5 * acc;
+    if (!walk) { const br = Math.sin(now * 2.1 + (u.id || 0)); R.$sq = { torso: [1, 1 + 0.012 * br] }; R.head = (R.head || 0) + 0.8 * br; } }
+  // the free far arm (a figure painted with it off the weapon): in the walk it swings against the near leg, once a stride, wider with
+  // speed; it lags a start and swings forward on a stop; in the blow it reaches forward in the gather and swings back against the thrust
+  // (a hanging arm turned + goes back in the cut's frame)
+  if (B.arm2 && fig.F.freeArm) R.arm2 = strike ? 18 * torK : u.state === 'stun' ? 22 * Math.min(1, (u.stateT || 0) / 0.1) * Math.max(0, 1 - Math.max(0, (u.stateT || 0) - 0.1) / 0.5)
+    : -(walk * (7 + 11 * g) + 20 * r) * Math.cos(2 * Math.PI * phase) + 1.6 * acc + (walk ? 0 : 1.5 * Math.sin(now * 2.1 + (u.id || 0) + 0.8));
+  if (B.robeM) R.robeM = 0.4 * cl + walk * 4 * Math.sin(2 * Math.PI * phase + 0.9) + (strike ? 5 * Math.max(0, l) : 0);   // the robe's middle panels sway with the stride, trail the wind
+  R.cloak = (R.cloak || 0) + cl + (strike ? 0 : walk * 3 * step);
+  // a cape cut whole from the painting lifts only as far as the paint behind it was meant to be seen
+  if (fig.F.capeMax) R.cloak = Math.max(-fig.F.capeMax, Math.min(fig.F.capeMax, R.cloak));
+  if (B.plume) R.plume = 0.9 * cl + 5 * walk * Math.sin(phase * Math.PI * 4 + 1.2) + (strike ? 6 * Math.abs(armK) : 0);
+  if (B.tassel) R.tassel = -((R.torso || 0) + (R.arm || 0)) * 0.8 + 0.6 * cl + 10 * walk * Math.sin(phase * Math.PI * 4 + 1.8);
+  if (strike) { const dir = [0.94, -0.35], slide = 80 * Math.max(0, l); R.$off = { [B.weapon ? 'weapon' : 'arm']: [dir[0] * slide - 20 * Math.max(0, -l), dir[1] * slide] }; }   // the blade driven through the hands (the weapon alone where it is its own part, so the arm stays on his shoulder)
+  if (B.dogForeA) { const dp = frac((o.gait || 0) / 70 + 0.3), dw = Math.min(1, v / 60), A = 28 * dw, ph = dp * Math.PI * 2;   // 哮天犬 trots: the diagonals together
+    R.dogForeA = A * Math.sin(ph); R.dogHindB = A * Math.sin(ph); R.dogForeB = -A * Math.sin(ph); R.dogHindA = -A * Math.sin(ph);
+    R.dogTail = 10 * Math.sin(now * 7) * (1 - dw) + 14 * dw + 6 * Math.sin(ph * 2); R.$off = { ...(R.$off || {}), hound: [0, -7 * dw * Math.abs(Math.sin(ph))] }; }
+  const run = (R.$run || 0) * fig.F.height / fig.scale, tor = (R.torso || 0) * D2R_, c = Math.cos(-tor), sn = Math.sin(-tor);
+  // the hips: lower while he walks (lower still in a run, so the leg reaches the longer step), lowest at each contact of a walk and
+  // tallest over the planted foot; in a run they compress over the stance and a flight between the steps lifts him ($bob: - is up)
+  const hip0 = G.L * w * (0.07 + 0.14 * r), bobW = G.L * 0.04 * w * (1 - r) * Math.cos(4 * Math.PI * phase);
+  { const p2 = frac(2 * phase), air = p2 >= 2 * d && r > 0 ? G.L * 0.1 * r * Math.sin(Math.PI * (p2 - 2 * d) / (1 - 2 * d)) : 0; R.$bob = (R.$bob || 0) * (1 - w) - air; }
+  for (const [k, off] of [['N', 0], ['F', 0.5]]) { const Lg = G[k], q = frac(phase + off), H = G.yG - Lg.sole[1] - Lg.hip[1] - hip0 - bobW;   // the ground below this hip
+    let x, y, pitch = 0;
+    // the stance sweeps the foot back under him at his speed (flat: a heel lift turns the foot about its ankle and would drag the sole)
+    if (q < d) { x = S * d * (1 - 2 * q / d); y = H - G.L * 0.05 * r * Math.sin(Math.PI * q / d); }
+    // the swing: the toe lifts through it (turned + it would dip below the planted sole); in a run the knee tucks higher
+    else { const kk = (q - d) / (1 - d), e = kk * kk * (3 - 2 * kk); x = S * d * (-1 + 2 * e); y = H - lift * Math.sin(Math.PI * kk); pitch = -8 * Math.sin(Math.PI * kk); }
+    // walking targets, centred a little ahead of the hip (less in a run); at rest and in the blow the painted stance (the back foot holds against the lunge)
+    let tx = (1 - w) * (Lg.ankle0[0] - (k === 'F' ? run : 0) + (k === 'N' ? 0.25 * S * Math.max(0, l) : 0)) + w * (x + 0.03 * G.L * (1 - r)), ty = (1 - w) * Lg.ankle0[1] * (1 - sink) + w * y;
+    if (!w) pitch = 0;
+    const [th, sh] = solveLeg(Lg, tx * c - ty * sn, tx * sn + ty * c);
+    R['thigh' + k] = th; R['shin' + k] = sh; R['foot' + k] = -((R.torso || 0) + th + sh) + pitch; }
+  return { ...P, rider: R };
+}
 const birdShape = new Map();   // unit id -> the shape of his last wind-up, for its blow
 function birdPose(fig, u, now, x, y, o) {
   const st = u.state, t = u.stateT || 0, id = u.id || 0, sm = (a, b, v) => easeS((v - a) / (b - a));
@@ -470,6 +671,7 @@ function unitPose(fig, u, now, x, y, o = {}) {
   const F = fig.F, S = fig.states, st = u.state, t = u.stateT || 0, foot = fig.foot;
   if (F.still) return S.idle[0];
   if (F.bird) return birdPose(fig, u, now, x, y, o);
+  if (F.ape) return apePose(fig, o.ape || { t: 1, life: 2, v: 0 }, now);
   if (o.fallen != null) return fallenPose(fig, o.fallen, now);
   if (st === 'dead') { const L = S.fall, q = Math.min(L.length - 1, t / 0.14), i = Math.floor(q); return i >= L.length - 1 ? L[L.length - 1] : lerpP(L[i], L[i + 1], easeS(q - i)); }
   // the gait follows how fast he really moves on the ground (o.v, px/s, measured by drawUnit), so a rush or a slide the rules give
@@ -590,7 +792,7 @@ function solveS(pup, base, pose = {}) {
   const M = {}, sq = pose.$sq;
   for (const p of pup.parts) {
     const ang = (pose[p.id] ?? p.rot ?? 0) * D2R, c = Math.cos(ang), s = Math.sin(ang), q = sq && sq[p.id];
-    const pm = p.parent ? M[p.parent] : base, x = p.parent ? p.at[0] : 0, y = p.parent ? p.at[1] : 0;
+    const pm = p.parent ? M[p.parent] : base, of = pose.$off && pose.$off[p.id], x = (p.parent ? p.at[0] : 0) + (of ? of[0] : 0), y = (p.parent ? p.at[1] : 0) + (of ? of[1] : 0);   // $off: a part moved in its parent's frame (a blade slid through the hands)
     const e = pm[0] * x + pm[2] * y + pm[4], f = pm[1] * x + pm[3] * y + pm[5];
     if (p.skin) { const m0 = M0[p.uid] || (M0[p.uid] = [0, 0, 0, 0, 0, 0]); m0[0] = pm[0]; m0[1] = pm[1]; m0[2] = pm[2]; m0[3] = pm[3]; m0[4] = e; m0[5] = f; }
     let a = pm[0] * c + pm[2] * s, b = pm[1] * c + pm[3] * s, cc = -pm[0] * s + pm[2] * c, d = -pm[1] * s + pm[3] * c;

@@ -270,16 +270,18 @@ const yuanhong = {
     return 4 * b;
   },
   held(M, t0, next) { return heldBeat(this, M, t0, next === 2 ? Y_B[0] : Y_A[0], next === 2 ? Y_BR[0] : Y_AR[0], next === 3 ? 'choirO' : 'choir'); },
-  /** 杨戬's scroll holds him and the blade takes his head: the riff cut off, one stroke of metal, the bronze, the chant
-      on E falling to C, quiet. */
+  /** His end, as the user chose it (how: 'bound'): caught in the 山河社稷图, bound with the 缚妖索, beheaded by 陆压's
+      turning knife. Grave, not a victory: the riff cut off; the cord pulled tight three times over a low chant; the
+      knife turning, faster; one stroke and the bronze; then the chant on E, open and low, fading, no turn to major. */
   fall(M, t0) {
-    M.hit('nao', 52, t0, .6); M.hit('drumMass', 40, t0, .65);
-    M.n('hornSec', 64, t0, .3, .25); M.n('hornSec', 65, t0 + .25, .3, .25);
-    for (const m of Em_) M.n('choirO', m, t0 + .6, .24, 2.4);
-    for (const m of [48, 55, 60, 64]) M.n('choirO', m, t0 + 3, .24, 4);
-    for (const m of [60, 64, 67]) M.n('yu', m, t0 + 3, .1, 4);
-    [76, 74, 72, 71, 67, 64].forEach((m, i) => M.n('bell', m, t0 + 3.4 + i * .2, .12, 1));
-    M.hit('nao', 49, t0 + 6.4, .35);
+    M.hit('nao', 52, t0, .5); M.n('hornSec', 64, t0, .3, .2); M.n('hornSec', 65, t0 + .2, .26, .2);
+    for (const m of [40, 47]) M.n('choirO', m, t0 + .4, .2, 2.4);
+    [.4, .8, 1.2].forEach((at, i) => { M.raw('tear', undefined, t0 + at, .22 + i * .03, .45); M.hit('wood', 220 + i * 20, t0 + at + .05, .28); });
+    [1.8, 2.1, 2.35, 2.55, 2.7].forEach((at, i) => M.raw('shing', undefined, t0 + at, .12 + i * .03, .7 + i * .08));
+    M.hit('clash', 700, t0 + 2.9, .42); M.hit('drumMass', 40, t0 + 2.9, .6); M.hit('nao', 52, t0 + 2.9, .45);
+    for (const m of [40, 47, 52]) M.n('choirO', m, t0 + 3.6, .2, 4.2);
+    M.n('yu', 52, t0 + 3.6, .08, 4.2);
+    [76, 74, 71, 69, 64].forEach((m, i) => M.n('bell', m, t0 + 4.6 + i * .45, .09, 1));
     return 9;
   },
 };

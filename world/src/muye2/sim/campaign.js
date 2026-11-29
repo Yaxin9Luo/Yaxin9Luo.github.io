@@ -10,7 +10,7 @@ const HERO_R = HERO.r;
 import {mend} from './build.js';
 import * as BUILD from './build.js';
 import {fieldOf, SCENE_OF} from '../art/ground/layout.js';
-import {addPickup, shock} from './harm.js';
+import {addPickup, shock, kill as killFoe} from './harm.js';
 
 export const PLAN = {alive: 0, rate: 0, hp: 1, armour: 0, mix: null};
 /** What the field is kept at at time `t`: {alive, rate, hp, mix}. */
@@ -99,7 +99,8 @@ export function enterBoss(g, kind, tier, hpK = 1, at = null) {
   if (tier === 'final') c.rageAt = Math.min(c.rageAt, g.t - c.held + SCHEDULE.late.after);
   bringRetinue(g, f, 0);
   if (kind === CAMPAIGN.final.after) beginFinale(g, f);
-  if (row.duel) beginDuel(g, f);
+  if (c.stageDuel && row.duel && row.duel.afterWard) { c.stageDuel = false; for (const o of c.live.filter(o => o.retinue === f.id && o.state !== 'dead')) killFoe(g, o, 'stage'); }      // the test entry's duel mode
+  if (row.duel && !row.duel.afterWard) beginDuel(g, f);      // 袁洪's waits for his ward to break (stepKin)
   return f;
 }
 
@@ -133,7 +134,7 @@ function duelBeat(g, f) {
   for (const z of g.zones) if (z.side === 'shang') z.dead = true;
   g.events.push({type: 'duelPhase', id: f.id, phase: f.phase, x: f.x, y: f.y, hold: d.beat});
 }
-const QUIET_SHAPES = new Set(['dark', 'guard', 'glare', 'stone', 'summon']);   // blows that wound nobody: they do not fill a duel's gap
+const QUIET_SHAPES = new Set(['dark', 'guard', 'glare', 'stone', 'summon', 'peach']);   // blows that wound nobody: they do not fill a duel's gap
 function stepDuel(g, dt) {
   const c = g.campaign, d = c.duel, D = CAMPAIGN.duel, f = g.foes.find(o => o.id === d.id);
   d.t += dt; d.phaseT += dt;
@@ -150,6 +151,17 @@ function stepDuel(g, dt) {
     d.stage = 'fight';
   }
   if (!f || f.state === 'dead') return;
+  // the peach of the 山河社稷图: the hero who reaches it first staggers him; if he reaches it first he only taunts (the user, 2026-11-29)
+  const pe = d.peach;
+  if (pe && (pe.t += dt) >= 0) {
+    const h = g.hero, P = CAMPAIGN.duel.peach;
+    if (Math.hypot(h.x - pe.x, h.y - pe.y) < P.reach) {
+      d.peach = null; g.events.push({type: 'peachTaken', id: f.id, by: 'hero', x: pe.x, y: pe.y});
+      f.staggerT = P.stagger; f.stun = P.stagger; f.stunWould = 0; f.act = ''; f.actT = 0; setState(f, 'stun');
+      g.events.push({type: 'stagger', id: f.id, time: P.stagger, x: f.x, y: f.y});
+    } else if (Math.hypot(f.x - pe.x, f.y - pe.y) < f.r + P.reach) { d.peach = null; g.events.push({type: 'peachTaken', id: f.id, by: f.kind, x: pe.x, y: pe.y}); }
+    else if (pe.t >= pe.life) { d.peach = null; g.events.push({type: 'peachGone', id: f.id, x: pe.x, y: pe.y}); }
+  }
   // a phase cannot be cut short, and the bar does not lie: the health between this line and the next is taken no faster
   // than over the phase's least time (a bucket that fills at that pace and keeps what is not taken; what goes over is lost), so the bar
   // drains steadily, reaches the line when the time is up or later, and he falls the moment it is empty (the tester, round 2)
@@ -256,9 +268,11 @@ function stepKin(g, f) {
   const row = BY.foe[f.kind], k = row.kin || (f.tier === 'final' ? CAMPAIGN.guardAura : 0);
   if (!k) return;
   const by = g.campaign.live.filter(o => o.retinue === f.id && o.state !== 'dead' && !o.flee && (row.kin || BY.foe[o.kind].guard)).map(o => o.id), key = by.join(',');
-  if (key === (f.kinKey || '')) return;
+  if (key === f.kinKey) return;                                   // (null until first told: a ward that breaks at once is still told)
   f.kinKey = key; if (row.kin) f.kinK = by.length ? k : 0;
   g.events.push({type: 'kinWard', id: f.id, kind: f.kind, by, share: by.length ? k : 1, x: f.x, y: f.y});
+  // 袁洪: the last of his six has fallen: the duel begins, a fight of its own (he is made whole: the lead, 2026-11-29)
+  if (!by.length && row.duel && row.duel.afterWard && !g.campaign.duel && f.state !== 'dead') { f.hp = f.maxHp; f.born = g.t; beginDuel(g, f); }
 }
 /** A boss (or officer) arrives warded, and his health may fall only so fast (1.14). */
 export function guardBoss(f) {
@@ -295,6 +309,7 @@ export function bossDown(g, f) {
   if ((f.tier === 'small' || f.tier === 'big') && !f.flee) BUILD.takeSpoil(g, f);   // his own power; a big boss's also heals fully (SPEC 2.11)
   if (c.until === f.kind || f.tier === 'final') { if (c.duel && c.duel.id === f.id) c.duel = null; win(g, f); return; }
   if (f.tier !== 'big' || f.flee) return;
+  if (f.kind === CAMPAIGN.final.after) c.finalDue = true;      // after the march and the rest 纣王 rides out (1.16); his duel's fall comes first (1.17)
   if (c.duel && c.duel.id === f.id) {                           // a duel's end is staged: the fall is held, then the field returns and the march begins
     const d = c.duel; d.stage = 'fall'; d.beat = CAMPAIGN.duel.fall;
     for (const z of g.zones) if (z.side === 'shang') z.dead = true;
@@ -302,7 +317,6 @@ export function bossDown(g, f) {
     g.events.push({type: 'duelFall', id: f.id, x: f.x, y: f.y, hold: d.beat, how: own && own.fall || 'fall'});      // 'taken': 孔宣 is bound and carried off, not killed
     return;
   }
-  if (f.kind === CAMPAIGN.final.after) c.finalDue = true;      // the remnant routs; after the march and the rest 纣王 rides out (1.16)
   startMarch(g, true);
 }
 /**
@@ -310,18 +324,18 @@ export function bossDown(g, f) {
  * staged builds (CAMPAIGN.staged). Call on a fresh game (createGame) before its first step. It changes the game only: no
  * save, no merit (the page keeps the staged run out of both). Returns {kind, build, at}.
  */
-export function stageBoss(g, kind, build = 'run') {
+export function stageBoss(g, kind, build = 'run', opts = {}) {      // opts: {duel: true} straight into his duel (袁洪), {form: 'base'} the generals in their base forms, {lead: s} he comes s later (5)
   const P = CAMPAIGN.staged[kind], B = P && P[build];
   if (!B) throw new Error(`no staged ${kind} ${build}`);
   const c = g.campaign, h = g.hero, S = CAMPAIGN.stretches, final = kind === CAMPAIGN.final.kind;
   for (const [id, lv, ev] of B.t) BUILD.give(g, 'treasure', id, lv, !!ev);
   for (const [id, lv] of B.a) BUILD.give(g, 'art', id, lv);
   for (const [id, lv] of B.tr) BUILD.give(g, 'troop', id, lv);
-  for (const [id, lv, tf] of B.gen) BUILD.give(g, 'general', id, lv, !!tf);
+  for (const [id, lv, tf] of B.gen) BUILD.give(g, 'general', id, lv, !!tf && opts.form !== 'base');
   if (B.f) BUILD.give(g, 'formation', B.f[0], B.f[1]);
   h.level = B.level; h.xp = 0; h.xpNext = xpNeed(B.level); h.hp = h.maxHp; g.offer = null; if (g.phase === 'offer') g.phase = 'fight';
   // the campaign as the rules have it 5 s before he comes: earlier stretches done, their bosses down, his ground laid
-  const idx = final ? S.length - 1 : S.findIndex(x => x.big.kind === kind), T = final ? P.at : S[idx].big.t - 5;
+  const lead = opts.lead > 0 ? +opts.lead : 5, idx = final ? S.length - 1 : S.findIndex(x => x.big.kind === kind), T = final ? P.at : S[idx].big.t - lead;
   g.t = T; c.held = 0; c.clock = T; c.stretch = idx;
   for (let i = 0; i < (final ? S.length : idx); i++) c.bigDown[S[i].big.kind] = true;
   c.bi = final ? S.length : idx; c.si = c.small.filter(x => x.t <= T).length;
@@ -335,9 +349,12 @@ export function stageBoss(g, kind, build = 'run') {
   sp.shamanAt = Math.max(sp.shamanAt, SCHEDULE.shamans.until + 1); sp.scoutAt = Math.max(sp.scoutAt, SCHEDULE.scouts.until + 1);
   const scene = final ? CAMPAIGN.final.index : idx;
   if (scene !== c.scene) { c.marchTo = scene; c.moved = false; c.finalDue = final; endMarch(g); }
-  c.rest = final ? 5 : 0;                                    // 纣王 rides out of the gate when the rest is over
+  c.rest = final ? lead : 0;                                 // 纣王 rides out of the gate when the rest is over
+  // straight into the duel: his lead-in is taken as done (袁洪's six felled as he lands, their spoils taken; the host breaks)
+  const row = BY.foe[kind], duel = !!(opts.duel && row.duel && row.duel.afterWard);
+  c.stageDuel = duel;
   g.events.length = 0;
-  return {kind, build, at: final ? T + 5 : S[idx].big.t};
+  return {kind, build, at: final ? T + lead : S[idx].big.t, duel, form: opts.form === 'base' ? 'base' : 'staged'};
 }
 /** The run's merit, by B's `meritOf` when it exists (it sets g.stats.merit and meritParts); 0 until then. */
 export function meritNow(g) {

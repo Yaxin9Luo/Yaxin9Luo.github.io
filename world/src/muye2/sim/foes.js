@@ -28,8 +28,8 @@ export function addFoe(g, kind, x, y) {
   // the campaign's fields (SPEC-CAMPAIGN.md 1.2, 1.3)
   f.tier = row.tier || ''; f.retinue = 0; f.phases = row.phases || null; f.phase = 0; f.enraged = false; f.cdK = 1; f.flee = false; f.guardT = 0; f.born = g.t;
   f.expose = 0; f.exposeT = 0; f.pat = ''; f.eyeUntil = 0; f.engagedUntil = 0; f.eyeWardUntil = 0; f.eyeWardNext = 0;     // B's 天眼 (times on g.t)
-  f.wardT = 0; f.capB = 0; f.capMax = 0; f.weary = false; f.kinK = 0; f.kinKey = ''; f.host = false; f.lastHost = false; f.gateIn = false;
-  f.touchAt = -1e9; f.form = ''; f.formK = 1; f.forced = -1; f.duelFoe = false; f.used = null; f.comboT = 0; f.comboK = -1; f.duelHold = 0; f.paceRate = 0; f.paceB = 0; f.poise = 0; f.poiseNeed = 0; f.poiseImmune = 0; f.staggerT = 0; f.stunWould = 0; f.shrugT = 0;      // duels and poise (1.17)      // the finale (1.16)
+  f.wardT = 0; f.capB = 0; f.capMax = 0; f.weary = false; f.kinK = 0; f.kinKey = null; f.host = false; f.lastHost = false; f.gateIn = false;
+  f.touchAt = -1e9; f.form = ''; f.formK = 1; f.forced = -1; f.stoned = false; f.duelFoe = false; f.used = null; f.comboT = 0; f.comboK = -1; f.duelHold = 0; f.paceRate = 0; f.paceB = 0; f.poise = 0; f.poiseNeed = 0; f.poiseImmune = 0; f.staggerT = 0; f.stunWould = 0; f.shrugT = 0;      // duels and poise (1.17)      // the finale (1.16)
   f.melee = MELEE.has(row.ai) && !row.named && !row.heavy; f.atk = 0; if (f.melee) f.hitCd = Infinity;     // a melee foe swings (below); the squads' contact code never fires for him
   f.under = false; f.gone = false; f.ex = 0; f.ey = 0; f.glareT = 0; f.cutDmg = 0; f.summonN = 0; f.hookCd = 0; f.trailT = 0; f.wob = rand(g) * 6.283;      // B's (照妖鉴, 钉头七箭书): every field a pooled foe can carry is reset here, or a replay parts
   g.foes.push(f); g.alive++;
@@ -117,7 +117,7 @@ export function stepFoes(g, dt) {
     }
     const row = BY.foe[f.kind];
     const dx = h.x - f.x, dy = h.y - f.y, d = Math.hypot(dx, dy) || 1;
-    if (f.guardT > 0) { f.guardT -= dt; if (f.guardT <= 0 && f.cutDmg) { guardCut(g, f); f.cutDmg = 0; } }
+    if (f.guardT > 0) { f.guardT -= dt; if (f.guardT <= 0 && f.cutDmg) { guardCut(g, f); f.cutDmg = 0; } if (f.guardT <= 0 && f.stoned) { f.stoned = false; g.events.push({type: 'transform', id: f.id, form: null, time: 0, x: f.x, y: f.y}); } }   // the stone gives him back
     if (f.wardT > 0) f.wardT -= dt;
     if (f.capMax) {
       const w = weary(g, f);                                  // the burst cap's bucket fills again; past his band, faster
@@ -137,7 +137,11 @@ export function stepFoes(g, dt) {
       continue;
     }
     let walk = 1;                                        // 1 toward the hero, -1 away, 0 stand
-    if (f.duelFoe) { const K = CAMPAIGN.duel.keep; walk = d > K[1] ? 1 : 0; if (d < K[0] && f.act !== 'aim' && f.act !== 'charge' && f.act !== 'rest') { duelBack(g, f, dx, dy, d, dt, f.stun <= 0); if (!f.act && f.stun <= 0) setState(f, 'walk'); } }   // a duel's boss holds his ground between his patterns, and while he stands for one (1.17)
+    const pch = f.duelFoe && g.campaign.duel && g.campaign.duel.peach;
+    if (pch && !f.act && f.stun <= 0) {                         // 袁洪 goes for the peach at his own pace
+      const px = pch.x - f.x, py = pch.y - f.y, q = Math.hypot(px, py) || 1, sp = f.speed * (f.slow > 0 ? 1 - f.slow : 1) * dt;
+      f.x += px / q * Math.min(q, sp); f.y += py / q * Math.min(q, sp); setState(f, 'walk'); walk = 0;
+    } else if (f.duelFoe) { const K = CAMPAIGN.duel.keep; walk = d > K[1] ? 1 : 0; if (d < K[0] && f.act !== 'aim' && f.act !== 'charge' && f.act !== 'rest') { duelBack(g, f, dx, dy, d, dt, f.stun <= 0); if (!f.act && f.stun <= 0) setState(f, 'walk'); } }   // a duel's boss holds his ground between his patterns, and while he stands for one (1.17)
     if (f.stun > 0) {
       f.stun -= dt; walk = 0;
       if (f.act === 'swing' || f.act === 'after') { f.act = ''; f.atk = 0; }
@@ -241,7 +245,7 @@ export function stepFoes(g, dt) {
         if (ai === 'swarm') { const w = Math.sin(g.t * 5 + f.wob) * sp * .8; f.vx += -dy / d * w; f.vy += dx / d * w; }   // crows and wasps weave as they come
         f.x += f.vx * dt; f.y += f.vy * dt;
         setState(f, 'walk');
-      } else if (!f.act && f.state !== 'windup' && f.state !== 'attack' && f.stun <= 0 && !(f.duelFoe && d < CAMPAIGN.duel.keep[0])) setState(f, 'idle');
+      } else if (!f.act && f.state !== 'windup' && f.state !== 'attack' && f.stun <= 0 && !(f.duelFoe && d < CAMPAIGN.duel.keep[0]) && !pch) setState(f, 'idle');
       if (Math.abs(dx) > 6) f.facing = dx > 0 ? 1 : -1;
     }
     f.dir = Math.atan2(dy, dx);

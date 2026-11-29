@@ -183,7 +183,7 @@ export function createGLFx(ctx, { elementOf = () => 'ink', kick = () => {} } = {
     duck: () => treasures.duck(),
     drawOver(V, dt) { if (voice.live) voice.draw(V, dt); inkFigures(V); ctx.alphaMul = treasures.duck(); treasures.drawOver(V, dt, G);
       // (the tester: a true form's blades over 闻仲 and his lanes) in a duel the gods' over-layer goes to half the duck again
-      if (G && G.campaign && G.campaign.duel) ctx.alphaMul *= 0.45; gods.drawOver(V); ctx.alphaMul = 1; if (omen.live && !OFF.has('omen')) { omen.draw(V, dt); omenClouds(V); } if (impact.live) impact.drawOver(V, dt); if (seal.live) seal.drawOver(V, dt); if (blow.live && !OFF.has('blow')) blow.draw(V, dt); if (wx) weather.draw(V, dt, wx, wAmt, wWind); if (!OFF.has('duel')) treasures.duelDraw(V, 'over'); treasures.drawLast(V); if (ink.live && !OFF.has('ink')) { const Vn = { ...V }; if (ctx.afterFrame) ctx.afterFrame(() => ink.after(Vn, dt)); else ink.after(Vn, dt); } },   // the ink steps after the frame's last draw (ink.js)
+      if (G && G.campaign && G.campaign.duel) ctx.alphaMul *= 0.45; gods.drawOver(V); ctx.alphaMul = 1; if (omen.live && !OFF.has('omen')) { omen.draw(V, dt); omenClouds(V); } if (impact.live) { impact.amt = treasures.duck(); impact.drawOver(V, dt); } if (seal.live) seal.drawOver(V, dt); if (blow.live && !OFF.has('blow')) blow.draw(V, dt); if (wx) weather.draw(V, dt, wx, wAmt, wWind); if (!OFF.has('duel')) treasures.duelDraw(V, 'over'); treasures.drawLast(V); if (ink.live && !OFF.has('ink')) { const Vn = { ...V }; if (ctx.afterFrame) ctx.afterFrame(() => ink.after(Vn, dt)); else ink.after(Vn, dt); } },   // the ink steps after the frame's last draw (ink.js)
     setWeather(kind, amount = 1, wind = 0) { wx = kind || null; wAmt = amount; wWind = wind; },
     hold: () => Math.max(0, holdUntil - clock),
     useFigures: (f) => { drawAgain = f; treasures.useTip(f && f.heroWeapon); },
@@ -195,6 +195,7 @@ export function createGLFx(ctx, { elementOf = () => 'ink', kick = () => {} } = {
     /** whether a duel's boss (by kind) has his zones and blows drawn here (the stroke effects then leave them out) */
     duelOwns: (kind) => treasures.duelOwns(kind),
     /** resolves once every shader here is compiled and linked (post.js) and the sheets and paintings loaded at the start are uploaded: a staged start waits on it through fx.ready() */
+    setUnroll: (u) => treasures.setUnroll(u),
     ready: () => Promise.all([post.ready(), _warm, _warmG, treasures.loaded]).then(() => new Promise((res) => { const t = () => (warmQ.length ? setTimeout(t, 16) : res(true)); t(); })),
     get quality() { return { tier: Q.tier, why: Q.why }; },
     get live() { return ink.live + blow.live + impact.live + omen.live + seal.live; },

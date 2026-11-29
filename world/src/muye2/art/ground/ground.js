@@ -105,7 +105,14 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
     kongxuan: { atlas: 'paint-duel-kx', seal: 'kx-seal0', gold: false, rims: { camp: { pre: 'kx-camp', n: 5, every: 1, rr: 1.06, r: 16 }, fea: { pre: 'kx-fea', n: 5, every: 1, rr: 1.05, r: 16 } },
       phases: [{ disc: [128, 108, 96], ink: [52, 38, 40], sky: 'kx-sky00', top: [112, 74, 70], pool: [214, 170, 140], seal: 0.1, rim: 'camp' },
         { disc: [100, 96, 116], ink: [34, 30, 44], sky: 'kx-cloud0', wide: true, top: [60, 52, 74], pool: [200, 196, 220], seal: 0.22, rim: 'camp', columns: true, breathe: true, glow: [[96, 168, 150], [214, 178, 84], [206, 84, 60], [236, 232, 220], [70, 70, 80]] },
-        { disc: [84, 104, 104], ink: [22, 34, 36], sky: 'kx-cloud0', wide: true, fan: 'kx-tail0', top: [36, 60, 64], pool: [150, 200, 190], seal: 0.16, rim: 'fea', breathe: true }] } };
+        { disc: [84, 104, 104], ink: [22, 34, 36], sky: 'kx-cloud0', wide: true, fan: 'kx-tail0', top: [36, 60, 64], pool: [150, 200, 190], seal: 0.16, rim: 'fea', breathe: true }] },
+    // 袁洪 (88-93): 梅山 in white mist; 八九玄功, his changes, in the wind; the 山河社稷图, the scroll's painted world. Values agreed
+    // with the effects (grey ink and lead white; flying white; blue-green with gold): a mid stone, a darker cold stone, then the scroll's
+    // aged tan silk with no blue-green or gold on the disc (those are the effects' inside the ring; the painted world is in the sky and rim)
+    yuanhong: { atlas: 'paint-duel-yh', gold: false, rims: { mei: { pre: 'yh-mei', n: 5, every: 1, rr: 1.06, r: 16 }, gal: { pre: 'yh-gal', n: 5, every: 1, rr: 1.06, r: 16 }, scr: { pre: 'yh-scr', n: 5, every: 1, rr: 1.06, r: 16 } },
+      phases: [{ disc: [122, 124, 108], ink: [30, 36, 46], sky: 'yh-sky00', wide: true, top: [70, 78, 88], pool: [206, 210, 204], seal: 0, rim: 'mei', mist: true, floor: 'yh-floor00' },
+        { disc: [74, 94, 124], ink: [10, 16, 30], sky: 'yh-sky10', wide: true, shade: [110, 128, 170], top: [30, 40, 62], pool: [160, 170, 184], seal: 0, rim: 'gal', wind: true, floor: 'yh-floor10' },
+        { disc: [166, 148, 118], ink: [50, 32, 34], sky: 'yh-sky20', wide: true, top: [60, 40, 38], pool: [232, 216, 184], seal: 0, rim: 'scr', unroll: true, floor: 'yh-floor20', brocade: 'yh-brocade0' }] } };
   const KIND = (a) => ARENAS[(a && a.kind) || 'wenzhong'] || ARENAS.wenzhong;
   // the five colours of 孔宣's light, one palette with the effects' lights and the bird (render-spike's fx.gen.mjs PAINT, first tone): wood, fire, earth, metal, water
   const FIVE = ['#4C9A4A', '#E24A2C', '#EDB83C', '#F8F3E6', '#2F64C0'].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
@@ -127,7 +134,7 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
     steps.push(() => { x.putImageData(im, 0, 0); sealLines[kind] = c; im = null; }); return steps; };
   // warm an arena ahead, one step a frame (drawBase), once its atlas has decoded: each phase's sprites built, and every image the
   // arena draws used once at 1 px off-screen, so neither the building nor the first upload falls on the duel's first frames
-  let lastBase = 0; let warm = []; G.warmDuel = (kind = 'wenzhong') => { const A = duelAtlases[kind]; if (!A) return; const push = (f) => warm.push([kind, f]); for (const f of sealSteps(kind, A)) push(f); for (let ph = 0; ph < 3; ph++) for (const t of ['disc', 'ink', 'pool']) push(() => arenaSprite(kind, ph, t));
+  let lastBase = 0, skipped = 0; let warm = []; G.warmDuel = (kind = 'wenzhong') => { const A = duelAtlases[kind]; if (!A) return; const push = (f) => warm.push([kind, f]); for (const f of sealSteps(kind, A)) push(f); for (let ph = 0; ph < 3; ph++) for (const t of ['disc', 'ink', 'pool']) push(() => arenaSprite(kind, ph, t));
     push((ctx) => { if (ctx.prewarm) ctx.prewarm(A.img); else ctx.drawImage(A.img, 0, 0, 2, 2, -4, -4, 2, 2); });   /* the renderer takes a big atlas up in 512-row strips, one a frame */ for (let ph = 0; ph < 3; ph++) for (const t of ['disc', 'ink', 'pool']) push((ctx) => ctx.drawImage(arenaSprite(kind, ph, t), 0, 0, 2, 2, -4, -4, 2, 2));
     push((ctx) => { if (sealLines[kind]) ctx.drawImage(sealLines[kind], 0, 0, 2, 2, -4, -4, 2, 2); ctx.drawImage(bolt, 0, 0, 2, 2, -4, -4, 2, 2); ctx.drawImage(doom, 0, 0, 1, 2, -4, -4, 1, 2); });
     const K = ARENAS[kind]; if (K.phases.some((ph) => ph.columns || ph.glow)) for (const col of FIVE) push((ctx) => { ctx.drawImage(columnOf(col), 0, 0, 2, 2, -4, -4, 2, 2); ctx.drawImage(glowOf(col), 0, 0, 2, 2, -4, -4, 2, 2); });
@@ -148,7 +155,19 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
     else { if ((a.phase || 0) !== arena.phase) { arena.from = arena.phase; arena.pt = now; } Object.assign(arena, a, { kind, phase: a.phase || 0 }); } };
   let occ = []; G.setOccluders = (list) => { occ = list || []; };   /* [x, y] of figures and warnings each frame of a duel (art/index.js): a rim piece fades while any stands behind it */
   G.arenaBeat = (hold = 2.5) => { if (arena) { arena.beat = now; arena.hold = hold; } };
-  G.arenaState = () => (arena ? { x: arena.x, y: arena.y, r: arena.r, phase: arena.phase, kind: arena.kind, k: arenaK() } : null);
+  // the scroll's unrolling (山河社稷图: a phase with `unroll`): its ground is revealed behind a vertical edge moving right to left over
+  // 1.6 s from the phase's beat; the effects (render-spike) draw the roller, the silk's curled lip, its shadow and dust at x
+  const UNROLL = 1.6; let unrollNow = null;
+  const unrollOf = (V) => { if (!arena || arena.leave != null || arena.from === arena.phase || !KIND(arena).phases[arena.phase].unroll) return null; const t = now - arena.pt; if (t >= UNROLL) return null; const u = smooth(0, UNROLL, t); return { u, x: V.W * (1 - u), dir: -1, h0: 0, h1: V.H }; };
+  // a draw cropped to device x0 <= x <= x1 (no clip() in the GL context): drawImage and fillRect under an axis-aligned transform
+  const cropX = (ctx, x0, x1) => { const di = ctx.drawImage, fr = ctx.fillRect, st = ctx.setTransform; let M = [1, 0, 0, 1, 0, 0];
+    const span = (A, E, a, w) => { const X0 = A * a + E, X1 = A * (a + w) + E, lo = Math.max(Math.min(X0, X1), x0), hi = Math.min(Math.max(X0, X1), x1); if (hi <= lo) return null; const p = (X) => (X - E) / A; const q0 = p(A > 0 ? lo : hi), q1 = p(A > 0 ? hi : lo); return [(q0 - a) / w, (q1 - a) / w]; };   /* the kept part, as fractions of the destination */
+    ctx.setTransform = function (...m) { M = m; return st.apply(this, m); };
+    ctx.drawImage = function (img, ...r) { let sx = 0, sy = 0, sw = img.width, sh = img.height, dx, dy, dw, dh; if (r.length === 8) [sx, sy, sw, sh, dx, dy, dw, dh] = r; else if (r.length === 4) [dx, dy, dw, dh] = r; else { [dx, dy] = r; dw = sw; dh = sh; }
+      const f = span(M[0], M[4], dx, dw); if (!f) return; return di.call(this, img, sx + sw * f[0], sy, sw * (f[1] - f[0]), sh, dx + dw * f[0], dy, dw * (f[1] - f[0]), dh); };
+    ctx.fillRect = function (x, y, w, h) { const f = span(M[0], M[4], x, w); if (!f) return; return fr.call(this, x + w * f[0], y, w * (f[1] - f[0]), h); };
+    return () => { ctx.drawImage = di; ctx.fillRect = fr; ctx.setTransform = st; }; };
+  G.arenaState = () => (arena ? { x: arena.x, y: arena.y, r: arena.r, phase: arena.phase, kind: arena.kind, k: arenaK(), unroll: unrollNow } : null);
   const arenaK = () => (!arena ? 0 : arena.leave != null ? 1 - smooth(0, 1.6, now - arena.leave) : smooth(0, 1.6, now - arena.t0));
   const beatK = () => (!arena || !arena.hold ? 0 : Math.max(0, Math.sin(Math.PI * clamp((now - arena.beat) / arena.hold))));
   // the rim: each group of the boss's pieces stands round the bound (every `every`-th of 16 places); a phase shows the group it names
@@ -173,11 +192,16 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
     const line = (w, col) => { c.strokeStyle = col; c.lineWidth = w; c.lineJoin = 'round'; c.beginPath(); P.forEach(([a, b], i) => (i ? c.lineTo(a, b) : c.moveTo(a, b))); c.stroke(); }; line(10, 'rgba(214,186,96,0.35)'); line(5, 'rgba(236,226,190,0.8)'); line(2, 'rgba(252,250,242,1)'); }
   function drawArena(ctx, V) { const k = arenaK(); if (k <= 0.001) { if (arena && arena.leave != null) { arena = null; G.props = G.props.filter((p) => !p.arena); } return; }
     const K = KIND(arena), DA = duelAtlases[arena.kind]; if (!DA) return; const a = arena, D = V.dpr, z = V.z, ph = a.phase, u = smooth(0, 1.2, now - a.pt), cx = V.sx(a.x), cy = V.sy(a.y), bk = beatK(), leaving = a.leave != null;
-    const lay = (fn) => { if (u < 1 && a.from !== ph) { fn(a.from, 1 - u); fn(ph, u); } else fn(ph, 1); };
+    const U = unrollNow = unrollOf(V);
+    const lay = (fn) => { if (U) { let undo = cropX(ctx, -1e9, U.x); try { fn(a.from, 1); } finally { undo(); } undo = cropX(ctx, U.x, 1e9); try { fn(ph, 1); } finally { undo(); } } else if (u < 1 && a.from !== ph) { fn(a.from, 1 - u); fn(ph, u); } else fn(ph, 1); };   /* unrolling: the old phase left of the edge, the new one right of it */
     const [SA, SI] = [DA, DA.img], cell = (n) => SA.cells[n], P = (p) => K.phases[p];
     // the arena's ground: the disc grows from where he landed to the bound
     const grow = leaving ? 1 : Math.min(1, k * 1.3), rx = a.r * z * grow * 1.04, ry = rx * KY; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply';
-    lay((p2, w) => { ctx.globalAlpha = w; ctx.drawImage(arenaSprite(a.kind, p2, 'disc'), cx - rx, cy - ry, rx * 2, ry * 2); }); ctx.globalCompositeOperation = 'source-over';
+    lay((p2, w) => { const A = P(p2), bq = A.brocade && cell(A.brocade);
+      if (bq) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = w * k; const ts = 300 * z; for (let ty = (cy % ts) - ts; ty < V.H; ty += ts) for (let tx = (cx % ts) - ts; tx < V.W; tx += ts) ctx.drawImage(SI, bq[0], bq[1], bq[2], bq[3], tx, ty, ts + 1, ts + 1); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgb(96,78,86)'; ctx.fillRect(0, 0, V.W, V.H); }   /* the scroll's mounting brocade, the whole view (the silk lies over it) */
+      ctx.globalCompositeOperation = bq ? 'source-over' : 'multiply'; ctx.globalAlpha = w; ctx.drawImage(arenaSprite(a.kind, p2, 'disc'), cx - rx, cy - ry, rx * 2, ry * 2);
+      const fq = A.floor && cell(A.floor); if (fq) { ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = w * 0.85; ctx.drawImage(SI, fq[0], fq[1], fq[2], fq[3], cx - rx * 0.98, cy - ry * 0.98, rx * 1.96, ry * 1.96); }   /* the ground's own painting: 梅山's stone, the wind-scoured rock, the scroll's silk */
+      ctx.globalCompositeOperation = 'multiply'; }); ctx.globalCompositeOperation = 'source-over';
     // the thunder seal: its gold lines screened onto the dark (lit lead white and gold in phase 1, flaring on a beat)
     const q = cell(K.seal), SL = K.gold ? sealLines[a.kind] : null, SG = K.gold ? null : sealLines[a.kind]; if (q) { const sw = a.r * 1.6 * z * grow, sh = sw * KY; ctx.globalAlpha = 0.5 * k; ctx.globalCompositeOperation = 'multiply'; if (SG) ctx.drawImage(SG, cx - sw / 2, cy - sh / 2, sw, sh); else ctx.drawImage(SI, q[0], q[1], q[2], q[3], cx - sw / 2, cy - sh / 2, sw, sh); ctx.globalCompositeOperation = 'source-over';   /* the seal's carving, darkened into the ground */
       if (SL) lay((p2, w) => { const st = P(p2).storm, lit = P(p2).seal * (st ? 0.8 + 0.2 * Math.sin(now * 3) : 1) + 0.6 * bk; ctx.globalAlpha = Math.min(1, k * w * lit); ctx.drawImage(SL, cx - sw / 2, cy - sh / 2, sw, sh);
@@ -185,7 +209,7 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
       else lay((p2, w) => { ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, k * w * (P(p2).seal * (P(p2).breathe ? 0.8 + 0.2 * Math.sin(now * 1.3) : 1) + 0.5 * bk)); if (SG) ctx.drawImage(SG, cx - sw / 2, cy - sh / 2, sw, sh); else ctx.drawImage(SI, q[0], q[1], q[2], q[3], cx - sw / 2, cy - sh / 2, sw, sh); ctx.globalCompositeOperation = 'source-over'; }); }   /* a seal in colours: screened up out of the dark, mostly grey (the lights own the colours) */
     /* figure lights are the effects' (render-spike: pale under the hero and generals, gold under the boss); the ground draws none */
     // ink outside the bound, once the wash has reached it
-    const ko = leaving ? k : smooth(0.7, 1, k), Rx = a.r * z * 1.04, Ry = Rx * KY; if (ko > 0.01) { ctx.globalCompositeOperation = 'multiply'; lay((p2, w) => { const img = arenaSprite(a.kind, p2, 'ink'), col = P(p2).ink; ctx.globalAlpha = ko * w; ctx.drawImage(img, cx - Rx, cy - Ry, Rx * 2, Ry * 2);
+    const ko = leaving ? k : smooth(0.7, 1, k), Rx = a.r * z * 1.04, Ry = Rx * KY; if (ko > 0.01) { ctx.globalCompositeOperation = 'multiply'; lay((p2, w) => { if (P(p2).brocade) return; const img = arenaSprite(a.kind, p2, 'ink'), col = P(p2).ink; ctx.globalAlpha = ko * w; ctx.drawImage(img, cx - Rx, cy - Ry, Rx * 2, Ry * 2);
         ctx.fillStyle = `rgb(${col})`; ctx.fillRect(0, 0, V.W, Math.max(0, cy - Ry)); ctx.fillRect(0, cy + Ry, V.W, V.H); ctx.fillRect(0, cy - Ry, Math.max(0, cx - Rx), Ry * 2); ctx.fillRect(cx + Rx, cy - Ry, V.W, Ry * 2); }); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
     // his sky: it rolls in over the rim (top bank down, a lower bank up from the bottom edge), drifts, hangs lower in the storm, lights from inside on a beat
     const ks = leaving ? k : smooth(0.2, 1, k), roll = 1 - ks;
@@ -195,6 +219,12 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
         for (let i = 0, X = -drift - wd * 0.85; X < V.W; X += wd * 0.85, i++) { const f = i % 2 ? -1 : 1; ctx.setTransform(f, 0, 0, flipY, f < 0 ? X + wd : X, Y); ctx.drawImage(SI, q2[0], q2[1], q2[2], q2[3], 0, 0, wd, h); } ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; };
       bank(y0, 1, ks * w, 'source-over'); if (A.shade) { ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = ks * w; ctx.fillStyle = `rgb(${A.shade})`; ctx.fillRect(0, 0, V.W, Math.max(0, y0 + h * 0.98)); ctx.globalCompositeOperation = 'source-over'; }   /* a bright painted sky taken down to the night's value */
       // 五色神光: soft columns of the five colours rise through the cloud bank, brightest at the root (its lower edge), breathing and swaying, motes drifting up them
+      // 梅山's white mist, lying along the bound (thin over the fight): the field's own mist strokes, drifting
+      if (A.mist) { const Rr = a.r * z * 1.04; for (let i = 0; i < 30; i++) { const t = (i / 30) * Math.PI * 2 + now * 0.012, q = MIST.cells['mist' + (i % 3)]; if (!q) continue; const rr = 0.78 + 0.2 * ((i * 0.618) % 1), mx = cx + Math.cos(t) * Rr * rr, my = cy + Math.sin(t) * Rr * KY * rr, sw = q[2] * z * 1.1, sh = q[3] * z * 0.45;   /* lying flat on the stone, thickest at the bound */
+          ctx.globalAlpha = ks * w * (0.3 + 0.12 * Math.sin(now * 0.3 + i)); ctx.drawImage(MIST.img, q[0], q[1], q[2], q[3], mx - sw / 2 + Math.sin(now * 0.1 + i) * 30 * z, my - sh * 0.7, sw, sh); } ctx.globalAlpha = 1; }
+      // 八九玄功's wind: thin dark streaks blowing across the ring (dark, so the effects' flying white is the brightest thing)
+      if (A.wind) { const Rr = a.r * z; ctx.fillStyle = 'rgb(14,18,26)'; for (let i = 0; i < 26; i++) { const f = (now * (0.35 + 0.1 * (i % 4)) + i * 0.137) % 1, yy = cy + (((i * 0.618) % 1) * 2 - 1) * Rr * KY * 0.95, xx = cx - Rr * 1.1 + f * Rr * 2.2, len = (60 + 70 * ((i * 0.41) % 1)) * z;
+          ctx.globalAlpha = ks * w * 0.55 * Math.sin(f * Math.PI); ctx.fillRect(xx, yy, len, Math.max(1.5, 2.2 * z)); ctx.fillRect(xx + len * 0.2, yy + 4 * z, len * 0.6, Math.max(1, 1.2 * z)); } ctx.globalAlpha = 1; }
       if (A.columns) { const root = y0 + h * 1.25, sp = V.W / 5; for (let i = 0; i < 5; i++) { const col = FIVE[i], br = 0.8 + 0.2 * Math.sin(now * 1.1 + i * 1.7), X = (i + 0.5) * sp + Math.sin(now * 0.4 + i) * 10 * D, cw = (120 + 20 * Math.sin(i * 2.3)) * D;
           ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, ks * w * 0.95 * br); ctx.drawImage(columnOf(col), X - cw, 0, cw * 2, root);   /* the pigment, to the top of the view */
           ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, ks * w * 0.85 * br); ctx.drawImage(columnOf(col), X - cw * 0.55, 0, cw * 1.1, root);   /* its light */
@@ -318,7 +348,7 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
         G.foot = foot * D; }
       if (arena) drawArena(ctx, V);
       if (upQ.length && !inDuel()) { if (ctx.prewarm) ctx.prewarm(upQ.shift()); else upQ.length = 0; }   /* the renderer's own upload (GL); Canvas 2D needs none */
-      { const t0 = performance.now(), busy = t0 - lastBase > 20; lastBase = t0;   /* steps up to about 3 ms a frame, none on a frame that is already late */
+      { const t0 = performance.now(), late = t0 - lastBase > 20, busy = late && skipped < 10; lastBase = t0; skipped = busy ? skipped + 1 : 0;   /* a late frame is skipped, but never ten in a row (a busy machine would starve it) */   /* steps up to about 3 ms a frame, none on a frame that is already late */
         while (!busy && performance.now() - t0 < 3) { const i = inDuel() ? warm.findIndex((e) => e[0] === arena.kind) : warm.length && !G.holdWarm ? 0 : -1; if (i < 0) break; const step = warm.splice(i, 1)[0][1]; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; step(ctx); } }
       for (let w = drains.length - 1; w >= 0; w--) if (!drains[w][0].some((im) => upQ.includes(im)) || performance.now() > drains[w][1]) drains.splice(w, 1)[0][2]();
       for (let w = waiters.length - 1; w >= 0; w--) if (ready(waiters[w][0], waiters[w][2])) waiters.splice(w, 1)[0][1](true);
@@ -341,11 +371,11 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
     },
     /** the weather now, as data (see FALL): {kind, fall, veil, farVeil, dim, wind}. A renderer that draws the falling
      *  particles itself sets `ground.ownFall = true`; drawOver then draws nothing. */
-    weatherState: () => ({ kind: L.weather, fall: weather.fall || null, layers: (FALL[L.weather] || FALL.clear).layers, amount: L.weather === 'dust' ? 0.45 : 1, wind: WIND[L.weather] ?? 0, veil: weather.veil || 0, farVeil: weather.farVeil || 0, dim: weather.dim || null }),
+    weatherState: () => { const f = 1 - arenaK(); return { kind: L.weather, fall: f > 0.02 ? weather.fall || null : null, layers: (FALL[L.weather] || FALL.clear).layers, amount: (L.weather === 'dust' ? 0.45 : 1) * f, wind: WIND[L.weather] ?? 0, veil: (weather.veil || 0) * f, farVeil: (weather.farVeil || 0) * f, dim: weather.dim || null }; },   /* the field's weather goes with the field under a duel's arena (its own sky and wind take over) */
     ownFall: false,
     /** what falls, over the figures: two sheets of rain or snow at two speeds. Thin, so the battle still reads. */
     drawOver(ctx, V) {
-      const kind = weather.fall; if (!kind || G.ownFall || !(V.W > 0)) return; const img = fallOf(kind), D = V.dpr, k = (kind === 'rain' ? 1.3 : 1.6) * D;
+      const kind = weather.fall; if (!kind || G.ownFall || !(V.W > 0) || arenaK() > 0.98) return; const img = fallOf(kind), D = V.dpr, k = (kind === 'rain' ? 1.3 : 1.6) * D;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over';
       for (const [sp, a, sc] of kind === 'rain' ? [[620, 0.55, 1], [900, 0.4, 1.6]] : kind === 'dust' ? [[520, 0.8, 1.4], [760, 0.55, 2.2]] : [[46, 1, 1.3], [80, 0.85, 2.2]]) {
         const s = k * sc, T = 256 * s, oy = kind === 'dust' ? (now * 18 * D) % T : (now * sp * D) % T, ox = kind === 'rain' ? (now * sp * 0.28 * D) % T : kind === 'dust' ? (now * sp * D) % T : (Math.sin(now * 0.7) * 30 * D + now * 12 * D) % T;
@@ -364,7 +394,7 @@ export async function loadGround(step = () => {}, seed = 7, firstScene = 'xiqi')
       // a thing whose foot is up in the far band's mist is lost in it (it would otherwise stand on the distant range)
       /* Zhaoge's wall, gate, palace and standards come out of the band's mist together, as the wall's own line clears the band */
       if (arena && !p.arena) { ctx.globalAlpha *= 1 - arenaK(); if (ctx.globalAlpha < 0.01) return; }   /* the field's own things go with the ink wash while an arena is up, and come back with the drain */
-      if (p.arena) { const k = arenaK(), ph = arena ? arena.phase || 0 : 0, u = arena ? smooth(0, 1.2, now - arena.pt) : 1, want = (pp) => (KIND(arena).phases[pp].rim === p.arena ? 1 : 0), w = arena && arena.from !== ph ? want(arena.from) * (1 - u) + want(ph) * u : want(ph);
+      if (p.arena) { const k = arenaK(), ph = arena ? arena.phase || 0 : 0, u = arena ? smooth(0, 1.2, now - arena.pt) : 1, want = (pp) => (KIND(arena).phases[pp].rim === p.arena ? 1 : 0), w = unrollNow ? (X > unrollNow.x ? want(ph) : want(arena.from)) : arena && arena.from !== ph ? want(arena.from) * (1 - u) + want(ph) * u : want(ph);
         const [A, I] = standing(p.cell), q = A.cells[p.cell]; let hid = false; if (q) { const wq = q[2] / q[6], left = p.flip < 0 ? p.x - (wq - q[4]) : p.x - q[4]; for (const [ox, oy] of occ) if (oy < p.y + 10 && (p.y - oy) * KY < q[5] && ox > left - 24 && ox < left + wq + 24) { hid = true; break; } }
         p.oa = (p.oa ?? 1) + ((hid ? 0.25 : 1) - (p.oa ?? 1)) * 0.2;   /* eased to a quarter while a figure or a warning is behind it */
         const kp = arena && arena.leave != null ? k : smooth(0.6, 1, k); if (kp * w <= 0.01) return; ctx.globalAlpha *= kp * w * p.oa; piece(ctx, A, I, p.cell, X, Y, z, p.flip, 1); return; }
