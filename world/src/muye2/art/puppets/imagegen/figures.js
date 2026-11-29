@@ -27,7 +27,7 @@ export const KEY_FIGURES = {
   // 纣王's end (the user's choice, 11-29): robed and crowned, kneeling on the gilded dais, the 碧圭 in both hands; a held figure (heldPose)
   'shang:zhouwang-end': { file: 'zhouwang-end', height: 130, side: 'shang', foot: true, held: true, shadow: [40, 7, 0.4] },
   'shang:wenzhong': { file: 'wenzhong', height: 143, duel: 1.5, side: 'shang', shadow: [39, 7, 0.42], attack: { up: [-70, 20], hit: [30, 50], fol: [18, 36] }, attack2: [-35, 65, 40], eye: 'thirdEye' },
-  'zhou:jiangziya': { file: 'jiangziya', height: 112, side: 'zhou', shadow: [32, 6, 0.4], attack: { up: [-55, -25], hit: [14, 22], fol: [8, 12] } },
+  'zhou:jiangziya': { file: 'jiangziya', height: 112, side: 'zhou', mounted: true, blow: { up: [-80, 15], hit: [20, 45], back: 15, fwd: 15 }, shadow: [32, 6, 0.4], attack: { up: [-55, -25], hit: [14, 22], fol: [8, 12] } },
   'shang:zhangguifang': { file: 'zhangguifang', height: 124, side: 'shang', shadow: [33, 6, 0.4], attack: { up: [-35, 62], hit: [30, 86], fol: [22, 80] } },
   'shang:dengzhong': { file: 'dengzhong', height: 124, side: 'shang', shadow: [35, 7, 0.4] },
   'shang:zhangjie': { file: 'zhangjie', height: 124, side: 'shang', shadow: [35, 6, 0.4], attack: { up: [-35, 62], hit: [30, 86], fol: [22, 80] } },
@@ -565,7 +565,7 @@ const ZW_BLOW = { high: yhP({ torso: 12, head: 4, arm: 35, hand: 25, T: 105 }), 
   back: yhP({ torso: 8, head: -2, arm: -25, hand: 0, T: 70 }), cast: yhP({ torso: 4, head: 2, arm: -10, hand: 0, T: -10 }) };
 const ZW_SHAPE = { goldBlade: 'high', bambooWhip: 'high', pillar: 'high', towerThrow: 'high', holdThree: 'lance', snowBlades: 'back', ringOfRiders: 'back',
   unhorsingShout: 'cast', dragonBanners: 'cast', foxBlades: 'cast', wrongedSouls: 'cast', yangQi: 'cast', towerFire: 'cast' };
-// ---- the mounted generals (KEY_FIGURES mounted: 黄飞虎, 邓婵玉; 姜子牙, 郑伦 and 黄天化 to follow): the rider alive on the mount's gait (unitPose
+// ---- the mounted generals (KEY_FIGURES mounted: 黄飞虎, 邓婵玉, 姜子牙; 郑伦 and 黄天化 to follow): the rider alive on the mount's gait (unitPose
 // gives the mount and the old keys). The seat takes the mount's rock and pitch, the body leans into his speed and into a start and
 // sits back on a stop, the head held steadier than the body; the leg in the stirrup gives with each beat; cloth (cloak, banner, plume,
 // the breath) is drawn back with his speed and swings on a start or a stop (o.cloth, the spring drawUnit keeps) and sways at rest. His
@@ -586,9 +586,18 @@ function mountedPose(fig, P, u, now, x, y, o) {
   if (strike) { const W = [[0, 0], at.up, at.hit, at.fol, [0, 0]], T = [-0.22, 0, 0.08, 0.3, 0.7], D = [0, -1, 1, 0.5, 0];
     let i = 0; while (i < 3 && s > T[i + 1]) i++; const q = easeS(Math.max(0, Math.min(1, (s - T[i]) / (T[i + 1] - T[i]))));
     arm = W[i][0] + (W[i + 1][0] - W[i][0]) * q; wpn = W[i][1] + (W[i + 1][1] - W[i][1]) * q; drive = D[i] + (D[i + 1] - D[i]) * q; }
+  // a whole-figure blow (KEY_FIGURES blow: a one-piece arm thrown from the shoulder, the body doing most of it): the torso winds back
+  // and up in the gather, the weapon arm raised from the shoulder and the weapon cocked; then the drive forward and down past the
+  // mount's neck, the weapon swept through its arc ahead of the arm; held a beat, then home. twice: a second blow that many seconds
+  // after the first (郑伦's two 降魔杵); second: the far weapon's fall that much after the near one (黄天化's hammers)
+  const BW = fig.F.blow; let bHit = 0, bTor = 0, w2 = null;
+  if (strike && BW) { const env = (t) => { const gA = t < 0.06 ? easeS(Math.max(0, (t + 0.22) / 0.28)) : 1, hB = t < 0.06 ? 0 : easeS(Math.min(1, (t - 0.06) / 0.08)), rc = t < 0.34 ? 0 : easeS(Math.min(1, (t - 0.34) / 0.36)); return [(1 - hB) * gA * (1 - rc), hB * (1 - rc)]; };   // (the wind-up is the blow's own first 0.06 s when no rhythm let it start before the cast)
+    let [gq, hq] = env(s); if (BW.twice) { const [g2, h2] = env(s - BW.twice); if (s > BW.twice - 0.22) { gq = Math.max(s < BW.twice ? g2 * 0.8 : 0, s < BW.twice ? 0 : gq * 0); hq = s < BW.twice ? hq * (1 - g2) : h2; } }
+    arm = gq * BW.up[0] + hq * BW.hit[0]; wpn = gq * BW.up[1] + hq * BW.hit[1]; drive = hq - gq; bHit = hq; bTor = -BW.back * gq + BW.fwd * hq;
+    if (BW.second != null) { const [g3, h3] = env(s - BW.second); w2 = g3 * BW.up[1] * 0.9 + h3 * BW.hit[1] * 0.9 - 25 * g3; } }
   // the seat and the carriage (the old keys' arm swing on the rules' attack state is replaced by the clock's)
-  R.torso = 3 * g - 0.6 * (M.body || 0) + 1.8 * g * rock + 3 * g + 0.6 * acc + 0.8 * br * rest + (strike ? 6 * drive : 0);   // (the cloak cut whole behind him opens a seam past about 7 degrees)
-  R.head = -0.55 * (R.torso - 3 * g) + 1.2 * Math.sin(now * 1.1 + id) - (strike ? 3 * drive : 0);
+  R.torso = 3 * g - 0.6 * (M.body || 0) + 1.8 * g * rock + 3 * g + 0.6 * acc + 0.8 * br * rest + (strike ? (BW ? bTor : 6 * drive) : 0);   // (the cloak cut whole behind him opens a seam past about 7 degrees)   // (the cloak cut whole behind him opens a seam past about 7 degrees)
+  R.head = -0.55 * (R.torso - 3 * g) + 1.2 * Math.sin(now * 1.1 + id) - (strike ? (BW ? -0.35 * bTor : 3 * drive) : 0);   // (in a whole-figure blow the head follows the drive)
   R.arm = strike ? arm : 2 * Math.sin(now * 1.5 + id) * rest + 3 * g * Math.sin(ph + 1.2) - 0.6 * acc;
   R.weapon = strike ? wpn : -2 * Math.sin(now * 1.5 + 0.4 + id) * rest + 2.5 * g * Math.sin(ph + 1.8);
   if (B.arm2) R.arm2 = strike ? -0.4 * arm : 6 * g * Math.sin(ph + 2.4) + 2 * Math.sin(now * 1.6 + id) * rest - acc;
@@ -605,7 +614,7 @@ function mountedPose(fig, P, u, now, x, y, o) {
   if (B.plume) R.plume = 0.9 * cl + sway(3, 2.1, 2) + 3 * g * Math.sin(ph + 1.6) + (strike ? -6 * drive : 0);
   if (B.breath) R.breath = 0.6 * cl + sway(4, 0.9, 3);
   // the mount checks under the blow: its body dips into the drive
-  if (strike) { M.body = (M.body || 0) + 2 * Math.max(0, drive); M.neck = (M.neck || 0) - 3 * Math.max(0, drive); }
+  if (strike) { M.body = (M.body || 0) + (BW ? -3 * Math.max(0, -drive) + 4 * bHit : 2 * Math.max(0, drive)); M.neck = (M.neck || 0) - (BW ? 9 * bHit - 4 * Math.max(0, -drive) : 3 * Math.max(0, drive)); }   // (a whole-figure blow: the forehand gathers, then surges and the neck thrusts)
   if (u.state === 'stun' && !strike) { const t = u.stateT || 0, k = t < 0.1 ? easeS(t / 0.1) : Math.max(0, 1 - (t - 0.1) / 0.5); R.torso -= 12 * k; R.head -= 9 * k; R.arm += 16 * k; R.weapon += 18 * k; if (B.arm2) R.arm2 += 20 * k; }
   return { ...P, mount: M, rider: R };
 }
