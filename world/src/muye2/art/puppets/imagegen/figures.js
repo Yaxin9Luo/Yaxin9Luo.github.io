@@ -88,7 +88,7 @@ export const KEY_FIGURES = {
   'hero:wuwang-afoot': { file: 'wuwang-afoot', height: 84, side: 'zhou', foot: true, shadow: [18, 4, 0.45], attack: { up: [40, -4], hit: [-30, 2], fol: [-14, 2] } },   // his spear is cut level: the thrust is the arm drawing back then driving forward, the spear kept near 0
   // 显圣 true forms (the general revealed as a god, temple-mural iconography in this hand): apparitions up to 2.6H
   'zhou:yangjian-true': { travel: true, file: 'yangjian-t2', height: 143, side: 'zhou', foot: true, shadow: [46, 8, 0.35], level: ['hound'], roll: { hound: [1.5, 0.25] }, limits: { head: [-3, 3], arm: [-6, 8], cloak: [-3, 4] }, attack: { up: [-6, 0], hit: [8, 0], fol: [4, 0] } },
-  'zhou:nezha-true': { travel: true, file: 'nezha-t2', height: 124, side: 'zhou', foot: true, hover: 7, shadow: [26, 6, 0.3], attack: { up: [-14, 0], hit: [12, 0], fol: [6, 0] } },
+  'zhou:nezha-true': { travel: true, spin: { r: 30 }, hands: { weapon2: [-8, 10, 0.04], ring: [-10, 22, 0.08], sword: [-10, 20, 0.12], brick: [-10, 22, 0.16], bell: [-6, 12, 0.22] }, file: 'nezha-t2', height: 124, side: 'zhou', foot: true, hover: 7, shadow: [26, 6, 0.3], attack: { up: [-14, -8], hit: [12, 10], fol: [6, 5] } },
   'zhou:huangfeihu-true': { travel: true, file: 'huangfeihu-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-30, 20], hit: [20, 10], fol: [12, 6] } },
   'zhou:leizhenzi-true': { travel: true, file: 'leizhenzi-t2', height: 124, side: 'zhou', foot: true, hover: 19, shadow: [22, 5, 0.25], attack: { up: [-50, 20], hit: [30, 40], fol: [18, 28] } },
   'zhou:dengchanyu-true': { travel: true, file: 'dengchanyu-t2', height: 143, side: 'zhou', shadow: [40, 8, 0.35], attack: { up: [-60, -10], hit: [22, 10], fol: [12, 6] } },
@@ -332,7 +332,7 @@ export async function loadKeyFigures(keys = Object.keys(KEY_FIGURES), { base = B
         if (!L) lastPos.set(u.id, [x, y, now, 0]); else if (dt > 0.001) { const v = Math.hypot(x - L[0], y - L[1]) / dt, k = Math.min(1, dt / 0.15); L[3] += (v - L[3]) * k; L[0] = x; L[1] = y; L[2] = now; }
         o = { ...o, v: (lastPos.get(u.id) || [0, 0, 0, 0])[3] };
         // a figure with planted feet (KEY_FIGURES legs): the ground he has covered, so his step is keyed to it (a jump of the rules is not a step)
-        if (figs[key].F.legs || figs[key].F.wheels || figs[key].F.wings || figs[key].F.robe || figs[key].F.mounted) { const G0 = gaitAt.get(u.id) || { d: 0, x, y, t: now, v: 0, acc: 0, c: 0, cv: 0 }, dd = Math.hypot(x - G0.x, y - G0.y), dt = Math.min(0.1, Math.max(0, now - G0.t));
+        if (figs[key].F.legs || figs[key].F.wheels || figs[key].F.spin || figs[key].F.wings || figs[key].F.robe || figs[key].F.mounted) { const G0 = gaitAt.get(u.id) || { d: 0, x, y, t: now, v: 0, acc: 0, c: 0, cv: 0 }, dd = Math.hypot(x - G0.x, y - G0.y), dt = Math.min(0.1, Math.max(0, now - G0.t));
           G0.d += dd < 40 ? dd : 0; G0.x = x; G0.y = y; G0.t = now;
           // the gait's phase, accumulated at each moment's own step (a step that grows with speed must not jump the feet)
           { const LG = legGeom(figs[key]); if (LG && dd < 40) { const p0 = G0.ph || 0; G0.ph = p0 + dd / (2 * legStep(LG, o.v || 0).S * figs[key].scale);
@@ -344,7 +344,7 @@ export async function loadKeyFigures(keys = Object.keys(KEY_FIGURES), { base = B
             const tgt = 16 * Math.min(1, v1 / 260) - 0.025 * G0.acc; G0.cv += (90 * (tgt - G0.c) - 11 * G0.cv) * dt; G0.c += G0.cv * dt; }
           // on wheels (哪吒): the wheels' turn from the ground covered (never faster than 10 degrees a frame, so the eight spokes never
           // seem to turn back), a slow turn while he hovers; the body's bob and the cloth's wave, each at its own rate for his speed
-          const WH = figs[key].F.wheels;
+          const WH = figs[key].F.wheels || figs[key].F.spin;
           if (WH) { const s1 = Math.min(1, (o.v || 0) / 220), r = WH.r * figs[key].scale; G0.sa = (G0.sa || 0) + Math.min((dd < 40 ? dd : 0) / r + 1.2 * dt, 10.5 * dt);
             G0.bp = (G0.bp || 0) + dt * (0.45 + 1.15 * s1); G0.wp = (G0.wp || 0) + dt * (2.2 + 5.5 * s1); }
           if (figs[key].F.wings) G0.fp = (G0.fp || 0) + dt * (1.1 + 1.5 * Math.min(1, (o.v || 0) / 220));   // the wings' beat, at its rate for his speed
@@ -1019,10 +1019,17 @@ function unitPose(fig, u, now, x, y, o = {}) {
   // gain: a key's motion scaled for one figure (土行孙 riding his earth-wave: his legs pump on it rather than stride, his body
   // rocks less); roll: { part: [degrees, phase] } a rolling sway added in step with the walk (slowly when he stands)
   if (F.gain) for (const k in F.gain) if (typeof R[k] === 'number') R[k] *= F.gain[k];
+  // hands: weapons turning in their fists through a true form's strike, each a beat after the last ({ part: [gather, blow, lag s] }),
+  // and a slow sway at rest (哪吒's true form: the near 火尖枪 drive, the far 乾坤圈, sword and 金砖 flick back in turn, the bell swings)
+  if (F.hands) { let i = 0; for (const k in F.hands) { const [hg, hh, lag] = F.hands[k], s = o.strike != null && st !== 'dead' && st !== 'windup' ? o.strike - lag : null;
+    const e = s == null || s <= -0.22 || s >= 0.7 ? 0 : s < 0 ? hg * easeS((s + 0.22) / 0.22) : s < 0.08 ? hg + (hh - hg) * easeS(s / 0.08) : s < 0.3 ? hh : hh * (1 - easeS((s - 0.3) / 0.4));
+    R[k] = (R[k] || 0) + e + 2.5 * Math.sin(now * 1.4 + 1.3 * i++ + (u.id || 0)); } }
   if (F.roll) { const w = still ? now * 0.7 : phase * 2; for (const k in F.roll) R[k] = (R[k] || 0) + F.roll[k][0] * Math.sin((w + F.roll[k][1]) * Math.PI * 2); }
   if (F.limits) for (const k in F.limits) if (typeof R[k] === 'number') R[k] = Math.max(F.limits[k][0], Math.min(F.limits[k][1], R[k]));
   // level: parts that keep their own angle however the torso leans (杨戬's hound runs on the ground beside him; its pivot is the torso's)
   if (F.level) for (const k of F.level) R[k] = (R[k] || 0) - (R.torso || 0);
+  // spin: the 风火轮's spokes (哪吒's true form) turn inside their rims with the ground covered, on drawUnit's wheel clock
+  if (F.spin) { const a = ((o.spin != null ? o.spin : now * 1.2) / D2R_) % 360; R.wheelN = a; R.wheelF = a + 22.5; }
   { // squash and stretch: the wind-up settles and widens him, the blow stretches him out
     const an = st === 'windup' ? Math.min(1, t / 0.4) : 0, sx = st === 'attack' && t < 0.25 ? 1 - t / 0.25 : 0;
     if ((an || sx) && !R.$sq) R.$sq = { torso: [1 + 0.05 * an - 0.04 * sx, 1 - 0.08 * an + 0.07 * sx] }; }
