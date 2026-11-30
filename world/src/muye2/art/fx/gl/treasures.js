@@ -53,8 +53,8 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       silks.push({ at: clock, x: e.x, y: e.y, dx: h ? e.x - h.x : 0, dy: h ? e.y - h.y : 0, follow: !e.fixed, R: e.radius || 165, ang: ev ? TAU : ((e.angle || 120) * Math.PI) / 180, dir: e.dir || 0, ev, turn, lv: e.level || 1, life: ev ? 1.2 : 0.8, v: silks.length % 2 });
       /* no wet wash under the silk: at the page's scale its drops read as a ring of pools (the lead, twice); the water bands carry the water */ }
     if (e.type === 'cast' && e.id === 'fireSpear') { const L = e.length || 230, ev = !!e.evolved, d = e.dir || 0, k = 0.5 + 0.2 * Math.min(1.5, (e.width || 34) / 34 - 1) + (ev ? 0.15 : 0);
-      thrusts.push({ at: clock, x: e.x, y: e.y, d, L, k, v: thrusts.length % 2, base: !ev && !e.fork, w: e.width || 34 });
-      if (ev || e.fork) { const fa = e.forkAngle || 0.45, fl = (e.forkLength || 0.65) * L; for (const s of [-1, 1]) thrusts.push({ at: clock + 0.03, x: e.x, y: e.y, d: d + s * fa, L: fl, k: k * 0.8, v: (thrusts.length + 1) % 2 }); }
+      thrusts.push({ at: clock, x: e.x, y: e.y, d, L, k, v: thrusts.length % 2, paint: !thrusts.some((q) => q.paint && clock - q.at < 0.45), w: e.width || 34 });   /* (the unions round: several painted jets at once walled off the fight) one painted thrust at a time; the rest stay brush strokes */
+      if (ev || e.fork) { const fa = e.forkAngle || 0.45, fl = (e.forkLength || 0.65) * L; for (const s of [-1, 1]) thrusts.push({ at: clock + 0.03, x: e.x, y: e.y, d: d + s * fa, L: fl, k: k * 0.45, v: (thrusts.length + 1) % 2 }); }   /* the forks stay brush strokes, thinner beside the painted jet (the unions round: as painted jets they made a wall of fire; at full width, red feather bundles) */
       if (ink && ev && clock - fireAt > 1.2) { fireAt = clock; ink.bloom({ x: e.x + Math.cos(d) * L * 0.5, y: e.y + Math.sin(d) * L * 0.5, w: L * 1.4, splats: BREAK_SCRIPT, pigment: 'fire', life: 3.5, dry: [0.8, 1.5], sink: 2.2, hero: true }); } }
     // the hero's weapons (content/weapons.js): each blow one stroke, leaving from the weapon (until the figures give its tip on the
     // blow frame, 40 units ahead of him along the blow); the stroke effects draw nothing for them
@@ -860,7 +860,7 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       else { if (s0 < 0.08) sq = 0.9 + 0.1 * (s0 / 0.08); const l = Math.max(0, (s0 - 0.5) / 0.3); yo = l * l * 560 * z; a = 1 - l * l; }
       // over his drawn figure: none (from its first frame), or fading out in 0.1 s if he rides into it; he is drawn over it whole in any case
       const hw = (M.w * k) / 2, yT = Y - M.cy * k, yB = Y + (M.h - M.cy) * k, yM = yT + (yB - yT) * 0.42, on = hoodOnHero(c, V, X - hw * 0.94, yM, X + hw * 0.94, yB) || hoodOnHero(c, V, X - hw * 0.6, yT, X + hw * 0.6, yM),   /* its shape: the body, then the narrower dome and pearl */ dtc = clock - (o.seenAt ?? clock); o.seenAt = clock; o.hx = Math.max(0, Math.min(1, (o.hx ?? (on ? 1 : 0)) + (on ? 1 : -1) * dtc * 10)); const onHero = 1 - o.hx;   /* (judged where it stands, not where it falls) */
-      if (a * onHero <= 0.004) continue; c.setTransform(k, 0, 0, k * sq, X, Y - yo); c.globalAlpha = a * onHero; c.drawImage(FC.img['firecover-cover'], -M.cx, -M.cy);
+      if (on || a * onHero <= 0.004) continue;   /* (the unions round: fading over him it left a pale box under his horse) a hood his drawn figure overlaps is dropped at once */ c.setTransform(k, 0, 0, k * sq, X, Y - yo); c.globalAlpha = a * onHero; c.drawImage(FC.img['firecover-cover'], -M.cx, -M.cy);
       // tongues of flame licking out under the rim while it stands shut
       if (s0 >= 0.04 && s0 < 0.55) { const F = FC.m['firecover-flame'], u = (s0 - 0.04) / 0.51, fa = Math.min(1, u * 5) * Math.min(1, (1 - u) * 4);
         for (let j = 0; j < 4; j++) { const side = j % 2 ? 1 : -1, xr = side * (0.36 + 0.1 * (j >> 1)), kf = (0.34 + 0.08 * Math.sin(s0 * 22 + j * 1.7)) * o.r * z / F.h * 1.6;
@@ -947,25 +947,25 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // 火尖枪's base thrust painted (baked/firespear/, gen/firespearpics.prep.mjs; round 2, the treasures audit: one thin stroke gone in 0.38 s
   // could not be seen): the spear's head with its blade of flame slides out from his hand in 0.08 s, the jet of painted fire runs on from its point to
   // the line's reach and holds, then both are drawn back by 0.45 s. Over the figures (under them a crowd hid it), thinned near him. The
-  // evolved forked fire stays the brush thrusts below.
+  // evolved thrust is painted too (one at a time), its two forks staying brush strokes.
   let FS = null; const FS_JSON = new URL('../baked/firespear/firespear.json', import.meta.url).href, FS_JSON_PICS = { 'firespear-spear': new URL('../baked/firespear/firespear-spear.webp', import.meta.url).href, 'firespear-jet': new URL('../baked/firespear/firespear-jet.webp', import.meta.url).href };
   fetch(FS_JSON).then((r) => r.json()).then(async (m) => { const img = {}; for (const n of Object.keys(m)) { if (!FS_JSON_PICS[n]) continue; img[n] = await createImageBitmap(await (await fetch(FS_JSON_PICS[n])).blob()); warm(img[n]); } FS = { m, img }; }).catch((e) => console.warn('treasures: the fire spear did not load', e));
   function spearsOver(c, V) { if (!FS) return; const z = V.z;
-    for (const o of thrusts) { if (!o.base) continue; const t = clock - o.at; if (t < 0 || t > 0.45) continue; const cs = Math.cos(o.d), sn = Math.sin(o.d) * V.KY, n = Math.hypot(cs, sn), ux = cs / n, uy = sn / n, lift = 70 * z, Lr = Math.min(o.L, 330);   /* (round 2, the lead: from under the horse's belly it read as a second spear) from his hand height, a little to the target's side */
+    for (const o of thrusts) { if (!o.paint) continue; const t = clock - o.at; if (t < 0 || t > 0.45) continue; const cs = Math.cos(o.d), sn = Math.sin(o.d) * V.KY, n = Math.hypot(cs, sn), ux = cs / n, uy = sn / n, lift = 70 * z, Lr = Math.min(o.L, 330);   /* (round 2, the lead: from under the horse's belly it read as a second spear) from his hand height, a little to the target's side */
       const out = Math.min(1, t / 0.08), back = Math.max(0, (t - 0.3) / 0.15), a = 1 - back * back, tipD = (30 + 62 * out - 50 * back) * z, X0 = V.sx(o.x) + ux * 14 * z, Y0 = V.sy(o.y) - lift;
       // the jet: from the spear's point to the reach
       const Jt = FS.m['firespear-jet'], jl = Math.max(0, (Lr * z - tipD) * Math.min(1, Math.max(0, (t - 0.03) / 0.1))), kx = jl / Jt.w, ky = (o.w * 1.9 * z) / Jt.h, jx = X0 + ux * tipD, jy = Y0 + uy * tipD;
       if (kx > 0.001) { c.setTransform(ux * kx, uy * kx, -uy * ky, ux * ky, jx, jy); c.globalAlpha = a * 0.95 * Math.max(0.5, veil(V, jx, jy)); c.drawImage(FS.img['firespear-jet'], -Jt.cx, -Jt.cy); }
       // the spear's head: its point at tipD along the thrust, 72 units with its short stub of shaft
-      const Sp = FS.m['firespear-spear'], ks = (72 * z) / Sp.w, sx = X0 + ux * tipD, sy = Y0 + uy * tipD; c.setTransform(ux * ks, uy * ks, -uy * ks, ux * ks, sx, sy); c.globalAlpha = a * Math.max(0.5, veil(V, sx, sy)); c.drawImage(FS.img['firespear-spear'], -Sp.cx, -Sp.cy); }
+      { const Sp = FS.m['firespear-spear'], ks = (72 * z) / Sp.w, sx = X0 + ux * tipD, sy = Y0 + uy * tipD; c.setTransform(ux * ks, uy * ks, -uy * ks, ux * ks, sx, sy); c.globalAlpha = a * Math.max(0.5, veil(V, sx, sy)); c.drawImage(FS.img['firespear-spear'], -Sp.cx, -Sp.cy); } }
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
-  function thrustsDraw(c, V) { for (let i = 0; i < thrusts.length; i++) { const o = thrusts[i], t = clock - o.at; if (t < 0) continue; if (t > 0.45) { thrusts.splice(i--, 1); continue; } if (FS && o.base) continue; if (t > 0.38) continue;
+  function thrustsDraw(c, V) { for (let i = 0; i < thrusts.length; i++) { const o = thrusts[i], t = clock - o.at; if (t < 0) continue; if (t > 0.45) { thrusts.splice(i--, 1); continue; } if (FS && o.paint) continue; if (t > 0.38) continue;
       const draw = Math.min(1, t / 0.06), a = t < 0.12 ? 1 : 1 - (t - 0.12) / 0.26, from = Math.max(0, (t - 0.14) / 0.24);     // thrust out in 0.06 s, held, then gone from the hand first
-      const L = Math.min(o.L, 240); ribbon(c, `wthrust_${o.v}`, (s) => [V.sx(o.x + Math.cos(o.d) * L * s), V.sy(o.y + Math.sin(o.d) * L * s) - 34 * V.z], Math.min(o.k, 0.6) * V.z, a, from, draw, 8, V); } }   // reach by the lane on the ground, not by a stroke across the screen
+      const L = Math.min(o.L, 240); ribbon(c, `wthrust_${o.v}`, (s) => [V.sx(o.x + Math.cos(o.d) * L * s), V.sy(o.y + Math.sin(o.d) * L * s) - 34 * V.z], Math.min(o.k, FS ? 0.3 : 0.6) * V.z, a, from, draw, 8, V); } }   /* beside the painted jet the brush thrusts are thin lines */   // reach by the lane on the ground, not by a stroke across the screen
   // a lane is a full stroke for its first 0.3 s, then a thin low ember line for the rest of its burn (the user, 2026-11-26:
   // the evolved spear's forks left a standing star of thick red strokes over most of the screen); many lanes share their strength
   function lanesDraw(c, V) { const share = Math.min(1, 6 / Math.max(1, lanes.size)), inDuel = duel.inDuel();
-    for (const o of lanes.values()) { if (inDuel && clock - o.born > 0.35) continue; const t = clock - o.born, out = o.gone >= 0 ? Math.min(1, (clock - o.gone) / 0.5) : 0, draw = Math.min(1, t / 0.1), q = Math.min(1, Math.max(0, (t - 0.3) / 0.25));
+    for (const o of lanes.values()) { if (inDuel && clock - o.born > 0.35) continue; const t = clock - o.born, out = o.gone >= 0 ? Math.min(1, (clock - o.gone) / 0.5) : 0, draw = Math.min(1, t / 0.1), q = FS ? 1 : Math.min(1, Math.max(0, (t - 0.3) / 0.25));   /* (the unions round: in 三昧火龙 three full feathered strokes a thrust, over the painted jet, read as red bundles) with the painted thrust, a lane is only its ember line */
       const a = (1 - q + q * 0.3 * share) * (1 - out), w = (o.ev ? 0.75 : 0.55) * (1 - 0.45 * q);
       const P = (s) => [V.sx(o.x + Math.cos(o.dir) * o.len * s), V.sy(o.y + Math.sin(o.dir) * o.len * s) - 18 * (1 - 0.6 * q) * V.z];
       ribbon(c, `wthrust_${Math.floor(clock * 6 + o.x) % 2}`, P, w * V.z, a, out, draw, 8, V); } }       // the fire flickers by swapping two strokes of one value
