@@ -71,7 +71,7 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     // 玲珑宝塔: each cast's own drops (towerDraw keeps one cast's pagodas together; the spacing parts only pagodas of different casts)
     if (e.type === 'cast' && !e.weapon && e.id === 'tower' && e.shape === 'drop') { towerCasts.push({ at: clock, pts: (e.targets || [{ x: e.x, y: e.y }]).map((p) => [p.x, p.y]) }); if (towerCasts.length > 16) towerCasts.shift(); }
     // 杏黄旗: each time the ward takes a hit or is raised (bannerDraw unfurls the banner and bursts the ward)
-    if (e.type === 'cast' && e.id === 'banner') bannerPops.push({ at: clock, ev: !!e.evolved });
+    if (e.type === 'cast' && e.id === 'banner') { bannerPops.push({ at: clock, ev: !!e.evolved }); if (bannerPops.length > 8) bannerPops.shift(); }
     // 遁龙桩: where each post came down (lotusDraw stands one post per drop)
     if (e.type === 'cast' && !e.weapon && e.id === 'lotus' && e.shape === 'drop') for (const p of e.targets || [{ x: e.x, y: e.y }]) lotusDrops.push({ x: p.x, y: p.y, at: clock });
     // 九龙神火罩: the hood dropped over each target (hoodsDraw)
@@ -1006,7 +1006,11 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     { const b0 = G.build && G.build.treasures, own = b0 && b0.find((t) => t.id === 'banner'); if (BN && own && !own.evolved && !(z && z.evolved)) { bannerBase(c, V, G, layer, z); return; } }
     if (!z) return;
     const X = V.sx(h.x), Y = V.sy(h.y), r = z.r || 125, k = (r / 140) * V.z, b = G.build && G.build.treasures, ev = z.evolved || !!(b && b.find((t) => t.id === 'banner' && t.evolved));
-    if (layer === 'ground') { W.draw(c, 'whalo_gold', X, Y, 0, k, k * V.KY, 0.75); if (ev) W.draw(c, 'whalo_gold', X, Y, 0, -k * 1.2, k * 1.2 * V.KY, 0.5);
+    if (layer === 'ground') { if (BN && ev) { const Wd = BN.m['banner-ward'], kw = (2 * r * 1.1 * V.z) / Wd.w, kwy = (2 * r * 1.1 * V.z * V.KY) / Wd.h, p0 = bannerPops.length ? clock - bannerPops[bannerPops.length - 1].at : 9;   /* (the unions round, 玉虚敕令: the evolved ward was a soft gold halo, near the glow the house rule forbids) the base form's painted cloud ring, a little wider, quiet at 0.45 and full in the burst when the ward returns */
+        c.setTransform(kw, 0, 0, kwy, X, Y); c.globalAlpha = p0 < 0.45 ? 0.45 + 0.55 * (1 - p0 / 0.45) : 0.45; c.drawImage(BN.img['banner-ward'], -Wd.cx, -Wd.cy);
+        if (p0 < 0.45) { const u = p0 / 0.45, g = 1 + 0.5 * u; c.setTransform(kw * g, 0, 0, kwy * g, X, Y); c.globalAlpha = 0.8 * (1 - u); c.drawImage(BN.img['banner-ward'], -Wd.cx, -Wd.cy); }
+        c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
+      else { W.draw(c, 'whalo_gold', X, Y, 0, k, k * V.KY, 0.75); if (ev) W.draw(c, 'whalo_gold', X, Y, 0, -k * 1.2, k * 1.2 * V.KY, 0.5); }
       if (ev) { const sw = Math.sin(clock * 1.4) * 0.03; W.draw(c, 'wflag', V.sx(h.x - 165), V.sy(h.y - 50), sw, 0.46 * V.z, 0.46 * V.z, 0.95); } return; }   // the banner: over the crowd, and on screen when he is high in the view
     if (ev) for (let j = 0; j < 8; j++) { const b = (j / 8) * TAU + clock * 0.25, Xf = V.sx(h.x + Math.cos(b) * r * 1.05), Yf = V.sy(h.y + Math.sin(b) * r * 1.05) - 16 * V.z; W.draw(c, `wlotus_${j % 2}`, Xf, Yf, 0, 0.7 * V.z, 0.7 * V.z, 0.95 * veil(V, Xf, Yf)); } }
   function drawGround(V, dt, G) { clock += dt; frame++; if (G) G0 = G; watchCovers(G); watchLanes(G); if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; coverGround(c, V); silksDraw(c, V, 'ground'); lanesDraw(c, V); thrustsDraw(c, V); hostsDraw(c, V, 'ground');   /* 火尖枪's thrusts with their lanes, under the figures */ generalsDraw(c, V, G, 'ground'); pearlsDraw(c, V, G, 'ground'); lightsGround(c, V); revealsDraw(c, V); sealsGround(c, V); towerDraw(c, V, 'ground'); fanGround(c, V); mirrorDraw(c, V, 'ground'); whipGround(c, V); ropesDraw(c, V, G0); spoilsDraw(c, V, G0, 'ground'); wearyDraw(c, V, G0, 'ground'); finale.drawGround(c, V, G0, dt); bannerDraw(c, V, G, 'ground'); bannerDraw(c, V, G, 'over'); ringsGround(c, V, G0); lastingDraw(c, V, G0, 'ground'); c.restore(); }
