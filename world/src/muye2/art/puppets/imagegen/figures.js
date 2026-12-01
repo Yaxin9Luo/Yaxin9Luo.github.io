@@ -42,7 +42,7 @@ export const KEY_FIGURES = {
   'zhou:tuxingsun': { file: 'tuxingsun', height: 71, side: 'zhou', foot: true, legs: true, freeArm: true, staff: [1.6, 305.2], earth: true, shadow: [19, 5, 0.3] },
   'zhou:dengchanyu': { file: 'dengchanyu', height: 112, side: 'zhou', mounted: true, shadow: [30, 6, 0.4], attack: { up: [-70, -10], hit: [22, 10], fol: [12, 6] } },
   'zhou:yangjian': { file: 'yangjian', height: 103, side: 'zhou', foot: true, legs: true, freeArm: true, capeMax: 9, shadow: [30, 5, 0.35], level: ['hound'], roll: { hound: [1.2, 0] }, limits: { head: [-3, 3], arm: [-6, 8], cloak: [-3, 4] }, attack: { up: [-6, 0], hit: [8, 0], fol: [4, 0] } },
-  'zhou:huangfeihu': { file: 'huangfeihu', height: 112, side: 'zhou', mounted: true, shadow: [32, 6, 0.4], attack: { up: [-40, 55], hit: [30, 85], fol: [22, 80] } },
+  'zhou:huangfeihu': { file: 'huangfeihu', height: 112, side: 'zhou', mounted: true, shadow: [32, 6, 0.4], attack: { up: [-40, 55], hit: [30, 60], fol: [22, 55] } },
   'zhou:zhenglun': { file: 'zhenglun', height: 112, side: 'zhou', mounted: true, blow: { up: [-90, -30], hit: [15, 60], back: 15, fwd: 15, twice: 0.36 }, shadow: [32, 6, 0.4], attack: { up: [-70, 10], hit: [36, 50], fol: [22, 36] } },
   'zhou:longji': { file: 'longji', height: 112, side: 'zhou', mounted: true, birdMount: { swing: 22, step: 0.55 }, blow: { up: [-80, -40], hit: [20, 50], back: 14, fwd: 14 }, shadow: [28, 5, 0.3], attack: { up: [-50, -20], hit: [24, 10], fol: [14, 6] } },
   'zhou:huangtianhua': { file: 'huangtianhua', height: 112, side: 'zhou', mounted: true, blow: { up: [-90, -30], hit: [15, 60], back: 13, fwd: 15, second: 0.14 }, shadow: [31, 6, 0.4], attack: { up: [-80, 10], hit: [40, 50], fol: [24, 36] } },
