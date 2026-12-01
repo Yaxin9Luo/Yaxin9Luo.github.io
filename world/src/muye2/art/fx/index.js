@@ -18,6 +18,8 @@
 // Every effect is drawn here; the first pass (legacy.js) is gone.
 import { createGLFx } from './gl/index.js';
 import { createCanvasMoments } from './canvas-moments.js';   // the great moments drawn cheaply when there is no GL (old machines, lost context)      // the WebGL2 effects (ink in wet paper, heavy blows, weather): only when the context has GL
+// the chest pickup painted (baked/chest/, gen/chestpics.prep.mjs; 2026-12-01: the old cell read as a plain beige box): its own literal URL
+const CHEST_PIC = new URL('./baked/chest/chest-chest.webp', import.meta.url).href;
 const FILES = { json: new URL('./baked/atlas.json', import.meta.url).href, main: new URL('./baked/fx-main.webp', import.meta.url).href, soft: new URL('./baked/fx-soft.webp', import.meta.url).href, big: new URL('./baked/fx-big.webp', import.meta.url).href };
 // the sheets are kept as ImageBitmaps: an <img> may be dropped from the decoded-image cache and decoded again in the middle of a
 // draw (a trace at 4x throttle put 2.2 ms of 'Decode Image' inside every slow frame); a bitmap stays decoded
@@ -43,6 +45,7 @@ export async function loadFx({ ky = 0.62, horizon = 0.52 } = {}) {
   const IMG = [null, null, null], WARM = [0, 0, 0], CELL = atlas.cells, count = {};
   loadImage(FILES.main).then((i) => (IMG[0] = i)).catch((e) => console.warn(e));
   loadImage(FILES.soft).then((i) => (IMG[1] = i)).catch((e) => console.warn(e));
+  let CHEST = null; loadImage(CHEST_PIC).then((i) => (CHEST = i)).catch((e) => console.warn(e));   /* until it loads (or if it fails), the old cell */
   setTimeout(() => loadImage(FILES.big).then((i) => (IMG[2] = i)).catch((e) => console.warn(e)), 400);      // the 法相 and the named foes' emblems: not needed in the first seconds
   for (const name in CELL) { const m = /^(.*)_(\d+)$/.exec(name); if (m) count[m[1]] = Math.max(count[m[1]] || 0, +m[2] + 1); }
   const C = (stem, i) => CELL[`${stem}_${((i % count[stem]) + count[stem]) % count[stem]}`];
@@ -491,6 +494,8 @@ export async function loadFx({ ky = 0.62, horizon = 0.52 } = {}) {
     for (let i = 0; i < ps.length; i++) { const p = ps[i]; if (p.dead || p.x < F.x0 + 100 || p.x > F.x1 - 100 || p.y < F.y0 || p.y > F.y1) continue;
       const X = sx(p.x), Y = sy(p.y);
       if (p.kind === 'spirit') { const s = p.size != null ? p.size : p.value >= 10 ? 2 : p.value >= 3 ? 1 : 0; spr(CELL.wisp_ground, X, Y, 0, 0.36 + 0.12 * s, 0.36 + 0.12 * s, 0.7, KY); spr(C('wisp', s), X, Y - (3 + 1.5 * Math.sin(clock * 3 + p.id)) * F.z, 0, 0.6, 0.6, 1); }      // battle spirit: small, so a field full of it does not read as eggs
+      else if (p.kind === 'chest' && CHEST) { spr(CELL.wisp_ground, X, Y, 0, 1.6, 1.6, 0.8, KY); const w = CHEST.width, h = CHEST.height, k = (57 * F.z) / w;   /* the painted chest, 57 units wide as the old cell, standing on the bottom middle of its picture */
+        ctx.setTransform(k, 0, 0, k, X, Y); ctx.globalAlpha = DIM; ctx.drawImage(CHEST, -w / 2, -h * 0.96); }
       else { const c = CELL[p.kind]; if (!c) continue; spr(CELL.wisp_ground, X, Y, 0, 1.6, 1.6, 0.8, KY); spr(c, X, Y - (p.kind === 'chest' ? 0 : 2 + 2 * Math.sin(clock * 2.4 + p.id)) * F.z, 0, 1.2, 1.2, 1); } }
   }
   function gathered(e) {
