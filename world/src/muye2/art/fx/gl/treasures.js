@@ -808,15 +808,20 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // how many come in the act: 3 + its level, nine when evolved (DESIGN.md 7: 「現出九條火龍」 is the treasure at its height)
   const count = (o) => (o.ev ? 9 : Math.min(8, 3 + (o.lv || 1)));
   // how strong the act is now (0 before it starts and after it fades)
-  const actA = (o) => { if (o.act < 0) return 0; const u = clock - o.act; return u < 0 ? 0 : u < ACT_HOLD ? 1 : Math.max(0, 1 - (u - ACT_HOLD) / ACT_FADE); };
+  // (2026-12-01, the user: 改进笔刷龙) round a painted hood the dragons are the improved brush cells (wdrgA_* on their own sheet, baked/dragons.webp, full pigment, gold belly,
+  // four clawed legs, a head with gold horns), larger, at most three, and they stay the whole act: in over 0.3 s, coiling till 1.1 s, gone by
+  // 1.45 s, on a circle wide enough that the longer body runs along it rather than crumpling round it. Those on the near side of the hood are drawn over it and the figures (coverOver), thinned near him; the far side under them.
+  const DRW = createWonders('dragons'); DRW.loaded.then(() => DRW.image && warm(DRW.image));
+  const DRG_HOLD = 1.1, DRG_IN = 0.3, better = (o) => !!FC && DRW.ready && o.hooded;
+  const actA = (o) => { if (o.act < 0) return 0; const u = clock - o.act, H = better(o) ? DRG_HOLD : ACT_HOLD; return u < 0 ? 0 : u < H ? 1 : Math.max(0, 1 - (u - H) / ACT_FADE); };
   // dragon j of a cover in the act: where its body runs (tail s = 0 to head s = 1) in device px, how much is drawn, its alpha
   function dragon(o, j, V) {
-    const t = clock - o.act, inU = Math.min(1, t / 0.45), sp = o.ev ? 1.7 : 1.25;
-    const tier = j % 3, dir = tier === 1 ? -1 : 1, size = (o.ev ? 0.62 : 0.5) * (1 - 0.12 * tier) * o.r / 100;
-    const R = o.r * (o.ev ? 1.9 : 1.6) * (1 - 0.24 * tier) * (1 + (1 - inU) * 1.4), bodyLen = 470 * size, span = Math.min(1.6, bodyLen / R);
+    const bt = better(o), t = clock - o.act, inU = Math.min(1, t / (bt ? DRG_IN : 0.45)), sp = o.ev ? 1.7 : 1.25;
+    const tier = j % 3, dir = tier === 1 ? -1 : 1, size = (o.ev ? 0.62 : 0.5) * (1 - 0.12 * tier) * o.r / 100 * (bt ? 1.3 : 1);
+    const R = o.r * (o.ev ? 1.9 : 1.6) * (bt ? 1.45 : 1) * (1 - 0.24 * tier) * (1 + (1 - inU) * 1.4), bodyLen = 470 * size, span = Math.min(1.6, bodyLen / R);
     const b = ((j / 3) | 0) * (TAU / 3) + tier * 1.05 + dir * (t * sp + (1 - inU) * 2.2), lift0 = 46 + tier * (o.ev ? 120 : 96) + (1 - inU) ** 2 * 700;
     const P = (s) => { const a = b - dir * span * (1 - s), lift = lift0 + 22 * Math.sin(a * 2 + j) + (1 - s) * 18; return [V.sx(o.x + Math.cos(a) * R), V.sy(o.y + Math.sin(a) * R) - lift * V.z]; };
-    const back = Math.sin(b) < -0.15; return { P, size, shown: [0, 1], from: 1 - inU, a: Math.min(1, t / 0.12) * actA(o) * (back ? 0.55 : 1), v: j % 3, hv: j % 2 };   // the far side paler, as if behind smoke
+    const back = Math.sin(b) < -0.15; return { P, size, shown: [0, 1], from: 1 - inU, a: Math.min(1, t / 0.12) * actA(o) * (back ? (bt ? 0.8 : 0.55) : 1), v: j % 3, hv: j % 2, back, cell: bt ? 'wdrgA_' : 'wdrg_', sheet: bt ? DRW : W, head: bt ? 0.8 : 0.72 };   // the far side paler, as if behind smoke
   }
   // flame-dragon j (0 or 1) of a cover's sign: small, low, circling the ring; when the cover lifts it climbs away
   function signDragon(o, j, V, a) {
@@ -827,8 +832,8 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   }
   function drawDragon(c, d, V) {
     if (d.a <= 0.01) return;
-    const k = d.size * V.z, last = ribbon(c, `wdrg_${d.v}`, d.P, k, d.a, Math.max(d.from, d.shown[0]), 1, 12, V);
-    if (last && d.from < 0.999) { const [p, rot, ky] = last; W.draw(c, `wdrg_head_${d.hv}`, p[0], p[1], rot, k * 0.72, ky * 0.72, d.a * veil(V, p[0], p[1])); }
+    const cn = d.cell || 'wdrg_', kh = d.head || 0.72, k = d.size * V.z, last = ribbon(c, `${cn}${d.v}`, d.P, k, d.a, Math.max(d.from, d.shown[0]), 1, 12, V, d.sheet || W);
+    if (last && d.from < 0.999) { const [p, rot, ky] = last; (d.sheet || W).draw(c, `${cn}head_${d.hv}`, p[0], p[1], rot, k * kh, ky * kh, d.a * veil(V, p[0], p[1])); }
   }
   // a cover's sign painted (2026-12-01; the thin pale-gold ring read as a UI circle): the scorched dry-brush ring on the ground at the
   // burn's radius, and five small tongues of the cover's painted flame standing on it, each leaning and swaying on its own, the near ones
@@ -848,10 +853,13 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       const sa = duel.inDuel() ? 0 : SIGN_A * (o.share ?? 1) * Math.min(1, t / 0.4) * (1 - A) * (1 - outU * outU);
       if (sa > 0.01) for (let j = 0; j < 2; j++) drawDragon(c, signDragon(o, j, V, sa), V);
       if (A <= 0) continue; }
-      for (let j = 0; j < count(o); j++) drawDragon(c, dragon(o, j, V), V);
+      if (better(o)) { for (let j = 0; j < Math.min(3, count(o)); j++) { const d = dragon(o, j, V); if (d.back) drawDragon(c, d, V); } }
+      else for (let j = 0; j < count(o); j++) drawDragon(c, dragon(o, j, V), V);
       // pale 祥云 the dragons are half lost in, only while the act plays
       for (let i = 0; i < 3; i++) { const kc = o.r / 120 * V.z * (o.ev ? 1.2 : 1), dx = ((i - 1) * 1.3 + Math.sin(t * 0.4 + i) * 0.2) * o.r, lift = (60 + i * 70) * V.z;
         W.draw(c, `wcloud_${2 + (i % 2)}`, V.sx(o.x + dx), V.sy(o.y + (i - 1) * o.r * 0.4) - lift, 0, (i % 2 ? -kc : kc), kc, Math.min(1, (clock - o.act) / 0.3) * A * 0.8); } } }
+  // the near side of a hooded cover's act, over the hood and the figures
+  function coverOver(c, V) { for (const o of covers.values()) { if (!better(o) || actA(o) <= 0) continue; for (let j = 0; j < Math.min(3, count(o)); j++) { const d = dragon(o, j, V); if (!d.back) drawDragon(c, d, V); } } }
   // The cover itself (round 2, the treasures audit: no cover was ever seen, only a pale ring and red flicks): the painted hood (baked/firecover/:
   // cinnabar lacquer and bronze, nine dragons in relief, flame-shaped vents, a flaming pearl; gen/firecoverpics.prep.mjs) drops over the
   // target in the last 0.16 s before the burn begins, its rim the burn's width; it stands shut 0.5 s while the act's dragons coil round it
@@ -937,11 +945,11 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       W.draw(c, `wfu_${o.v}`, X, Y, Math.sin(t * 9 + o.v) * 0.12, k, k, a * veil(V, X, Y)); } }
   // lay a cell (drawn along +x) along a path P(s), s = 0 .. 1 in device px, in N strips: its stroke bends with the path;
   // k: device px per unit across it; only s in [from, to] is drawn; the back stays up whichever way the path runs
-  function ribbon(c, name, P, k, a, from = 0, to = 1, N = 10, V = null) {
-    const C = W.cell(name); if (!C || a <= 0) return null; let last = null;
+  function ribbon(c, name, P, k, a, from = 0, to = 1, N = 10, V = null, SH = W) {   // SH: the sheet the cell is on
+    const C = SH.cell(name); if (!C || a <= 0) return null; let last = null;
     for (let i = 0; i < N; i++) { const u0 = i / N, u1 = Math.min(1, (i + 1) / N + 0.015); if (u1 < from || u0 > to) continue;
       const P0 = P(u0), P1 = P(u1), dx = P1[0] - P0[0], dy = P1[1] - P0[1], len = Math.hypot(dx, dy) || 1, rot = Math.atan2(dy, dx), kx = len / ((u1 - u0) * C[7]), ky = (Math.cos(rot) < 0 ? -1 : 1) * k;
-      const lx = (-C[5] + C[7] * u0) * kx; W.draw(c, name, P0[0] - Math.cos(rot) * lx, P0[1] - Math.sin(rot) * lx, rot, kx, ky, a * (V ? veil(V, P0[0], P0[1]) : 1), u0, u1); last = [P1, rot, ky]; }
+      const lx = (-C[5] + C[7] * u0) * kx; SH.draw(c, name, P0[0] - Math.cos(rot) * lx, P0[1] - Math.sin(rot) * lx, rot, kx, ky, a * (V ? veil(V, P0[0], P0[1]) : 1), u0, u1); last = [P1, rot, ky]; }
     return last;
   }
   // ---------------------------------------------------------------- 混天绫: the red silk round its arc, Ma Yuan's water rolling out under it
@@ -1038,7 +1046,7 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       else if (ev) { const sw = Math.sin(clock * 1.4) * 0.03; W.draw(c, 'wflag', V.sx(h.x - 165), V.sy(h.y - 50), sw, 0.46 * V.z, 0.46 * V.z, 0.95); } return; }   // the banner: over the crowd, and on screen when he is high in the view
     if (ev) for (let j = 0; j < 8; j++) { const b = (j / 8) * TAU + clock * 0.25, Xf = V.sx(h.x + Math.cos(b) * r * 1.05), Yf = V.sy(h.y + Math.sin(b) * r * 1.05) - 16 * V.z; W.draw(c, `wlotus_${j % 2}`, Xf, Yf, 0, 0.7 * V.z, 0.7 * V.z, 0.95 * veil(V, Xf, Yf)); } }
   function drawGround(V, dt, G) { clock += dt; frame++; if (G) G0 = G; watchCovers(G); watchLanes(G); if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; coverGround(c, V); silksDraw(c, V, 'ground'); lanesDraw(c, V); thrustsDraw(c, V); hostsDraw(c, V, 'ground');   /* 火尖枪's thrusts with their lanes, under the figures */ generalsDraw(c, V, G, 'ground'); pearlsDraw(c, V, G, 'ground'); lightsGround(c, V); revealsDraw(c, V); sealsGround(c, V); towerDraw(c, V, 'ground'); fanGround(c, V); mirrorDraw(c, V, 'ground'); whipGround(c, V); ropesDraw(c, V, G0); spoilsDraw(c, V, G0, 'ground'); wearyDraw(c, V, G0, 'ground'); finale.drawGround(c, V, G0, dt); bannerDraw(c, V, G, 'ground'); bannerDraw(c, V, G, 'over'); ringsGround(c, V, G0); lastingDraw(c, V, G0, 'ground'); c.restore(); }
-  function drawOver(V, dt, G) { if (!W.ready) return; const c = ctx, cv = ctx.canvas; covMax = COVER * (cv && cv.width ? cv.width * cv.height : 2880 * 1800); cov = 0; budgetOn = true; c.save(); c.globalCompositeOperation = 'source-over'; silksDraw(c, V, 'over'); blowsDraw(c, V); arrowsDraw(c, V, G); newsDraw(c, V, G); lotusDraw(c, V); revealsOver(c, V); soulsDraw(c, V); towerDraw(c, V, 'over'); hoodsDraw(c, V); ropeDraw(c, V); mirrorDraw(c, V, 'over'); budgetOn = false; sigsDraw(c, V); lastingDraw(c, V, G0, 'over'); statesDraw(c, V, G0); hostsDraw(c, V, 'over'); generalsDraw(c, V, G, 'over'); budgetOn = true; spearsOver(c, V); ringsGround(c, V, G0, true); ringsOver(c, V); if (BN && G0 && G0.hero) { const b0 = G0.build && G0.build.treasures, own = b0 && b0.find((q) => q.id === 'banner'); if (own && !own.evolved) bannerBase(c, V, G0, 'pop', null); } spoilsDraw(c, V, G0, 'over'); wearyDraw(c, V, G0, 'over'); antidoteDraw(c, V, G0); finale.drawOver(c, V, G0); columnsOver(c, V); budgetOn = false; c.restore(); }
+  function drawOver(V, dt, G) { if (!W.ready) return; const c = ctx, cv = ctx.canvas; covMax = COVER * (cv && cv.width ? cv.width * cv.height : 2880 * 1800); cov = 0; budgetOn = true; c.save(); c.globalCompositeOperation = 'source-over'; silksDraw(c, V, 'over'); blowsDraw(c, V); arrowsDraw(c, V, G); newsDraw(c, V, G); lotusDraw(c, V); revealsOver(c, V); soulsDraw(c, V); towerDraw(c, V, 'over'); hoodsDraw(c, V); ropeDraw(c, V); mirrorDraw(c, V, 'over'); budgetOn = false; coverOver(c, V); sigsDraw(c, V); lastingDraw(c, V, G0, 'over'); statesDraw(c, V, G0); hostsDraw(c, V, 'over'); generalsDraw(c, V, G, 'over'); budgetOn = true; spearsOver(c, V); ringsGround(c, V, G0, true); ringsOver(c, V); if (BN && G0 && G0.hero) { const b0 = G0.build && G0.build.treasures, own = b0 && b0.find((q) => q.id === 'banner'); if (own && !own.evolved) bannerBase(c, V, G0, 'pop', null); } spoilsDraw(c, V, G0, 'over'); wearyDraw(c, V, G0, 'over'); antidoteDraw(c, V, G0); finale.drawOver(c, V, G0); columnsOver(c, V); budgetOn = false; c.restore(); }
   // drawn after every other effect, the impact's and the omen's included: the finale's ward (its cords are the fight's instruction)
   // the duel's boss, drawn after the player's side in each layer (index.js calls it: his warnings over the player's effects)
   function duelDraw(V, layer, dt = 0) { if (!W.ready) return; const c = ctx; c.save(); c.globalCompositeOperation = 'source-over'; if (layer === 'ground') duel.drawGround(c, V, G0, dt); else duel.drawOver(c, V, G0); c.restore(); }
