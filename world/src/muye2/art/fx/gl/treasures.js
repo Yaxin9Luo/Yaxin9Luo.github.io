@@ -788,7 +788,7 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
         for (const q of covers.values()) if (q.act >= 0 && clock < q.act + ACT_HOLD + ACT_FADE && Math.hypot(q.x - z.x, q.y - z.y) < r * 3) near = true;
         while (actStarts.length && actStarts[0] < clock - ACT_SPAN) actStarts.shift(); live = actStarts.length;
         const act = live < ACTS && !near ? Math.max(clock, lastAct + ACT_GAP) : -1; if (act >= 0) { lastAct = act; actStarts.push(act); }
-        covers.set(z.id, (o = { born: clock, gone: -1, act, ev: !!z.evolved, lv: z.level || 1, x: z.x, y: z.y, r }));
+        covers.set(z.id, (o = { born: clock, gone: -1, act, ev: !!z.evolved, lv: z.level || 1, x: z.x, y: z.y, r, hooded: hoods.some((q) => Math.hypot(q.x - z.x, q.y - z.y) < r) }));
         // the wet cinnabar wash only where an act plays, smaller and shorter than before (it does not follow the cover)
         if (ink && act >= 0) ink.bloom({ x: z.x, y: z.y, w: r * 3, splats: RING_SCRIPT, pigment: 'fire', life: 3, dry: [0.8, 1.6], sink: 2.4, hero: true }); }
       o.x = z.x; o.y = z.y; o.r = z.r || o.r; o.seen = frame; }
@@ -824,13 +824,24 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     const k = d.size * V.z, last = ribbon(c, `wdrg_${d.v}`, d.P, k, d.a, Math.max(d.from, d.shown[0]), 1, 12, V);
     if (last && d.from < 0.999) { const [p, rot, ky] = last; W.draw(c, `wdrg_head_${d.hv}`, p[0], p[1], rot, k * 0.72, ky * 0.72, d.a * veil(V, p[0], p[1])); }
   }
+  // a cover's sign painted (2026-12-01; the thin pale-gold ring read as a UI circle): the scorched dry-brush ring on the ground at the
+  // burn's radius, and five small tongues of the cover's painted flame standing on it, each leaning and swaying on its own, the near ones
+  // larger. The ring comes in over 0.3 s; when the cover lifts the tongues shrink first, then the ring fades.
+  function coverSign(c, V, o, X, Y, sign, outU) { const Sg = FC.m['firecover-sign'], F = FC.m['firecover-flame'], ks = (o.r * V.z) / Sg.r, a = sign * Math.max(0.35, veil(V, X, Y - 20 * V.z)), t = clock - o.born;
+    c.setTransform(ks, 0, 0, ks * V.KY, X, Y); c.globalAlpha = 0.85 * a; c.drawImage(FC.img['firecover-sign'], -Sg.cx, -Sg.cy);
+    const n = 5, up = Math.min(1, t / 0.35) * Math.max(0, 1 - outU * 1.6);
+    if (up > 0.01) for (let j = 0; j < n; j++) { const b = (j / n) * TAU + (o.x % 7) + 0.4 * Math.sin(j * 3.1), fx = X + Math.cos(b) * o.r * V.z, fy = Y + Math.sin(b) * o.r * V.z * V.KY, near = 0.75 + 0.25 * Math.sin(b),
+        kf = ((0.55 + 0.08 * Math.sin(clock * 9 + j * 2.3)) * o.r * V.z * near * up) / F.h, lean = 0.12 * Math.sin(clock * 3 + j);
+      c.setTransform(kf * (j % 2 ? -1 : 1), 0, lean * kf, kf, fx, fy); c.globalAlpha = 0.9 * a; c.drawImage(FC.img['firecover-flame'], -F.cx, -F.cy); }
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
   // all of a cover is under the figures (the tester's cover check): the ring, the sign's two dragons, and the act
   function coverGround(c, V) { for (const o of covers.values()) { const t = clock - o.born, outU = o.gone >= 0 ? Math.min(1, (clock - o.gone) / 0.9) : 0, A = actA(o), X = V.sx(o.x), Y = V.sy(o.y), k = o.r * (o.ev ? 1.5 : 1.3) / 160 * V.z;
       const sign = Math.min(1, t / 0.3) * (1 - outU) * (o.share ?? 1), ring = sign * (SIGN_A + (0.85 - SIGN_A) * A);
-      W.draw(c, 'whalo_fire', X, Y, t * 0.15, k, k * V.KY, ring * veil(V, X, Y - 20 * V.z));
+      if (FC) { coverSign(c, V, o, X, Y, Math.min(1, t / 0.3) * (1 - outU) * Math.max(0.5, o.share ?? 1), outU);   /* (the lead: clustered signs too faint) sharing never takes a sign below half */ if (A <= 0 || !o.hooded) continue; }   /* (2026-12-01, the treasures-done list) the painted sign; the dragons' act only where a hood dropped */
+      else { W.draw(c, 'whalo_fire', X, Y, t * 0.15, k, k * V.KY, ring * veil(V, X, Y - 20 * V.z));
       const sa = duel.inDuel() ? 0 : SIGN_A * (o.share ?? 1) * Math.min(1, t / 0.4) * (1 - A) * (1 - outU * outU);
       if (sa > 0.01) for (let j = 0; j < 2; j++) drawDragon(c, signDragon(o, j, V, sa), V);
-      if (A <= 0) continue;
+      if (A <= 0) continue; }
       for (let j = 0; j < count(o); j++) drawDragon(c, dragon(o, j, V), V);
       // pale 祥云 the dragons are half lost in, only while the act plays
       for (let i = 0; i < 3; i++) { const kc = o.r / 120 * V.z * (o.ev ? 1.2 : 1), dx = ((i - 1) * 1.3 + Math.sin(t * 0.4 + i) * 0.2) * o.r, lift = (60 + i * 70) * V.z;
@@ -840,7 +851,7 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // target in the last 0.16 s before the burn begins, its rim the burn's width; it stands shut 0.5 s while the act's dragons coil round it
   // and tongues of flame lick out under its rim, then lifts and is gone by 0.8 s, leaving the burning ring (the sign) on the ground. The
   // figures in front of it are drawn again over it, and always the hero.
-  let FC = null; const FC_JSON = new URL('../baked/firecover/firecover.json', import.meta.url).href, FC_JSON_PICS = { 'firecover-cover': new URL('../baked/firecover/firecover-cover.webp', import.meta.url).href, 'firecover-flame': new URL('../baked/firecover/firecover-flame.webp', import.meta.url).href };
+  let FC = null; const FC_JSON = new URL('../baked/firecover/firecover.json', import.meta.url).href, FC_JSON_PICS = { 'firecover-cover': new URL('../baked/firecover/firecover-cover.webp', import.meta.url).href, 'firecover-flame': new URL('../baked/firecover/firecover-flame.webp', import.meta.url).href, 'firecover-sign': new URL('../baked/firecover/firecover-sign.webp', import.meta.url).href };
   fetch(FC_JSON).then((r) => r.json()).then(async (m) => { const img = {}; for (const n of Object.keys(m)) { if (!FC_JSON_PICS[n]) continue; img[n] = await createImageBitmap(await (await fetch(FC_JSON_PICS[n])).blob()); warm(img[n]); } FC = { m, img }; }).catch((e) => console.warn('treasures: the fire cover did not load', e));
   // (round 1: nine evolved hoods at once, and one at every thrust of 三昧火龙, walled off the fight, as the dragons did on 2026-11-26)
   // a budget like the dragons' acts: at most HOODS hoods begun in any second, none beside another; the rest of the covers get the sign only

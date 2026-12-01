@@ -128,7 +128,7 @@ export async function loadFx({ ky = 0.62, horizon = 0.52 } = {}) {
     arrivals.length = 0; ts.forEach((p, i) => arrivals.push({ x: p.x, y: p.y, at: clock + STAGGER * i + FLIGHT }));
     add({ x: x0, y: y0 - 230, ts: ts.map((p) => ({ x: p.x, y: p.y })), life: STAGGER * ts.length + FLIGHT + 0.3, ground: null, over: nineOver });
   }
-  function nineOver(o) {
+  function nineOver(o) { if (glfx && glfx.has('fireCover')) return;   /* (2026-12-01) the painted hoods and their act (fx/gl/treasures.js) stand for the nine; this drew a ghost dome and rims over his head */
     const t = o.t, n = o.ts.length, hz = 330, X = sx(o.x), Y = sy(o.y) - hz * F.z, rimA = clamp(t / 0.12) * (1 - clamp((t - STAGGER * n - 0.1) / 0.3));
     spr(CELL.cover_ghost, X, Y + 8 * F.z, 0, 2.4, 2.1, 0.6 * rimA); spr(CELL.cover_rim, X, Y, clock * 0.8, 2.3, 2.3, rimA, KY); spr(CELL.cover_rim, X, Y - 70 * F.z, -clock * 0.6, 1.4, 1.4, 0.7 * rimA, KY);      // 九龙焚天: the great bell hangs over him
     for (let i = 0; i < n; i++) { const u = (t - STAGGER * i) / FLIGHT; if (u <= 0 || u >= 1.25) continue;
@@ -142,6 +142,7 @@ export async function loadFx({ ky = 0.62, horizon = 0.52 } = {}) {
   function castDome(e) {
     const delay = e.delay ?? 0.5;
     if (e.evolved) castNine(e);
+    if (glfx && glfx.has('fireCover')) return;   /* the painted hood falls instead; this pale ghost and rim fell too (2026-12-01) */
     for (const p of e.targets || [{ x: e.x, y: e.y }]) add({ x: p.x, y: p.y, r: e.radius || 78, life: delay + 0.08, delay, ev: !!e.evolved, ground: domeFallGround, over: domeFallOver });
   }
   function domeFallGround(o) { const u = clamp(o.t / o.delay), k = o.r / 100; spr(C('scorch', 1), sx(o.x), sy(o.y), 0.6, k * (0.8 + 0.2 * u), k * (0.8 + 0.2 * u), 0.22 * u, KY); }
@@ -196,12 +197,12 @@ export async function loadFx({ ky = 0.62, horizon = 0.52 } = {}) {
   function domeGround(o) {
     const X = sx(o.x), Y = sy(o.y), k = o.r / 100, v = veil(X, Y), end = o.gone >= 0 ? clamp(o.gone / 0.6) : 0;
     spr(C('scorch', o.id), X, Y, o.seed, k * 1.05, k * 1.05, 0.5 * clamp(o.T / 0.15) * (1 - end) * v, KY);
-    if (o.T < 0.5) spr(CELL.cover_rim, X, Y, o.seed, k, k, (1 - o.T / 0.5) * 0.8 * v, KY);
+    if (o.T < 0.5 && !(glfx && glfx.has('fireCover'))) spr(CELL.cover_rim, X, Y, o.seed, k, k, (1 - o.T / 0.5) * 0.8 * v, KY);   /* with the painted sign, no pale rim */
     drawFlames(o, false); drawDragons(o, false);
   }
   function domeOver(o) { drawFlames(o, true); drawDragons(o, true); drawAsh(o); }
   // fire standing in the cover: the burst throws a ring of tall tongues at the rim; then a few tongues come and go inside
-  function drawFlames(o, front) {
+  function drawFlames(o, front) { if (glfx && glfx.has('fireCover')) return;   /* the painted flame tongues on the cover's sign (fx/gl/treasures.js coverSign) burn instead (2026-12-01) */
     const end = o.gone >= 0 ? clamp(o.gone / 0.5) : 0, k = o.r / 90;
     if (o.T < 0.45) { const n = o.ev ? 2 : o.lv <= 3 ? 5 : 3, g = (o.T < 0.07 ? ease(o.T / 0.07) : 1 - smooth((o.T - 0.07) / 0.38)) * (o.lv <= 3 && !o.ev ? 1.2 : 1);
       for (let j = 0; j < n; j++) { const a = o.seed + (j * TAU) / n, fr = Math.sin(a) > 0; if (fr !== front) continue;
