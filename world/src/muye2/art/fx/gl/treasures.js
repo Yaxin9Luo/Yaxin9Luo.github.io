@@ -97,7 +97,7 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     for (let i = 0; i < news.length; i++) { const o = news[i], t = clock - o.at; if (t < 0) continue;
       const end = o.id === 'seal' ? o.delay + (SL ? 0.55 : 0.22) : o.id === 'tower' ? o.delay + 0.5 : o.id === 'lotus' ? o.delay + 0.45 : o.id === 'knife' ? o.delay + 0.35 : o.id === 'mirror' ? o.life + 0.2 : o.id === 'zhaoyao' ? 0.9 : o.id === 'fan' ? 1.0 : 0.45;   // over the figures under 0.4 s after the blow if (t > end) { news.splice(i--, 1); continue; }
       const X = V.sx(o.x), Y = V.sy(o.y), z = V.z, fade = Math.min(1, (end - t) / 0.25);
-      if (o.id === 'seal' && SL) { const M = SL.m['seal-seal'], s0 = t - o.delay, wid = (o.ev ? 1.2 : 1.05) * o.r * z, k = Math.min(wid / M.w, (Y - c.canvas.height * 0.12) / M.h);
+      if (o.id === 'seal' && SL) { const M = SL.m['seal-seal'], s0 = t - o.delay, wid = (o.ev ? Math.min(1.2 * o.r, 110) : 1.05 * o.r) * z, k = Math.min(wid / M.w, (Y - c.canvas.height * 0.12) / M.h);   /* (2026-12-01, the treasures-done list: evolved, 1.2 x r was about 200 units tall, towering over him) the evolved seal no wider than 110 units, about one figure tall; its print (sealPrint) still covers the rule's area */
         // 番天印 painted (the treasures audit: a grey crate; in the union a tiny dark arch): the bronze seal with its qilin knob falls in the last
         // 0.16 s, stamps with a squash, stands 0.25 s while the figures in front of it are drawn again over it, lifts and is gone by 0.55 s;
         // its cinnabar print stays on the ground (sealsGround). The hero is always drawn over it.
