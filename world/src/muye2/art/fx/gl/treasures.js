@@ -898,7 +898,12 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       if (sp > 0.5) { const rot = Math.atan2(vy, vx), kx = k * Math.min(0.9, 0.3 + sp / (10 * V.z)); W.draw(c, `wring_trail_${i % 2}`, X - Math.cos(rot) * 230 * kx, Y - Math.sin(rot) * 230 * kx, rot, kx, k * 0.3, 0.55); }
       W.draw(c, `wringt_${i % 2}`, X, Y, clock * 13 + i * 2, k, k * 0.62, 0.9 * veil(V, X, Y)); } }
   function ringsOver(c, V) { for (let i = 0; i < ringHits.length; i++) { const o = ringHits[i], t = clock - o.at; if (t > 0.28) { ringHits.splice(i--, 1); continue; }
-      const u = t / 0.28, X = V.sx(o.x), Y = V.sy(o.y) - 44 * V.z, k = 1.1 * V.z * (1 + 0.25 * u); W.draw(c, `wringt_${o.v}`, X, Y, o.v * 0.3 + u, k, k * 0.7, (1 - u) * (1 - u) * 0.6 * veil(V, X, Y)); } }
+      const u = t / 0.28, X = V.sx(o.x), Y = V.sy(o.y) - 44 * V.z, k = 1.1 * V.z * (1 + 0.25 * u);
+      if (RG) { if (t > 0.22) continue; const St = RG.m['ring-streak'], q = t / 0.22, aB = (1 - q * q) * 0.95 * Math.max(0.6, veil(V, X, Y)), len = (26 + 16 * q) * V.z, kh = (11 * V.z) / St.h;   /* (2026-12-01, the treasures-done list: the old thin double gold circle) a small dry-brush burst: five short strokes of the streak flying out from the struck foe */
+        for (let j = 0; j < 5; j++) { const rot = (j / 5) * TAU + o.v * 0.6 + (o.x % 1.3), ks = len / St.w, d = (8 + 18 * q) * V.z, px = X + Math.cos(rot) * (d + len), py = Y + Math.sin(rot) * (d + len) * 0.8;
+          c.setTransform(Math.cos(rot) * ks, Math.sin(rot) * ks, -Math.sin(rot) * kh, Math.cos(rot) * kh, px, py); c.globalAlpha = aB; c.drawImage(RG.img['ring-streak'], -St.cx, -St.cy); }
+        c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; continue; }
+      W.draw(c, `wringt_${o.v}`, X, Y, o.v * 0.3 + u, k, k * 0.7, (1 - u) * (1 - u) * 0.6 * veil(V, X, Y)); } }
   // ---------------------------------------------------------------- 打神鞭: the lash and the talismans it leaves
   const talismans = [], whipMarks = [];
   // 打神鞭's pictures (gen/whippics.prep.mjs -> baked/whip/: the jointed rod and the burst it leaves, generated in the figures' hand)
