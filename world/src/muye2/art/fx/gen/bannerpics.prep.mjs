@@ -18,9 +18,16 @@ const { data, info } = await sharp(join(RAW, 'apricot-banner-a.png')).ensureAlph
 const W = info.width, H = info.height, meta = {};
 const REG = { 'banner-banner': [0, 0, 0.5, 1], 'banner-ward': [0.36, 0.58, 1, 1] };
 for (const [name, [a0, b0, a1, b1]] of Object.entries(REG)) { const X0 = Math.round(a0 * W), Y0 = Math.round(b0 * H), X1 = Math.round(a1 * W), Y1 = Math.round(b1 * H);
-  let x0 = X1, y0 = Y1, x1 = X0, y1 = Y0; for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (data[(y * W + x) * 4 + 3] > 140) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  // (2026-12-01, the lead: a detached gold cloud curl beside the banner) the banner's cut caught a piece of the cloud ward drawn beside it
+  // on the sheet: keep only the banner's own piece, the largest connected one in its region
+  let keep = null; if (name === 'banner-banner') { const lab = new Int32Array(W * H).fill(-1); let best = -1, bestN = 0, id = 0;
+    for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) { const i0 = y * W + x; if (lab[i0] >= 0 || data[i0 * 4 + 3] <= 24) continue; let n = 0; const st = [i0]; lab[i0] = id;
+      while (st.length) { const j = st.pop(), jx = j % W, jy = (j / W) | 0; n++; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = jx + dx, Y = jy + dy; if (X < X0 || Y < Y0 || X >= X1 || Y >= Y1) continue; const k = Y * W + X; if (lab[k] < 0 && data[k * 4 + 3] > 24) { lab[k] = id; st.push(k); } } }
+      if (n > bestN) { bestN = n; best = id; } id++; }
+    keep = (i) => lab[i] === best; }
+  let x0 = X1, y0 = Y1, x1 = X0, y1 = Y0; for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (data[(y * W + x) * 4 + 3] > 140 && (!keep || keep(y * W + x))) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   const w = x1 - x0 + 1, h = y1 - y0 + 1, px = Buffer.alloc(w * h * 4);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = ((y0 + y) * W + x0 + x) * 4, o = (y * w + x) * 4; if (data[s + 3] <= 24) continue; for (let k = 0; k < 4; k++) px[o + k] = data[s + k]; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = ((y0 + y) * W + x0 + x) * 4, o = (y * w + x) * 4; if (data[s + 3] <= 24 || (keep && !keep(s / 4))) continue; for (let k = 0; k < 4; k++) px[o + k] = data[s + k]; }
   if (name === 'banner-ward') { const a0 = Buffer.from(px), A = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : a0[(y * w + x) * 4 + 3]);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; if (!px[o + 3]) continue; const L = (0.3 * px[o] + 0.59 * px[o + 1] + 0.11 * px[o + 2]) / 255;
       // light fills to dull ochre-gold, the darker line work to ink (a steep ramp so the lines read)
