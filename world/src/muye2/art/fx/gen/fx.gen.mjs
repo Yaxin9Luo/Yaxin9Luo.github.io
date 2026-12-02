@@ -17,6 +17,7 @@ import {wonders} from './wonders.cells.mjs';
 import {gods} from './gods.cells.mjs';
 import {duel} from './duel.cells.mjs';
 import {dragons} from './dragons.cells.mjs';
+import {spearfire} from './spearfire.cells.mjs';
 // SET=wonders bakes the large brushwork of the great moments instead (wonders.cells.mjs -> baked/wonders.webp, wonders.json)
 const WONDERS = process.env.SET === 'wonders';
 // SET=gods bakes the true-form feats of the ten generals (gods.cells.mjs -> baked/gods.webp, gods.json)
@@ -25,6 +26,8 @@ const GODS = process.env.SET === 'gods';
 const DUEL = process.env.SET === 'duel';
 // SET=dragons bakes 九龙神火罩's fire dragons round a painted hood (dragons.cells.mjs -> baked/dragons.webp, dragons.json)
 const DRAGONS = process.env.SET === 'dragons';
+// SET=spearfire bakes 火尖枪 in brush (spearfire.cells.mjs -> baked/spearfire.webp, spearfire.json)
+const SPEARFIRE = process.env.SET === 'spearfire';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // OUTDIR=<dir>: a trial bake written there instead of ../baked (direction sheets before a set is baked for the game)
@@ -71,8 +74,8 @@ export const PAINT = {
   orpiment: ['#EDB83C', '#D49C24'], leadWhite: ['#F8F3E6', '#EDE5D0'], goldLeaf: ['#E8C060', '#C99A3C'],
 };
 // Two sheets: main at 1.5 px a unit (loaded strokes whose edges are seen), soft at 1 px a unit (dry, pale, broken)
-const pages = DRAGONS ? {dragons: {scale: 1.6, w: 2400, q: 80, cells: []}} : DUEL ? {duel: {scale: 1.1, w: 3000, q: 80, cells: []}} : GODS ? {gods: {scale: 1.3, w: 3100, q: 80, cells: []}} : WONDERS ? {wonders: {scale: 1.6, w: 2400, q: 80, cells: []}} : {main: {scale: 1.5, w: 1600, q: 76, cells: []}, soft: {scale: 1, w: 1400, q: 72, cells: []}, big: {scale: .5, w: 1900, q: 70, cells: []}};
-const PAGE_NO = {main: 0, soft: 1, big: 2, wonders: 0, gods: 0, duel: 0, dragons: 0}, FILE = {dragons: 'dragons.webp', duel: 'duel.webp', main: 'fx-main.webp', soft: 'fx-soft.webp', big: 'fx-big.webp', wonders: 'wonders.webp', gods: 'gods.webp'};
+const pages = SPEARFIRE ? {spearfire: {scale: 1.6, w: 2400, q: 82, cells: []}} : DRAGONS ? {dragons: {scale: 1.6, w: 2400, q: 80, cells: []}} : DUEL ? {duel: {scale: 1.1, w: 3000, q: 80, cells: []}} : GODS ? {gods: {scale: 1.3, w: 3100, q: 80, cells: []}} : WONDERS ? {wonders: {scale: 1.6, w: 2400, q: 80, cells: []}} : {main: {scale: 1.5, w: 1600, q: 76, cells: []}, soft: {scale: 1, w: 1400, q: 72, cells: []}, big: {scale: .5, w: 1900, q: 70, cells: []}};
+const PAGE_NO = {main: 0, soft: 1, big: 2, wonders: 0, gods: 0, duel: 0, dragons: 0, spearfire: 0}, FILE = {spearfire: 'spearfire.webp', dragons: 'dragons.webp', duel: 'duel.webp', main: 'fx-main.webp', soft: 'fx-soft.webp', big: 'fx-big.webp', wonders: 'wonders.webp', gods: 'gods.webp'};
 /** box: [x0, y0, x1, y1] round the pivot; axis: 'x' | 'up' | 'down' | '' */
 function cell(name, box, axis, paint, page = 'main') {
   const even = v => Math.ceil(v / 4) * 4;
@@ -83,7 +86,7 @@ const off = (path, d) => path.map((p, i) => { const a = path[Math.max(0, i - 1)]
 const part = (path, a, b) => path.slice(Math.round(a * (path.length - 1)), Math.round(b * (path.length - 1)) + 1);
 const strokeAt = (x, y, ang, len, curv = 0, n = 6) => arc(x - Math.cos(ang) * len / 2, y - Math.sin(ang) * len / 2, ang, len, curv, n);
 
-(DRAGONS ? dragons : DUEL ? duel : GODS ? gods : WONDERS ? wonders : vocabulary)({cell, PAINT, pts, off, part, strokeAt, spline});
+(SPEARFIRE ? spearfire : DRAGONS ? dragons : DUEL ? duel : GODS ? gods : WONDERS ? wonders : vocabulary)({cell, PAINT, pts, off, part, strokeAt, spline});
 
 /* ---------- pack: shelves, tallest first ---------- */
 const PAD = 4;
@@ -109,7 +112,12 @@ function surface(pg, color) {
       if (o.load !== undefined) cmd.load = o.load;
       s.paint(cmd);
     };
-    c.paint(st, ch);
+    // beyond strokes (washes, blooms, thrown ink): fills, dots and drying, in the cell's own units; the cells that do not use them
+    // are painted as before
+    const sh = (pts) => pts.map(p => [p[0] + ox, p[1] + oy]);
+    const fl = (material, shape, o = {}) => s.fill({material, shape: sh(shape), ...(o.c ? {color: P.color(o.c[0]), color2: P.color(o.c[1])} : {}), ...(o.a !== undefined ? {opacity: o.a} : {}), ...(o.soft !== undefined ? {soft: o.soft} : {}), ...(o.uneven !== undefined ? {uneven: o.uneven} : {}), ...(o.scale !== undefined ? {scale: o.scale} : {})});
+    const dot = (material, at, r, o = {}) => s.dot({material, at: [at[0] + ox, at[1] + oy], r, ...(o.c ? {color: P.color(o.c[0])} : {}), ...(o.a !== undefined ? {opacity: o.a} : {}), ...(o.soft !== undefined ? {soft: o.soft} : {})});
+    c.paint(st, {...ch, fl, dot, flow: (t) => s.flow(t), dry: (k = 1, still = false) => s.dry(k, still)});
   });
   s.dry();
   return s;
@@ -146,5 +154,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       await sharp({create: {width: W, height: H, channels: 3, background: '#EFE7D6'}}).composite([{input: await img.png().toBuffer()}, {input: Buffer.from(labels)}]).png().toFile(join(root, 'review', `_atlas-${pname}.png`)); }
     console.log(`${file} ${W}x${H} ${pg.cells.length} cells ${((performance.now() - t0) / 1000).toFixed(1)} s`);
   }
-  if (!only) writeFileSync(join(BAKED, DRAGONS ? 'dragons.json' : DUEL ? 'duel.json' : GODS ? 'gods.json' : WONDERS ? 'wonders.json' : 'atlas.json'), JSON.stringify(json));
+  if (!only) writeFileSync(join(BAKED, SPEARFIRE ? 'spearfire.json' : DRAGONS ? 'dragons.json' : DUEL ? 'duel.json' : GODS ? 'gods.json' : WONDERS ? 'wonders.json' : 'atlas.json'), JSON.stringify(json));
 }

@@ -53,15 +53,15 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       silks.push({ at: clock, x: e.x, y: e.y, dx: h ? e.x - h.x : 0, dy: h ? e.y - h.y : 0, follow: !e.fixed, R: e.radius || 165, ang: ev ? TAU : ((e.angle || 120) * Math.PI) / 180, dir: e.dir || 0, ev, turn, lv: e.level || 1, life: ev ? 1.2 : 0.8, v: silks.length % 2 });
       /* no wet wash under the silk: at the page's scale its drops read as a ring of pools (the lead, twice); the water bands carry the water */ }
     if (e.type === 'cast' && e.id === 'fireSpear') { const L = e.length || 230, ev = !!e.evolved, d = e.dir || 0, k = 0.5 + 0.2 * Math.min(1.5, (e.width || 34) / 34 - 1) + (ev ? 0.15 : 0);
-      // the rules (sim/shapes.js doLine) cast the evolved forks as lines of their own from the main line's tip (e.fork). With the pictures:
-      // the main thrust is the painted spear and jet from his hand (one at a time), and each fork leaves the tip as a thin painted jet, a
-      // third of the width with no spear, a beat after the main jet arrives (2026-12-01, the treasures-done list: the forks were brush
-      // strokes, and two more were drawn from his hand for every cast, forks included, so a fan of six burst at the tip)
-      if (FS && e.fork) { const main = thrusts.find((q) => q.paint && !q.fork && clock - q.at < 0.05 && Math.hypot(q.x + Math.cos(q.d) * q.L - e.x, q.y + Math.sin(q.d) * q.L - e.y) < 30);
+      // the rules (sim/shapes.js doLine) cast the evolved forks as lines of their own from the main line's tip (e.fork). With the brush
+      // sheet: the main thrust is the full stroke from his hand (one at a time), and each fork leaves the tip as a smaller thrust a beat
+      // after the main stroke arrives (2026-12-01, the treasures-done list: two more were drawn from his hand for every cast, forks
+      // included, so a fan of six burst at the tip)
+      if (SF.ready && e.fork) { const main = thrusts.find((q) => q.paint && !q.fork && clock - q.at < 0.05 && Math.hypot(q.x + Math.cos(q.d) * q.L - e.x, q.y + Math.sin(q.d) * q.L - e.y) < 30);
         thrusts.push({ at: clock + (main ? 0.1 : 0), x: e.x, y: e.y, d, L, k: k * 0.45, v: thrusts.length % 2, paint: !!main, fork: true, w: (e.width || 34) * 0.33 }); }
       else thrusts.push({ at: clock, x: e.x, y: e.y, d, L, k, v: thrusts.length % 2, paint: !e.fork && !thrusts.some((q) => q.paint && !q.fork && clock - q.at < 0.45), w: e.width || 34 });   /* (the unions round: several painted jets at once walled off the fight) one painted thrust at a time; the rest stay brush strokes */
-      if (!FS && (ev || e.fork)) { const fa = e.forkAngle || 0.45, fl = (e.forkLength || 0.65) * L; for (const s of [-1, 1]) thrusts.push({ at: clock + 0.03, x: e.x, y: e.y, d: d + s * fa, L: fl, k: k * 0.8, v: (thrusts.length + 1) % 2 }); }   /* without the pictures, the old brush forks */
-      if (ink && ev && clock - fireAt > 1.2) { fireAt = clock; ink.bloom({ x: e.x + Math.cos(d) * L * 0.5, y: e.y + Math.sin(d) * L * 0.5, w: L * 1.4, splats: BREAK_SCRIPT, pigment: 'fire', life: 3.5, dry: [0.8, 1.5], sink: 2.2, hero: true }); } }
+      if (!SF.ready && (ev || e.fork)) { const fa = e.forkAngle || 0.45, fl = (e.forkLength || 0.65) * L; for (const s of [-1, 1]) thrusts.push({ at: clock + 0.03, x: e.x, y: e.y, d: d + s * fa, L: fl, k: k * 0.8, v: (thrusts.length + 1) % 2 }); }   /* without the pictures, the old brush forks */
+      if (ink && ev && !SF.ready && clock - fireAt > 1.2) { fireAt = clock; ink.bloom({ x: e.x + Math.cos(d) * L * 0.5, y: e.y + Math.sin(d) * L * 0.5, w: L * 1.4, splats: BREAK_SCRIPT, pigment: 'fire', life: 3.5, dry: [0.8, 1.5], sink: 2.2, hero: true }); } }
     // the hero's weapons (content/weapons.js): each blow one stroke, leaving from the weapon (until the figures give its tip on the
     // blow frame, 40 units ahead of him along the blow); the stroke effects draw nothing for them
     // the first stretch's bosses: each pattern's blow with a signature in brush, over the stroke module's warning and land
@@ -971,31 +971,77 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // ---------------------------------------------------------------- 火尖枪: each burning lane is one thrust of cinnabar with hooked fire
   function watchLanes(G) { const zs = G && G.zones; if (zs) for (const z of zs) { if (z.dead || z.src !== 'fireSpear' || z.kind !== 'burn') continue; let o = lanes.get(z.id);
       if (!o) { lanes.set(z.id, (o = { born: clock, gone: -1, x: z.x, y: z.y, dir: z.dir || 0, len: z.len || 240, ev: !!z.evolved }));
-        if (ink && lanes.size < 4) ink.bloom({ x: z.x + Math.cos(o.dir) * o.len * 0.5, y: z.y + Math.sin(o.dir) * o.len * 0.5, w: o.len * 1.3, splats: BREAK_SCRIPT, pigment: 'fire', life: 4, dry: [0.8, 1.6], sink: 2.4, hero: true }); }
+        if (ink && !SF.ready && lanes.size < 4) ink.bloom({ x: z.x + Math.cos(o.dir) * o.len * 0.5, y: z.y + Math.sin(o.dir) * o.len * 0.5, w: o.len * 1.3, splats: BREAK_SCRIPT, pigment: 'fire', life: 4, dry: [0.8, 1.6], sink: 2.4, hero: true }); }
       o.seen = frame; }
     for (const [id, o] of lanes) { if (o.seen !== frame && o.gone < 0) o.gone = clock; if (o.gone >= 0 && clock - o.gone > 0.5) lanes.delete(id); } }
-  // 火尖枪's base thrust painted (baked/firespear/, gen/firespearpics.prep.mjs; round 2, the treasures audit: one thin stroke gone in 0.38 s
-  // could not be seen): the spear's head with its blade of flame slides out from his hand in 0.08 s, the jet of painted fire runs on from its point to
-  // the line's reach and holds, then both are drawn back by 0.45 s. Over the figures (under them a crowd hid it), thinned near him. The
-  // evolved thrust is painted too (one at a time), its two forks staying brush strokes.
-  let FS = null; const FS_JSON = new URL('../baked/firespear/firespear.json', import.meta.url).href, FS_JSON_PICS = { 'firespear-spear': new URL('../baked/firespear/firespear-spear.webp', import.meta.url).href, 'firespear-jet': new URL('../baked/firespear/firespear-jet.webp', import.meta.url).href };
-  fetch(FS_JSON).then((r) => r.json()).then(async (m) => { const img = {}; for (const n of Object.keys(m)) { if (!FS_JSON_PICS[n]) continue; img[n] = await createImageBitmap(await (await fetch(FS_JSON_PICS[n])).blob()); warm(img[n]); } FS = { m, img }; }).catch((e) => console.warn('treasures: the fire spear did not load', e));
-  function spearsOver(c, V) { if (!FS) return; const z = V.z;
-    for (const o of thrusts) { if (!o.paint) continue; const t = clock - o.at; if (t < 0 || t > 0.45) continue; const cs = Math.cos(o.d), sn = Math.sin(o.d) * V.KY, n = Math.hypot(cs, sn), ux = cs / n, uy = sn / n, lift = 70 * z, Lr = Math.min(o.L, 330);   /* (round 2, the lead: from under the horse's belly it read as a second spear) from his hand height, a little to the target's side */
-      const out = Math.min(1, t / 0.08), back = Math.max(0, (t - 0.3) / 0.15), a = 1 - back * back, tipD = o.fork ? 0 : (30 + 62 * out - 50 * back) * z, X0 = V.sx(o.x) + (o.fork ? 0 : ux * 14 * z), Y0 = V.sy(o.y) - lift;   /* a fork leaves from the main jet's tip, at the same height */
-      // the jet: from the spear's point to the reach
-      const Jt = FS.m['firespear-jet'], jl = Math.max(0, (Lr * z - tipD) * Math.min(1, Math.max(0, (t - 0.03) / 0.1))), kx = jl / Jt.w, ky = (o.w * 1.9 * z) / Jt.h, jx = X0 + ux * tipD, jy = Y0 + uy * tipD;
-      if (kx > 0.001) { c.setTransform(ux * kx, uy * kx, -uy * ky, ux * ky, jx, jy); c.globalAlpha = a * 0.95 * Math.max(0.5, veil(V, jx, jy)); c.drawImage(FS.img['firespear-jet'], -Jt.cx, -Jt.cy); }
-      // the spear's head: its point at tipD along the thrust, 72 units with its short stub of shaft
-      if (!o.fork) { const Sp = FS.m['firespear-spear'], ks = (72 * z) / Sp.w, sx = X0 + ux * tipD, sy = Y0 + uy * tipD; c.setTransform(ux * ks, uy * ks, -uy * ks, ux * ks, sx, sy); c.globalAlpha = a * Math.max(0.5, veil(V, sx, sy)); c.drawImage(FS.img['firespear-spear'], -Sp.cx, -Sp.cy); } }
+  // 火尖枪 in brush (2026-12-01; the user: the treasures are ink-and-brush painting again, painted better; design in the shared notes,
+  // treasures-audit/firespear-brush-design.md; cells in gen/spearfire.cells.mjs on their own sheet). One full thrust at a time:
+  //   the brush pressed down at his hand (sfgather), the stroke of fire laid out from his hand to its reach in 0.09 s (sfbody, three
+  //   paintings swapped while it holds), ink and cinnabar thrown off the tip (sfsplash), then from 0.28 s it dries from the hand forward
+  //   into its broken ghost (sfbreak), which lifts a little and is gone by 0.62 s.
+  // A fork, or a second or third thrust while one is full, is the lighter stroke of the brush splitting (sffork). Over the figures,
+  // thinned near him. The burn lanes are on the ground: wet cinnabar (sfbloom) drying to a scorch (sfscorch), small flames standing on it.
+  const SF = createWonders('spearfire'); SF.loaded.then(() => SF.image && warm(SF.image));
+  // round 2 (the lead on round 1: slender, laid out along its length, the splash a beat after the point arrives, the body breaking into
+  // dry fragments while its ink bloom stays and dries): 0–0.06 s laid from his hand out; 0.08 s 泼墨 off the point; held to 0.22 s;
+  // then broken into dry fragments by 0.5 s; the 淡墨 bloom it left on the paper stays to 0.6 s and has dried away by 1.2 s
+  const SF_LIFE = 1.8;
+  // A straight stroke drawn from its cell by the pivot: his hand is the cell's x = 0 in every cell of the set (body, bloom, break, fork),
+  // all at one scale kx, so they lie on each other; x0..x1 (cell units, null for the cell's end) is the part shown. In two pieces split
+  // at x = 130, so the part at his hand thins on its own (a ribbon's many overlapping pieces show as seams in the half-clear tail).
+  // which: 'hand' (the dry tail, x < 130: drawn under the figures), 'head' (the loaded head on: over them, thinned near him no lower
+  // than 0.6, round 4: a thrust straight down from his hand lay wholly inside his thinning and read as a dark line), or both
+  function sfStrip(c, name, X0, Y0, ux, uy, kx, ky, a, x0, x1, V, which = 'both') { const C = SF.cell(name); if (!C || a <= 0.01) return;
+    const rot = Math.atan2(uy, ux), u = (x) => Math.max(0, Math.min(1, (C[5] + x) / C[7])), U0 = x0 == null ? 0 : u(x0), U1 = x1 == null ? 1 : u(x1), Us = u(130), ks = (ux < 0 ? -1 : 1) * ky;
+    for (const [p0, p1, part] of [[U0, Math.min(U1, Us), 'hand'], [Math.max(U0, Us), U1, 'head']]) { if (p1 <= p0 || (which !== 'both' && which !== part)) continue; const xm = ((p0 + p1) / 2) * C[7] - C[5], vl = veil(V, X0 + ux * kx * xm, Y0 + uy * kx * xm);
+      SF.draw(c, name, X0, Y0, rot, kx, ks, a * (part === 'head' ? Math.max(0.6, vl) : vl), p0, p1); } }
+  // round 3 (the lead on round 2: presence, not method): held at full strength to 0.3 s, the strike larger than the stroke, the break
+  // seen (fragments drifting on along the thrust, embers rising), the bloom staying and drying from the edges in for over a second
+  function sfThrusts(c, V, layer = 'over') { const z = V.z, over = layer === 'over';
+    for (const o of thrusts) { const t = clock - o.at; if (t < -0.05 || t > SF_LIFE) continue;
+      const cs = Math.cos(o.d), sn = Math.sin(o.d) * V.KY, n = Math.hypot(cs, sn), ux = cs / n, uy = sn / n, rot = Math.atan2(uy, ux), full = o.paint && !o.fork;
+      const X0 = V.sx(o.x) + (o.fork ? 0 : ux * 14 * z), Y0 = V.sy(o.y) - 70 * z, wr = Math.min(1.4, (o.fork ? o.w / 0.33 : o.w) / 34);
+      if (over && full && t < 0.14) { const g = Math.min(1, (t + 0.05) / 0.06), kg = 0.95 * z * wr * (0.7 + 0.3 * g); SF.draw(c, 'sfgather', X0, Y0, rot, kg, kg, Math.min(1, g * 2) * (t < 0.06 ? 1 : 1 - (t - 0.06) / 0.08) * Math.max(0.45, veil(V, X0, Y0))); }
+      if (t < 0) continue;
+      const name = full ? `sfbody_${(o.v + Math.floor(t * 10)) % 3}` : `sffork_${(o.v + Math.floor(t * 10)) % 2}`, xT = full ? 430 : 300;
+      const kx = Math.min(o.L, 330) * z / xT, ky = (full ? 1.45 : 0.8) * z * wr, draw = Math.min(1, t / 0.06), reach = draw < 1 ? draw * xT : null, from = Math.max(0, (t - 0.3) / 0.16) * xT;
+      const str = full ? 1 : 0.75, aB = t < 0.3 ? 1 : Math.max(0, 1 - (t - 0.3) / 0.14);
+      // the bloom: wet as it is laid, then from 0.7 s crossing to its dried tide line, which lingers and goes by 1.8 s
+      const wet = t < 0.7 ? 0.8 : Math.max(0, 0.8 * (1 - (t - 0.7) / 0.3)), dried = t < 0.7 ? 0 : t < 1.0 ? 0.8 * (t - 0.7) / 0.3 : Math.max(0, 0.8 * (1 - (t - 1.2) / 0.6));
+      if (full && !over) { const Cw = SF.cell(`sfwash_${o.v % 2}`), vm = Math.max(0.45, veil(V, X0 + ux * kx * 260, Y0 + uy * kx * 260)), ks = (ux < 0 ? -1 : 1) * ky;   // only under the full thrust; one piece (a bloom thinned in two pieces shows a step)
+        if (Cw && wet > 0.01) SF.draw(c, `sfwash_${o.v % 2}`, X0, Y0, rot, kx, ks, wet * vm, 0, reach == null ? 1 : Math.max(0, Math.min(1, (Cw[5] + reach) / Cw[7])));
+        if (dried > 0.01) SF.draw(c, `sfwashdry_${o.v % 2}`, X0, Y0, rot, kx, ks, dried * vm * 0.8); }
+      if (aB > 0.01) sfStrip(c, name, X0, Y0, ux, uy, kx, ky, aB * str, from > 0 ? from : null, reach, V, over ? 'head' : 'hand');
+      if (!over) continue;
+      // the break: dry fragments drifting on along the thrust and lifting, embers rising
+      const aK = t < 0.28 ? 0 : t < 0.36 ? (t - 0.28) / 0.08 : Math.max(0, 1 - (t - 0.45) / 0.3), dr = Math.max(0, t - 0.28);
+      if (aK > 0.01) sfStrip(c, `sfbreak_${o.v % 2}`, X0 + ux * kx * 90 * dr, Y0 + uy * kx * 90 * dr - 30 * z * dr, ux, uy, kx * (full ? 1 : xT / 430), ky * (full ? 1 : 0.75), aK * str * 0.95, null, null, V);
+      // 泼墨: off the point a beat after it arrives, larger than the stroke, thrown on along the thrust
+      if (t > 0.06 && t < 0.62) { const u = (t - 0.06) / 0.56, tx = X0 + ux * kx * xT, ty = Y0 + uy * kx * xT, ks = (0.45 + 0.3 * Math.min(1, u * 4)) * z * wr * (full ? 1 : 0.35);
+        SF.draw(c, `sfsplash_${o.v % 2}`, tx, ty, rot, ks, (ux < 0 ? -1 : 1) * ks, (u < 0.5 ? 1 : 1 - (u - 0.5) * 2) * Math.max(0.5, veil(V, tx, ty))); } }
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
-  function thrustsDraw(c, V) { for (let i = 0; i < thrusts.length; i++) { const o = thrusts[i], t = clock - o.at; if (t < 0) continue; if (t > 0.45) { thrusts.splice(i--, 1); continue; } if (FS && o.paint) continue; if (t > 0.38) continue;
+  // a straight lane drawn as one piece of its cell (a ribbon's overlapping pieces show as seams in a thin wash); from u0 to u1 of it
+  function laneStrip(c, name, X0, Y0, X1, Y1, k, a, u0, u1, V) { const C = SF.cell(name); if (!C || a <= 0.01 || u1 <= u0) return;
+    const dx = X1 - X0, dy = Y1 - Y0, len = Math.hypot(dx, dy) || 1, rot = Math.atan2(dy, dx), kx = len / C[7], pu = C[5] / C[7], X = X0 + dx * pu, Y = Y0 + dy * pu;
+    SF.draw(c, name, X, Y, rot, kx, (Math.cos(rot) < 0 ? -1 : 1) * k, a * veil(V, X0 + dx / 2, Y0 + dy / 2), u0, u1); }
+  function sfLanes(c, V) { const share = Math.min(1, 6 / Math.max(1, lanes.size)), inDuel = duel.inDuel();
+    for (const o of lanes.values()) { if (inDuel && clock - o.born > 0.6) continue; const t = clock - o.born, out = o.gone >= 0 ? Math.min(1, (clock - o.gone) / 0.5) : 0, draw = Math.min(1, t / 0.12), v = Math.abs(Math.round(o.x)) % 2;
+      const P = (s) => [V.sx(o.x + Math.cos(o.dir) * o.len * s), V.sy(o.y + Math.sin(o.dir) * o.len * s)], wet = Math.max(0, 1 - Math.max(0, t - 0.6) / 0.9), k = 0.55 * V.z * V.KY * (1 + 0.3 * wet), a = 0.85 * share * (1 - out);
+      const [X0, Y0] = P(0), [X1, Y1] = P(1);
+      laneStrip(c, `sfbloom_${v}`, X0, Y0, X1, Y1, k, a * 0.85 * wet, 0, draw, V);
+      laneStrip(c, `sfscorch_${v}`, X0, Y0, X1, Y1, k, a * 0.8 * (1 - wet), 0, 1, V);
+      const nf = Math.min(4, Math.max(2, Math.round(o.len / 75))), step = share < 0.5 ? 2 : 1;   // flames standing along it while it burns, flickering; fewer where many lanes crowd
+      for (let i = 0; i < nf; i += step) { const [fx, fy] = P((i + 0.5) / nf), kf = 0.5 * V.z * Math.min(1, Math.max(0, (t - 0.15) / 0.2)) * (0.85 + 0.15 * Math.sin(clock * 7 + i * 2.1)) * Math.min(1, t / 0.25) * (1 - out);
+        if (kf > 0.01) SF.draw(c, `sfflame_${(i + Math.floor(clock * 6)) % 3}`, fx, fy, 0.12 * Math.sin(clock * 5 + i * 1.7), kf, kf, a * 0.9 * veil(V, fx, fy)); } }
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
+  function spearsOver(c, V) { if (SF.ready) sfThrusts(c, V); }   // (the painted spear and jet pictures of 0c28f91 are gone: the user, 2026-12-01, brush again)
+  function thrustsDraw(c, V) { if (SF.ready) sfThrusts(c, V, 'ground'); for (let i = 0; i < thrusts.length; i++) { const o = thrusts[i], t = clock - o.at; if (t < 0) continue; if (t > (SF.ready ? SF_LIFE : 0.45)) { thrusts.splice(i--, 1); continue; } if (SF.ready) continue; if (t > 0.38) continue;
       const draw = Math.min(1, t / 0.06), a = t < 0.12 ? 1 : 1 - (t - 0.12) / 0.26, from = Math.max(0, (t - 0.14) / 0.24);     // thrust out in 0.06 s, held, then gone from the hand first
-      const L = Math.min(o.L, 240); ribbon(c, `wthrust_${o.v}`, (s) => [V.sx(o.x + Math.cos(o.d) * L * s), V.sy(o.y + Math.sin(o.d) * L * s) - 34 * V.z], Math.min(o.k, FS ? 0.3 : 0.6) * V.z, a, from, draw, 8, V); } }   /* beside the painted jet the brush thrusts are thin lines */   // reach by the lane on the ground, not by a stroke across the screen
+      const L = Math.min(o.L, 240); ribbon(c, `wthrust_${o.v}`, (s) => [V.sx(o.x + Math.cos(o.d) * L * s), V.sy(o.y + Math.sin(o.d) * L * s) - 34 * V.z], Math.min(o.k, 0.6) * V.z, a, from, draw, 8, V); } }   /* beside the painted jet the brush thrusts are thin lines */   // reach by the lane on the ground, not by a stroke across the screen
   // a lane is a full stroke for its first 0.3 s, then a thin low ember line for the rest of its burn (the user, 2026-11-26:
   // the evolved spear's forks left a standing star of thick red strokes over most of the screen); many lanes share their strength
-  function lanesDraw(c, V) { const share = Math.min(1, 6 / Math.max(1, lanes.size)), inDuel = duel.inDuel();
-    for (const o of lanes.values()) { if (inDuel && clock - o.born > 0.35) continue; const t = clock - o.born, out = o.gone >= 0 ? Math.min(1, (clock - o.gone) / 0.5) : 0, draw = Math.min(1, t / 0.1), q = FS ? 1 : Math.min(1, Math.max(0, (t - 0.3) / 0.25));   /* (the unions round: in 三昧火龙 three full feathered strokes a thrust, over the painted jet, read as red bundles) with the painted thrust, a lane is only its ember line */
+  function lanesDraw(c, V) { if (SF.ready) { sfLanes(c, V); return; } const share = Math.min(1, 6 / Math.max(1, lanes.size)), inDuel = duel.inDuel();
+    for (const o of lanes.values()) { if (inDuel && clock - o.born > 0.35) continue; const t = clock - o.born, out = o.gone >= 0 ? Math.min(1, (clock - o.gone) / 0.5) : 0, draw = Math.min(1, t / 0.1), q = Math.min(1, Math.max(0, (t - 0.3) / 0.25));   /* (the unions round: in 三昧火龙 three full feathered strokes a thrust, over the painted jet, read as red bundles) with the painted thrust, a lane is only its ember line */
       const a = (1 - q + q * 0.3 * share) * (1 - out), w = (o.ev ? 0.75 : 0.55) * (1 - 0.45 * q);
       const P = (s) => [V.sx(o.x + Math.cos(o.dir) * o.len * s), V.sy(o.y + Math.sin(o.dir) * o.len * s) - 18 * (1 - 0.6 * q) * V.z];
       ribbon(c, `wthrust_${Math.floor(clock * 6 + o.x) % 2}`, P, w * V.z, a, out, draw, 8, V); } }       // the fire flickers by swapping two strokes of one value
