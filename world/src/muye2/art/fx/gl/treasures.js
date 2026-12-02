@@ -210,8 +210,8 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
       c.setTransform(k * (cs < 0 ? -1 : 1), 0, 0, k, X, Y); c.globalAlpha = a; c.drawImage(MR.img['mirror-mirror'], -Mm.cx, -Mm.cy); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
   }
   // ---------------------------------------------------------------- 玲珑宝塔 (round 2; the user: the old one "画得粗糙难看", drawn crudely,
-  // ugly). The pagoda is a painted object (baked/tower/pagoda.webp: bronze and ink, matte gold line, bells under the eaves, a door on each
-  // storey, a lotus plinth, a gold finial; gen/towerpics.prep.mjs), drawn from the rules' own zones so it stands as long as it crushes:
+  // ugly). The pagoda (round 2 a generated picture, baked/tower/; gone since the user, 2026-12-02, chose brush again) is drawn from the
+  // rules' own zones so it stands as long as it crushes:
   //   the fall zone ('fall', src tower, its life the drop's delay): a dry ink ring marks the ground it will crush; in the last 0.26 s the
   //     pagoda drops, fast, from high above
   //   the crush zone ('tower', 2.5 s, 3 s from L4): it lands with a squash, ink cracks run out from its plinth and dust is thrown; it stands
@@ -220,13 +220,27 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // soldiers standing behind it in front of its lower storeys): it is drawn over the figures, then the units standing in front of its
   // plinth (south of it, overlapping it on screen) are drawn again over it with the figures' own drawUnitAgain, so the held foes stand at
   // its foot and everything behind it is hidden by it.
-  let PAG = null, figs = null;
-  fetch(new URL('../baked/tower/tower.json', import.meta.url).href).then((r) => r.json()).then(async (m) => { const bm = await createImageBitmap(await (await fetch(new URL('../baked/tower/pagoda.webp', import.meta.url).href)).blob()); warm(bm); PAG = { m: m.pagoda, bm }; }).catch((e) => console.warn('treasures: the pagoda did not load', e));
+  // (2026-12-02; the user: the treasures are ink-and-brush painting again, painted better) the pagoda in brush (gen/tower2.cells.mjs, its
+  // own sheet; design in the shared notes, treasures-audit/tower-brush-design.md): 白描 and wash, seven loaded ink eaves; its ring a dry ink
+  // circle, a pale shadow gathering as it falls, 泼墨 thrown and 焦墨 cracks where it lands, which stay and dry after it lifts, ink-wash
+  // dust at its foot. Everything the rules need below is unchanged; only what is drawn.
+  const TW2 = createWonders('tower2'); TW2.loaded.then(() => TW2.image && warm(TW2.image)); const TW2M = { h: 300, foot: 124 }, towerMarks = [];
+  let figs = null;
   const T_DROP = 0.26, T_LIFT = 0.35, T_HEAD = 100, landed = new Set(), pagSpots = new Map(), PAGODAS = 3, towerCasts = [];
-  function pagoda(c, X, Y, k, ky, a, cut) { const M = PAG.m; if (a <= 0.004) return; if (cut != null) c.scissor([0, 0, c.canvas.width, Math.max(0, cut)]);
-    c.setTransform(k, 0, 0, k * ky, X, Y); c.globalAlpha = Math.min(1, a); c.drawImage(PAG.bm, -M.cx, -M.cy); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; if (cut != null) c.scissor(null); }
-  function towerRing(c, V, z, a) { if (a <= 0.01) return; const R = z.r || 70; for (let j = 0; j < 2; j++) ribbon(c, `wtoll_${(z.id + j) % 2}`, (s) => { const b = TAU * s + j * 0.4 + z.id; return [V.sx(z.x + Math.cos(b) * R * (1 - 0.04 * j)), V.sy(z.y + Math.sin(b) * R * (1 - 0.04 * j))]; }, (j ? 0.6 : 0.9) * V.z, a * (j ? 0.6 : 1), 0, j ? 0.7 : 1, 24, null); }
-  function towerDraw(c, V, layer) { const zs = G0 && G0.zones; if (!zs || !PAG) return; const list = [];
+  function pagoda(c, X, Y, k, ky, a, cut, ev) { if (a <= 0.004) return; if (cut != null) c.scissor([0, 0, c.canvas.width, Math.max(0, cut)]);
+    TW2.draw(c, `tw2pagoda_${ev ? 1 : 0}`, X, Y, 0, k, k * ky, Math.min(1, a));
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; if (cut != null) c.scissor(null); }
+  function towerRing(c, V, z, a) { if (a <= 0.01) return; const R = z.r || 70;
+    const k = (R / 100) * V.z; TW2.draw(c, `tw2ring_${z.id % 2}`, V.sx(z.x), V.sy(z.y), 0, k, k * V.KY, a); }
+  // where a pagoda landed: the 泼墨 thrown round its plinth and the 焦墨 cracks from under it, on the ground; they stay while it stands, and
+  // after it lifts the splash pales and the cracks fade last, by 1.2 s
+  function towerMarksDraw(c, V) { for (let i = 0; i < towerMarks.length; i++) { const o = towerMarks[i], t = clock - o.at, after = clock - o.end; if (after > 1.2) { towerMarks.splice(i--, 1); continue; }
+      const X = V.sx(o.x), Y = V.sy(o.y), k = (o.R / 80) * V.z * (0.8 + 0.2 * Math.min(1, t / 0.12)), vl = Math.max(0.5, veil(V, X, Y));
+      const aS = Math.min(1, t / 0.08) * (after <= 0 ? 0.9 : 0.9 * Math.max(0, 1 - after / 0.9)), aC = Math.min(1, t / 0.12) * (after <= 0.3 ? 0.85 : 0.85 * Math.max(0, 1 - (after - 0.3) / 0.9));
+      if (o.shown) TW2.draw(c, `tw2land_${o.v}`, X, Y, 0, k, k * V.KY, aS * vl);   /* the 泼墨 only where a pagoda lands (a drop the spacing holds back keeps its ring, cracks and dust: 塔桩镇伏's many drops threw a screen of ink) */
+      if (t < 1.2) { const p = t / 1.2, kr = (o.R / 70) * V.z * (0.75 + 0.55 * p), ar = 0.85 * (1 - p) * (1 - p) * vl; for (const sx of [-1, 1]) TW2.draw(c, `tw2roll_${(o.v + (sx > 0 ? 1 : 0)) % 2}`, X + sx * o.R * V.z * (0.55 + 1.1 * p), Y + 6 * V.z, 0, sx * kr, kr, ar); }   /* dust rolling out low along the ground */ const kc = k * 0.7; TW2.draw(c, `tw2crack_${o.v}`, X, Y, 0, kc, kc * V.KY, aC * vl * 0.85); }   /* the cracks smaller than the splash: at its size they scribbled over the troops */
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; }
+  function towerDraw(c, V, layer) { const zs = G0 && G0.zones; if (!zs || !TW2.ready) return; if (layer === 'ground') towerMarksDraw(c, V); const list = [];
     for (const z of zs) if (!z.dead && z.src === 'tower' && (z.kind === 'fall' || z.kind === 'tower')) list.push(z);
     if (!list.length) { if (landed.size > 64) landed.clear(); return; } list.sort((p, q) => p.y - q.y);
     // (round 1: two of the evolved three on almost the same spot read as one twin pagoda) towers closer than their width are drawn pushed
@@ -253,25 +267,24 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     // units. Tested on every frame of its fall (he rides on), fixed once it has landed; that spot keeps its ring, cracks and dust. Anywhere
     // else it stands and he is drawn over it, as before
     const hh = G0 && G0.hero; if (hh) for (const z of list) { const d = pagSpots.get(keyOf(z)); if (!d || !d.show || z.kind !== 'fall') continue; if (Math.hypot(hh.x - z.x, hh.y - z.y) < 0.9 * (z.r || 70) + 20) d.show = false; }
-    const H = c.canvas.height, M = PAG.m, Hx = V.hero;
+    const H = c.canvas.height, M = TW2M, Hx = V.hero;
     for (const [n, z] of list.entries()) { const shown = (pagSpots.get(keyOf(z)) || {}).show; const X = V.sx(z.x + off[n]), Y = V.sy(z.y), R = z.r || 70, kFoot = (0.9 * 2 * R * V.z) / M.foot, evT = !!z.evolved, k = evT ? Math.min(kFoot, (240 * V.z) / M.h, Math.max((150 * V.z) / M.h, (Y - H * 0.14) / M.h)) : Math.max(kFoot * 0.6, Math.min(kFoot, (Y - H * 0.14) / M.h)),   /* (2026-12-01, the treasures-done list: sized by its footprint the evolved pagoda stood about 500 units, its top off the view) the evolved pagoda no taller than 240 units, and lower near the top of the view; the footprint, the crush and the hero-inside rule are unchanged */ t = z.t || 0, life = z.life || 1;
       // with the hero behind it, the part over the figures is thinned a little so he is never lost (round 1: 0.45 read as a grey ghost)
       const onHero = Hx && Math.abs(Hx[0] - X) < M.foot * k * 0.55 && Hx[1] < Y + 20 * V.z && Hx[1] > Y - M.h * k ? 0.7 : 1;
-      if (z.kind === 'fall') { if (layer === 'ground') towerRing(c, V, z, 0.5 * Math.min(1, t / Math.max(0.1, life - T_DROP)));
-        const u = (t - (life - T_DROP)) / T_DROP; if (u >= 0 && layer === 'over' && shown) pagoda(c, X, Y - (1 - u * u) * 900 * V.z, k, 1.04, 1, null); continue; }
+      if (z.kind === 'fall') { if (layer === 'ground') { towerRing(c, V, z, 0.5 * Math.min(1, t / Math.max(0.1, life - T_DROP)));
+          { const g = Math.min(1, t / Math.max(0.1, life)), beat = Math.max(0, (t - (life - 0.07)) / 0.07), ks = (R / 100) * V.z * (0.5 + 0.5 * g) * (1 + 0.12 * beat); TW2.draw(c, 'tw2shadow', X, Y, 0, ks, ks * V.KY * (1 - 0.18 * beat), 0.8 * g + 0.2 * beat); } }   /* the beat before it lands: darker, pressed flat */
+        const u = (t - (life - T_DROP)) / T_DROP; if (u >= 0 && layer === 'over' && shown) pagoda(c, X, Y - (1 - u * u) * 900 * V.z, k, 1.04, 1, null, evT); continue; }
       // the crush zone: landed, standing, lifting
-      if (!landed.has(z.id)) { landed.add(z.id); onKick(5 + Math.min(4, (z.level || 1) * 0.6)); }
+      if (!landed.has(z.id)) { landed.add(z.id); onKick(5 + Math.min(4, (z.level || 1) * 0.6)); towerMarks.push({ x: z.x + off[n], y: z.y, R, at: clock, end: clock + Math.max(0.5, life - t), v: z.id % 2, shown: !!shown }); }
       const lift = Math.max(0, (t - (life - T_LIFT)) / T_LIFT), yo = lift * lift * 760 * V.z, sq = t < 0.12 ? 0.9 + 0.1 * Math.min(1, t / 0.12) : 1, fade = 1 - Math.max(0, (lift - 0.6) / 0.4);
       if (layer === 'ground') { towerRing(c, V, z, 0.9 * (1 - lift));
-        const q = Math.min(1, t / 0.18), ca = 0.85 * (1 - Math.max(0, (t - life + 0.8) / 0.8));
-        for (let j = 0; j < 6; j++) { const b = j * 1.047 + z.id * 0.7, x0 = z.x + Math.cos(b) * R * 0.45, y0 = z.y + Math.sin(b) * R * 0.45; W.draw(c, `wcrack_${j % 2}`, V.sx(x0), V.sy(y0), Math.atan2(Math.sin(b) * V.KY, Math.cos(b)), (R * 0.75 * q / 260) * V.z, 0.55 * V.z, ca); }
-        if (t < 0.7) { const p = t / 0.7; for (let j = 0; j < 6; j++) { const b = j * 1.047 + 0.5 + z.id; W.draw(c, `wdust_${j % 2}`, V.sx(z.x + Math.cos(b) * R * (0.8 + 0.6 * p)), V.sy(z.y + Math.sin(b) * R * (0.8 + 0.6 * p)), 0, (Math.cos(b) < 0 ? -1 : 1) * (0.7 + 0.6 * p) * (R / 70) * V.z, (0.7 + 0.6 * p) * (R / 70) * V.z, 0.9 * (1 - p)); } }
-        if (lift <= 0 && !figs && shown) pagoda(c, X, Y, k, sq, 1, null); continue; }
+        if (t < 0.8) { const p = t / 0.8, kd = (R / 70) * V.z * (1 + 0.6 * p); for (const sx of [-1, 1]) TW2.draw(c, `tw2dust_${(z.id + (sx > 0 ? 1 : 0)) % 2}`, X + sx * R * 0.75 * V.z * (1 + 0.4 * p), Y + 4 * V.z, 0, sx * kd, kd, 0.85 * (1 - p)); }
+        if (lift <= 0 && !figs && shown) pagoda(c, X, Y, k, sq, 1, null, evT); continue; }
       if (!shown) continue;
       // over: whole, then the units in front of its plinth again over it (without the figures' drawer: the old band above head height)
-      if (lift > 0) { pagoda(c, X, Y - yo, k, 1, fade * onHero, null); continue; }
-      if (!figs) { pagoda(c, X, Y, k, sq, onHero, Y - T_HEAD * V.z); continue; }
-      pagoda(c, X, Y, k, sq, 1, null); frontOf(c, z, (M.foot * k) / V.z, M.h * k / V.z); }
+      if (lift > 0) { pagoda(c, X, Y, k * (1 + 0.04 * lift), 1, 0.4 * (1 - lift) * onHero, null, evT); pagoda(c, X, Y - yo, k, 1, fade * onHero, null, evT); continue; }   /* (leaving as wash: a pale ghost stays where it stood and fades) */
+      if (!figs) { pagoda(c, X, Y, k, sq, onHero, Y - T_HEAD * V.z, evT); continue; }
+      pagoda(c, X, Y, k, sq, 1, null, evT); frontOf(c, z, (M.foot * k) / V.z, M.h * k / V.z); }
   }
   function frontOf(c, z, footW, tall) { const g = G0, us = [], half = footW / 2 + 40, deep = tall / (0.62) + 40;
     for (const u of [g.hero, ...(g.foes || []), ...(g.allies || [])]) { if (!u || u.state === 'dead' || u.state === 'away') continue; const dy = u.y - z.y, hero = u === g.hero; if (Math.abs(u.x - z.x) > half + (u.r || 12) || dy > deep || (dy <= 0 && !(hero && dy > -deep))) continue; us.push(u); }
