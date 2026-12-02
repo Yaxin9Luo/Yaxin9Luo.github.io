@@ -43,7 +43,8 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
     if (e.type === 'hit' && e.take && (e.id === 'boneBanner' || e.id === 'fiveLights')) { takes.push({ id: e.id, x: e.x, y: e.y, at: clock }); if (takes.length > 24) takes.shift(); }
     if (e.type === 'weary') { wearyAt.set(e.id, clock); return; }
     if (e.type === 'cured') { cures.push({ x: e.x, y: e.y, at: clock }); if (cures.length > 4) cures.shift(); return; }
-    if (e.type === 'hit' && e.id === 'ring' && !e.dot) { if (ringHits.length >= 6) return; ringHits.push({ x: e.x, y: e.y, at: clock, v: frame % 2 }); return; }
+    if (e.type === 'hit' && e.id === 'ring' && !e.dot) { if (RR.ready && ringMarks.length < 8) ringMarks.push({ x: e.x, y: e.y, at: clock, v: frame % 2 }); if (ringHits.length >= 6) return; ringHits.push({ x: e.x, y: e.y, at: clock, v: frame % 2, dx: e.x - (e.fromX ?? e.x - 1), dy: e.y - (e.fromY ?? e.y) }); return; }
+    if (e.type === 'catch' && e.id === 'ring') { if (ringCatches.length < 4) ringCatches.push({ at: clock }); return; }
     if (e.type === 'cast' && e.id === 'whip') { const ts = e.targets || [{ x: e.x, y: e.y }], ev = !!e.evolved, h = G0 && G0.hero;
       // 打神鞭: a lash cracks out from beside him to each target (evolved, 封神: the lash leaps on from target to target);
       // it never starts over him, and nothing of it stays over him
@@ -909,28 +910,54 @@ export function createTreasures(ctx, ink, W = createWonders(), onKick = () => {}
   // the ring flies low, a thin gold circle the size of what it hits (a figure and a half), under the figures; each foe it strikes
   // gets one quick thin flash over him, gone in 0.35 s. Many rings read as many quick flashes, never as stacked discs.
   const ringHits = [];
-  // 乾坤圈's pictures (baked/ring/, gen/ringpics.prep.mjs): the ring and its streak, each its own literal URL
-  let RG = null; const RING_JSON = new URL('../baked/ring/ring.json', import.meta.url).href, RING_JSON_PICS = { 'ring-ring': new URL('../baked/ring/ring-ring.webp', import.meta.url).href, 'ring-streak': new URL('../baked/ring/ring-streak.webp', import.meta.url).href };
-  fetch(RING_JSON).then((r) => r.json()).then(async (m) => { const img = {}; for (const n of Object.keys(m)) { if (!RING_JSON_PICS[n]) continue; img[n] = await createImageBitmap(await (await fetch(RING_JSON_PICS[n])).blob()); warm(img[n]); } RG = { m, img }; }).catch((e) => console.warn('treasures: the ring did not load', e));
-  // (round 3: under the figures a packed crowd hid the painted ring) the painted ring flies over the figures (ringsGround(…, true) from
-  // drawOver), thinned near him; the old brush ring stays under them
-  function ringsGround(c, V, G, over) { const ss = G && G.shots; if (!ss || !!over !== !!RG) return;
+  // 乾坤圈 in brush (2026-12-02; the user: the treasures are ink-and-brush painting again, painted better; design in the shared notes,
+  // treasures-audit/ring-brush-design.md; cells gen/ring2.cells.mjs on their own sheet, baked/ring2): the ring one loaded ink turn with gold
+  // inside and 哪吒's silk flicked back, painted at three tilts and turned through them as it flies; a dry stroke laid behind it along its
+  // real path, bent where it bounced; at each strike a blot thrown on along the blow, and a 淡墨 bloom under the struck foe that dries; the
+  // evolved rings fly home on a wetter stroke and close in a small 圆相 at his hand. Over the figures, thinned near him, never below 0.6.
+  const RR = createWonders('ring2'); RR.loaded.then(() => RR.image && warm(RR.image)); const ringMarks = [], ringCatches = [], ringPaths = new Map();
+  function ringsBrush(c, V, G, over) { const ss = G && G.shots; const z = V.z;
+    if (!over) { for (let i = 0; i < ringMarks.length; i++) { const o = ringMarks[i], t = clock - o.at; if (t > 0.9) { ringMarks.splice(i--, 1); continue; }
+        const a = 0.55 * Math.min(1, t / 0.06) * (1 - Math.max(0, (t - 0.35) / 0.55)), k = 0.55 * z * (0.85 + 0.15 * Math.min(1, t / 0.15)); RR.draw(c, `rr_mark_${o.v}`, V.sx(o.x), V.sy(o.y), 0, k, k * V.KY, a); } return; }
+    if (!ss) return;
+    for (const [s, P] of ringPaths) if (s.dead || s.kind !== 'ring' || P.seen !== frame - 1) ringPaths.delete(s);
     for (let i = 0; i < ss.length; i++) { const s = ss[i]; if (s.dead || s.side === 'shang' || s.kind !== 'ring') continue;
-      const X = V.sx(s.x), Y = V.sy(s.y) - 14 * V.z, k = 1.1 * V.z, vx = (s.x - s.px) * V.z, vy = (s.y - s.py) * V.KY * V.z, sp = Math.hypot(vx, vy);
-      if (RG) { // the painted ring (round 2, the treasures audit: a thin brush circle, faint at game size): the thick matte-gold ring with its red
-        // silk tie, 2.6 times the rule's radius across, turning end over end as it flies (drawn narrowing and widening), a short dry-brush streak (飞白) behind
-        const M = RG.m['ring-ring'], kr = (2.6 * (s.r || 14) * V.z) / M.d, spin = Math.cos(clock * 11 + i * 1.3), wx = 0.35 + 0.65 * Math.abs(spin), av = 0.95 * Math.max(0.6, veil(V, X, Y));   /* over the figures: thinned near him, never below 0.6 (the lead: a ring striking a foe beside him must still be seen) */
-        if (sp > 0.5) { const St = RG.m['ring-streak'], rot = Math.atan2(vy, vx), ks = (Math.min(1, sp / (6 * V.z)) * 45 * V.z) / St.w, kh = (2 * (s.r || 14) * V.z * 0.5) / St.h; c.setTransform(Math.cos(rot) * ks, Math.sin(rot) * ks, -Math.sin(rot) * kh, Math.cos(rot) * kh, X, Y); c.globalAlpha = av * 0.85; c.drawImage(RG.img['ring-streak'], -St.cx, -St.cy); }
-        c.setTransform(kr * wx, 0, 0, kr, X, Y - 6 * V.z); c.globalAlpha = av; c.drawImage(RG.img['ring-ring'], -M.cx, -M.cy); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; continue; }
-      if (sp > 0.5) { const rot = Math.atan2(vy, vx), kx = k * Math.min(0.9, 0.3 + sp / (10 * V.z)); W.draw(c, `wring_trail_${i % 2}`, X - Math.cos(rot) * 230 * kx, Y - Math.sin(rot) * 230 * kx, rot, kx, k * 0.3, 0.55); }
-      W.draw(c, `wringt_${i % 2}`, X, Y, clock * 13 + i * 2, k, k * 0.62, 0.9 * veil(V, X, Y)); } }
-  function ringsOver(c, V) { for (let i = 0; i < ringHits.length; i++) { const o = ringHits[i], t = clock - o.at; if (t > 0.28) { ringHits.splice(i--, 1); continue; }
-      const u = t / 0.28, X = V.sx(o.x), Y = V.sy(o.y) - 44 * V.z, k = 1.1 * V.z * (1 + 0.25 * u);
-      if (RG) { if (t > 0.22) continue; const St = RG.m['ring-streak'], q = t / 0.22, aB = (1 - q * q) * 0.95 * Math.max(0.6, veil(V, X, Y)), len = (26 + 16 * q) * V.z, kh = (11 * V.z) / St.h;   /* (2026-12-01, the treasures-done list: the old thin double gold circle) a small dry-brush burst: five short strokes of the streak flying out from the struck foe */
-        for (let j = 0; j < 5; j++) { const rot = (j / 5) * TAU + o.v * 0.6 + (o.x % 1.3), ks = len / St.w, d = (8 + 18 * q) * V.z, px = X + Math.cos(rot) * (d + len), py = Y + Math.sin(rot) * (d + len) * 0.8;
-          c.setTransform(Math.cos(rot) * ks, Math.sin(rot) * ks, -Math.sin(rot) * kh, Math.cos(rot) * kh, px, py); c.globalAlpha = aB; c.drawImage(RG.img['ring-streak'], -St.cx, -St.cy); }
-        c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; continue; }
-      W.draw(c, `wringt_${o.v}`, X, Y, o.v * 0.3 + u, k, k * 0.7, (1 - u) * (1 - u) * 0.6 * veil(V, X, Y)); } }
+      let P = ringPaths.get(s); const last = P && P.pts[P.pts.length - 1];
+      if (!P || P.id !== s.id || (last && Math.hypot(last[0] - s.x, last[1] - s.y) > 160)) ringPaths.set(s, (P = { pts: [], seen: frame, id: s.id }));   /* shots are pooled: a new id is a new ring */
+      P.seen = frame; P.pts.push([s.x, s.y, clock]); const keep = s.back ? 0.17 : 0.1;   /* (round 2, the lead: shorter and quicker, nothing left lying) */ while (P.pts.length > 2 && clock - P.pts[1][2] > keep) P.pts.shift();
+      const ev = !!(s.evolved || s.returns), X = V.sx(s.x), Y = V.sy(s.y) - 20 * z, av = 0.95 * Math.max(0.6, veil(V, X, Y)), aR = 0.97 * Math.max(0.85, veil(V, X, Y)), Dd = 2.5 * (s.r || 14) * (ev ? 1.15 : 1), kr = (Dd / 100) * z;
+      // the stroke behind it, along its path on screen (bent where it bounced), loaded at the ring
+      const Q = P.pts.map((p) => [V.sx(p[0]), V.sy(p[1]) - 20 * z]); let L = 0; const cum = [0]; for (let j = 1; j < Q.length; j++) { L += Math.hypot(Q[j][0] - Q[j - 1][0], Q[j][1] - Q[j - 1][1]); cum.push(L); }
+      // (round 3 in the game: as a ribbon of strips it showed dark seams where they overlapped) one straight piece, or two split where it
+      // bounced, the cell's own length laid along each; it ends at the ring's back edge
+      const to = L - 0.42 * Dd * z - (ev ? (i % 4) * 0.022 * (s.speed || 520) * z : 0), name = s.back ? `rr_back_${i % 2}` : `rr_trail_${i % 2}`, C = RR.cell(name);
+      if (C && L > 8 * z && to > 0.25 * L) { let jb = -1, best = 0.35; for (let j = 1; j < Q.length - 1; j++) { const a1 = Math.atan2(Q[j][1] - Q[j - 1][1], Q[j][0] - Q[j - 1][0]), a2 = Math.atan2(Q[j + 1][1] - Q[j][1], Q[j + 1][0] - Q[j][0]), dt2 = Math.abs(Math.atan2(Math.sin(a2 - a1), Math.cos(a2 - a1))); if (dt2 > best) { best = dt2; jb = j; } }
+        const at = (d) => { let j = 1; while (j < cum.length - 1 && cum[j] < d) j++; const f = (d - cum[j - 1]) / ((cum[j] - cum[j - 1]) || 1); return [Q[j - 1][0] + (Q[j][0] - Q[j - 1][0]) * f, Q[j - 1][1] + (Q[j][1] - Q[j - 1][1]) * f]; };
+        const cuts = jb > 0 && cum[jb] < to ? [0, cum[jb], to] : [0, to], kA = kr * (s.back ? 1.6 : 1.4), aT = av * 0.8;
+        for (let q = 0; q + 1 < cuts.length; q++) { const A = at(cuts[q]), Bp = at(cuts[q + 1]), u0 = cuts[q] / to, u1 = cuts[q + 1] / to, len = Math.hypot(Bp[0] - A[0], Bp[1] - A[1]); if (len < 1) continue;
+          const rot = Math.atan2(Bp[1] - A[1], Bp[0] - A[0]), kx = len / ((u1 - u0) * C[7]), lx = (-C[5] + C[7] * u0) * kx;
+          RR.draw(c, name, A[0] - Math.cos(rot) * lx, A[1] - Math.sin(rot) * lx, rot, kx, (Math.cos(rot) < 0 ? -1 : 1) * kA, aT, u0, u1); } }
+      // the ring, along its flight, turning through its three paintings (its body's floor 0.85 beside him: round 2, faint as it left his
+      // side). Evolved (round 2: four on one foe read as a knot): each drawn a few hundredths behind the last along its own path, its plane
+      // fanned apart; the rules' rings are where they are
+      const q = ev ? i % 4 : 0; let RX = X, RY = Y, rot = 0; { const vx = (s.x - s.px) * z, vy = (s.y - s.py) * V.KY * z; rot = Math.hypot(vx, vy) > 0.01 ? Math.atan2(vy, vx) : (P.rot || 0); }
+      if (q && P.pts.length > 2) { const tq = clock - 0.022 * q; let j = P.pts.length - 1; while (j > 0 && P.pts[j - 1][2] > tq) j--; if (j > 0) { const p0 = P.pts[j - 1], p1 = P.pts[j], f = Math.max(0, Math.min(1, (tq - p0[2]) / ((p1[2] - p0[2]) || 1)));
+          RX = V.sx(p0[0] + (p1[0] - p0[0]) * f); RY = V.sy(p0[1] + (p1[1] - p0[1]) * f) - 20 * z; } }
+      const dtP = Math.min(0.05, clock - (P.lt ?? clock)); P.lt = clock; P.rot = rot; if (P.srot === undefined) P.srot = rot;
+      const dr = Math.atan2(Math.sin(rot - P.srot), Math.cos(rot - P.srot)); P.srot += dr * Math.min(1, dtP * 15); { const d2 = Math.atan2(Math.sin(rot - P.srot), Math.cos(rot - P.srot)); if (Math.abs(d2) > 1.1) P.srot = rot - Math.sign(d2) * 1.1; }   /* never lagging so far it swings through the ring's hole */   // the silk on a spring: it trails, and snaps over when the ring turns
+      const sp = Math.abs(Math.cos(clock * 11 + i * 1.3 + q * 0.9)), tl = sp > 0.8 ? 0 : sp > 0.42 ? 1 : 2, f = [1, 0.56, 0.24][tl], fan = q ? (q - 1.5) * 0.32 : 0, rr = rot + fan;
+      const kx0 = RX - Math.cos(rr) * 45 * f * kr, ky0 = RY - Math.sin(rr) * 45 * f * kr, sr = P.srot + fan * 0.5;
+      RR.draw(c, `rr_silk_${ev ? 1 : 0}_${Math.floor(clock * 14 + i) % 3}`, kx0, ky0, sr, kr, kr * (Math.cos(sr) < 0 ? -1 : 1), aR);
+      RR.draw(c, `rr_ring_${ev ? 1 : 0}_${tl}`, RX, RY, rr, kr, kr * (Math.cos(rr) < 0 ? -1 : 1), aR); } }
+  function ringsBrushOver(c, V) { const z = V.z;
+    for (let i = 0; i < ringHits.length; i++) { const o = ringHits[i], t = clock - o.at; if (t > 0.3) { ringHits.splice(i--, 1); continue; }
+      const X = V.sx(o.x), Y = V.sy(o.y) - 44 * z, rot = Math.atan2(o.dy * V.KY, o.dx), k = 0.5 * z * (0.75 + 0.35 * Math.min(1, t / 0.12)), a = Math.min(1, t / 0.03) * (1 - Math.max(0, (t - 0.12) / 0.18)) * Math.max(0.6, veil(V, X, Y));
+      RR.draw(c, `rr_hit_${o.v}`, X, Y, rot, k, k * (Math.cos(rot) < 0 ? -1 : 1), a); }
+    const h = G0 && G0.hero; for (let i = 0; i < ringCatches.length; i++) { const o = ringCatches[i], t = clock - o.at; if (t > 0.25 || !h) { ringCatches.splice(i--, 1); continue; }
+      const q = t / 0.25, k = 0.55 * z * (1.3 - 0.4 * q); RR.draw(c, 'rr_catch', V.sx(h.x) + 16 * z, V.sy(h.y) - 70 * z, q * 0.8, k, k, 0.9 * (1 - q * q)); } }
+  // (the generated ring pictures of d9facfb, baked/ring/, are gone with the brush ring; until its sheet loads nothing is drawn, as for the tower)
+  function ringsGround(c, V, G, over) { if (RR.ready) ringsBrush(c, V, G, over); }
+  function ringsOver(c, V) { if (RR.ready) ringsBrushOver(c, V); }
   // ---------------------------------------------------------------- 打神鞭: the lash and the talismans it leaves
   const talismans = [], whipMarks = [];
   // 打神鞭's pictures (gen/whippics.prep.mjs -> baked/whip/: the jointed rod and the burst it leaves, generated in the figures' hand)
