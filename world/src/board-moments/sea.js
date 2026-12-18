@@ -167,8 +167,9 @@ export function sea({surface,hint,still,origin,requestClose}){
     for(const layer of [far,near]){
       layer.clearRect(0,0,w,h);layer.save();layer.clip(aperture.gap);
     }
-    // This is the first image on a cleared transparent sheet.
-    far.globalAlpha=.52+.10*sin(t*.53);
+    const night=document.documentElement.classList.contains('board-dark');
+    if(night){far.fillStyle='#090f5380';far.fillRect(0,0,w,h)}
+    far.globalAlpha=(night?.29:.52)+.10*sin(t*.53);
     far.drawImage(light,27*sin(t*.42)+mx*28-46,0,w+100,h);
     far.globalAlpha=1;
     if(!worker&&progress<.997){
@@ -183,7 +184,8 @@ export function sea({surface,hint,still,origin,requestClose}){
     for(const [x,y,r,s,p] of stars){
       const X=(x+17*sin(t*.41+p)+W+2*t)%W,Y=((y-t*s+13*sin(t*.83+p))%950+950)%950;
       far.globalAlpha=.11+.55*sin(t+p)**2;
-      point(far,X,Y,r*.74,'#a8edf9');
+      if(night)point(far,X,Y,r*3,'#38dfff30');
+      point(far,X,Y,r*(night?1:.74),night?'#94fff4':'#a8edf9');
     }
     far.globalAlpha=1;
     shoal(t,false,far);shoal(t,true,near);

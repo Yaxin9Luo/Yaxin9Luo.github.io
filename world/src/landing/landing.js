@@ -18,51 +18,51 @@ export const landingCopy = {
   en: {
     nav: {about: 'About Me', research: 'Research', publications: 'Publications', projects: 'Projects', blog: 'Blog', cv: 'CV'}, heroName: 'Yaxin Luo',
     explode: 'explode layers', collapse: 'collapse layers', hold: 'hold space', layersTip: 'layers · Space', enterKey: 'Space', enterHold: 'hold', enterOr: 'or click', enterDo: 'to enter the page', layersHint: 'hold Space to see the layers', scrape: 'scrape the board clean', scrapeTitle: 'Scrape the paint off the board', save: 'save this board', saveTitle: 'Download this board as a PNG', themeToggle: 'Switch theme', langSwitch: 'Language',
-    role: '<span>ML PhD · MBZUAI VILA Lab</span>&nbsp; /&nbsp; <span>Research Intern · Meituan LongCat</span>',
+    role: '<span>PhD Student · MBZUAI</span>&nbsp; /&nbsp; <span>Research Intern · Meituan LongCat</span>',
     chipA: 'Post-training & RL', chipB: 'Long-horizon agents',
     email: 'Email', cv: 'CV', tour: 'CV Tour',
-    mapTitle: 'one question · three phases', mapHint: 'hover a node', lgPaper: 'paper / project', lgLoop: 'model ⟲ harness loop', lgAll: 'all publications →',
-    now: 'Now', nowT: 'research intern at Meituan M17 LongCat · open to research collaboration',
+    mapTitle: 'my research so far', mapHint: 'hover a dot', lgPaper: 'paper / project', lgLoop: 'model and harness', lgAll: 'all publications →',
+    now: 'Now', nowT: 'LongCat 2.5 at Meituan · Open to collaborations',
     explore: 'Explore', academy: '3D Academy', art: 'Art Portfolio', games: 'Games', ymy: 'Yuanmingyuan',
     paper: 'paper', code: 'code', open: 'details', map: 'Research map', name: 'Yaxin Luo',
   },
   zh: {
-    nav: {about: '关于我', research: '研究方向', publications: '学术论文', projects: '研究作品', blog: '博客', cv: '简历'}, heroName: '罗亚鑫',
+    nav: {about: '关于我', research: '研究方向', publications: '学术论文', projects: '研究项目', blog: '博客', cv: '简历'}, heroName: '罗亚鑫',
     explode: '拆解图层', collapse: '合上图层', hold: '按住空格', layersTip: '图层 · 空格', enterKey: '空格', enterHold: '按住', enterOr: '或点击', enterDo: '进入页面', layersHint: '按住空格，查看图层', scrape: '刮净画板', scrapeTitle: '把画板上的颜料刮干净', save: '保存这块画板', saveTitle: '把这块画板下载为 PNG', themeToggle: '切换主题', langSwitch: '语言',
-    role: '<span>ML 博士生 · MBZUAI VILA Lab</span>&nbsp; /&nbsp; <span>研究实习生 · 美团 LongCat</span>',
+    role: '<span>MBZUAI · 机器学习博士生</span>&nbsp; /&nbsp; <span>美团 LongCat · 研究实习生</span>',
     chipA: '后训练与强化学习', chipB: '长程智能体',
     email: '邮件', cv: '简历', tour: 'CV 导览',
-    mapTitle: '一个问题 · 三个阶段', mapHint: '悬停节点', lgPaper: '论文 / 项目', lgLoop: '模型 ⟲ harness 循环', lgAll: '全部论文 →',
-    now: '现在', nowT: '美团 M17 LongCat 研究实习 · 欢迎研究合作',
+    mapTitle: '我的研究脉络', mapHint: '悬停看详情', lgPaper: '论文 / 项目', lgLoop: '模型与工作流程', lgAll: '全部论文 →',
+    now: '近况', nowT: '在美团做 LongCat 2.5 后训练，欢迎交流合作',
     explore: '探索', academy: '3D 学院', art: '美术作品集', games: '游戏作品集', ymy: '圆明园',
     paper: '论文', code: '代码', open: '详情', map: '研究地图', name: 'Yaxin Luo',
   },
 };
 
 export const mapPhases = {
-  en: [['01', '2024–25', 'Multimodal', 'efficient, grounded', 'multimodal models'], ['02', '2025 → present', 'Eval', 'measuring agents on', 'long-horizon agentic tasks'], ['03', '2026 → present', 'Post-training', 'co-evolution of model', 'parameters and harnesses']],
-  zh: [['01', '2024–25', '多模态', '高效、可定位的', '多模态模型'], ['02', '2025 → 至今', '评测', '衡量智能体在', '长程智能体任务上的能力'], ['03', '2026 → 至今', '后训练', '模型参数与 harness', '的协同进化']],
+  en: [['01', '2024–25', 'Multimodal', 'visual grounding and', 'efficient inference'], ['02', '2025 → present', 'Eval', 'testing how agents', 'handle multistep tasks'], ['03', '2026 → present', 'Post-training', 'training agents to', 'revise their designs']],
+  zh: [['01', '2024–25', '多模态', '图文定位与', '高效推理'], ['02', '2025 → 至今', '评测', '智能体能否完成', '多步交互任务？'], ['03', '2026 → 至今', '后训练', '让模型学会判断', '设计该怎么改']],
 };
 
 /* Research map nodes: same order and credits as the GitHub profile map. `pub` links into content.js. */
 export const mapNodes = [
   {id: 'apl', pub: 'apl', name: 'APL', venue: 'ECCV 24', col: 0, fx: .22, fy: .84, lab: 'br', role: ['first author', '第一作者'], full: ['ECCV 2024', 'ECCV 2024'],
-    q: ['Can a one-stage grounder learn where a phrase points, without any box labels?', '单阶段定位模型能否在没有框标注的情况下，学会一句话指向哪里？'], dg: 'apl'},
+    q: ['Can a model find “the red cup” without training on labeled boxes?', '训练时不给标注框，模型能在图里找出“红色的杯子”吗？'], dg: 'apl'},
   {id: 'gmod', pub: 'gamma-mod', name: 'γ-MoD', venue: 'ICLR 25', col: 0, fx: .56, fy: .2, lab: 'above', role: ['first author', '第一作者'], full: ['ICLR 2025', 'ICLR 2025'],
-    q: ['Which layers can a multimodal LLM skip for most tokens, without losing accuracy?', '多模态大模型的哪些层，可以让大多数 token 直接跳过而不掉点？'], dg: 'gmod'},
+    q: ['Which layers can a token skip without hurting accuracy?', '在不影响准确率的前提下，一个 token 可以跳过哪些层？'], dg: 'gmod'},
   {id: 'dvin', pub: 'dvin', name: 'DViN', venue: 'CVPR 25', col: 0, fx: .82, fy: .64, lab: 'bl', role: ['co-author', '合作者'], full: ['CVPR 2025', 'CVPR 2025'],
-    q: ['Can visual features be routed per expression, so each phrase sees what it needs?', '能否按每条指代表达动态路由视觉特征，让每句话只看它需要的部分？'], dg: 'dvin'},
+    q: ['How should a model choose visual cues for different descriptions of the same image?', '看同一张图，找“穿红衣服的人”和“车旁的人”需要哪些不同的线索？'], dg: 'dvin'},
   {id: 'ocw', pub: 'opencaptchaworld', name: 'Open CaptchaWorld', venue: 'NeurIPS 25', col: 1, fx: .16, fy: .88, lab: 'br', role: ['first author', '第一作者'], full: ['NeurIPS 2025', 'NeurIPS 2025'],
-    q: ['Can multimodal agents solve the interactive puzzles humans clear in seconds?', '多模态智能体能否解开人类几秒钟就能完成的交互式验证码？'], dg: 'ocw'},
+    q: ['Can an agent solve the interactive CAPTCHAs that take people seconds?', '人几秒就能通过的网页验证码，智能体能做对多少？'], dg: 'ocw'},
   {id: 'fig', project: 'figmirror', name: 'FigMirror', venue: ['open source', '开源'], col: 1, fx: .4, fy: .58, lab: 'br', role: ['contributor', '贡献者'], full: ['open source', '开源项目'],
-    q: ['Can an agent redraw your data in a paper\'s figure style, as editable Matplotlib?', '智能体能否按论文的图表风格，把你的数据画成可编辑的 Matplotlib？'], dg: 'fig',
+    q: ['Can an agent match the style of a published figure using new data and editable code?', '给一张论文里的图和一组新数据，能按原图的风格写出绘图代码吗？'], dg: 'fig',
     links: [['code', 'https://github.com/VILA-Lab/FigMirror']]},
   {id: 'ngc', pub: 'nextgen-captchas', name: 'Next-Gen CAPTCHAs', venue: 'ICML 26', col: 1, fx: .58, fy: .2, lab: 'above', role: ['co-first author', '共同第一作者'], full: ['ICML 2026', 'ICML 2026'],
-    q: ['Can the cognitive gap between humans and GUI agents become a scalable defense?', '人与 GUI 智能体之间的认知差距，能否变成可扩展的防御？'], dg: 'ngc'},
+    q: ['Which everyday interactions still distinguish people from GUI agents?', '哪些操作对人来说很自然，却容易难住智能体？'], dg: 'ngc'},
   {id: 'ad', pub: 'autodesign', name: 'AutoDesign', venue: 'arXiv 26', col: 2, fx: .2, fy: .86, lab: 'br', role: ['first author', '第一作者'], full: ['arXiv 2026', 'arXiv 2026'],
-    q: ['Can the model and its harness improve each other on long design tasks?', '在长程设计任务上，模型和它的 harness 能否互相改进？'], dg: 'ad'},
+    q: ['What can a design agent learn from one poster that helps it make the next?', '做过一张海报后，智能体能把哪些经验用到下一张上？'], dg: 'ad'},
   {id: 'lc', work: 'longcat-2.5', name: 'LongCat-2.5', venue: ['1.6T · Meituan', '1.6T · 美团'], col: 2, fx: .6, fy: .38, lab: 'loop', green: 1, role: ['post-training contributor', '后训练贡献者'], full: ['Meituan M17', '美团 M17'],
-    q: ['How do we post-train a 1.6T model, and the harness around it, for long-horizon agentic design?', '如何为长程 agentic design 后训练一个 1.6T 参数的模型，以及它周围的 harness？'], dg: 'lc'},
+    q: ['How can we train a 1.6T-parameter model to plan and revise a design over many steps?', '怎样训练一个有 1.6 万亿参数的模型，让它能自己规划设计、反复改稿？'], dg: 'lc'},
 ];
 
 /* Mini diagrams inside the hover card (viewBox 280×80). Labels never sit on top of shapes. */
@@ -80,9 +80,9 @@ const DG = {
 const esc = v => String(v).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 const pick = (v, lang) => Array.isArray(v) ? v[lang === 'zh' ? 1 : 0] : v && typeof v === 'object' ? v[lang] : v;
 
-/** Split the positioning line at its dash, so the claim reads bold and the rest muted. */
+/** Split the positioning line at the first sentence or dash, so the claim reads bold and the rest muted. */
 export function splitClaim(text) {
-  const m = String(text).match(/^(.*?—+)\s*(.*)$/);
+  const m = String(text).match(/^(.*?(?:—+|。|，|\.(?=\s)))\s*(.*)$/);
   return m ? [m[1], m[2]] : [String(text), ''];
 }
 
@@ -122,7 +122,7 @@ function hero(lang = 'en') {
   return `<section class="hero">
     <div class="namerow"><h1 class="name"${zh ? ' lang="zh-CN"' : ''}>${t.heroName}</h1></div>
     <div class="role">${t.role}</div>
-    <p class="claim"><b>${t.claimA}</b> <span>${t.claimB}</span></p>
+    <p class="claim"><b>${t.claimA}</b>${zh ? '' : ' '}<span>${t.claimB}</span></p>
     <div class="chips"><span class="chip">${esc(t.chipA)}</span><span class="chip g">${esc(t.chipB)}</span></div>
     <p class="bio">${t.bio}</p>
     <div class="cta">
@@ -257,7 +257,7 @@ export function mapSVG(W, H, lang = 'en', {motion = true} = {}) {
   const base = H - 30 * mk, edges = [colW + gap / 2, 2 * colW + gap * 1.5], years = ['2024', '2025', '2026 →'];
   s += `<g class="study" aria-hidden="true"><path class="rule" d="M8 ${base}H${W - 8}"/>${edges.map(x => `<path class="cons" d="M${x} ${head - 4}V${base + 5}"/>`).join('')}`;
   s += [8, ...edges].map((x, i) => `<path class="rule" d="M${x} ${base - 4}V${base + 4}"/><text class="tick" x="${x + 6}" y="${base + 15 * mk}">${years[i]}</text>`).join('');
-  s += `<text class="note" x="${16 * mk}" y="${head + 22 * mk}">${zh ? 'harness 做的事，模型能自己做多少？' : 'how much can the model carry on its own?'}</text></g>`;
+  s += `<text class="note" x="${16 * mk}" y="${head + 22 * mk}">${zh ? '从看懂一张图，到独立做出一份设计' : 'From reading images to making design decisions'}</text></g>`;
   const L = mapNodes.find(n => n.lab === 'loop'), lx = cx(2, L.fx), R = Math.min(colW * .34, 72 * mk);
   const ly = Math.max(cy(L.fy), head + R + 26 * mk + 12);
   const nodes = mapNodes.filter(n => n !== L), pts = [...nodes.map(n => [Math.round(cx(n.col, n.fx)), Math.round(cy(n.fy))]), [Math.round(lx - R * .7), Math.round(ly + R * .72)]];

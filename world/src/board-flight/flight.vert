@@ -87,6 +87,12 @@ void main(){
   float shine=pow(max(.0,.5+.5*cos(phase+9.*span)),8.);
   float highlight=.38*max(aOld.a,aNew.a)+.04*min(3.,mix(aStart.w,aEnd.w,t));
   pigment+=vec3(.48,.72,1.)*(shine*highlight)*(.55+scout);
+  // A few gilded feathers turn as the blue ink lifts off the night sky.
+  if(uDark>.5){
+    float gild=smoothstep(.78,.95,rand.y);
+    vec3 moonlit=mix(vec3(.38,.65,1.),vec3(1.,.78,.32),gild);
+    pigment=mix(pigment,moonlit+shine*vec3(.36,.42,.31),(.45+.46*gild)*loft);
+  }
   float alpha=visible*mix(.82,.99,rand.y);
   vInk=vec4(mix(pigment,vec3(.023,.04,.12),uShadow),alpha);
 }

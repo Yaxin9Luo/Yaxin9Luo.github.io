@@ -77,7 +77,11 @@ function school(c,state,dark){
       // A soft moving contact shadow under the trunk. The veils are clear.
       const shade=colors(c.createRadialGradient(0,0,0,0,0,1),'#05215362','#0d71ae00');
       c.save();c.translate(31,5);c.scale(41,16);point(c,0,0,1,shade);c.restore();
-      veiltail(c,beat,-.045-lift*1.16+.23*cos(beat*.56),warm);
+      if(dark){
+        const glow=colors(c.createRadialGradient(22,0,0,22,0,42),warm?'#ffae5c66':'#4cdfff7a','#2acdfa00');
+        point(c,22,0,42,glow);
+      }
+      veiltail(c,beat,-.045-lift*1.16+.23*cos(beat*.56),warm,dark);
     }else fry(c,5.8*t+i,warm);
     c.restore();
     if(i>1||v<.8)continue;
@@ -157,14 +161,14 @@ export function createShoal(canvas,land,row,quiet){
     Object.assign(state,{lift:0,x:0,y:0,turn:0,wave:1,appear:1});
     draw();
   }
-  return {approach,focus,invite,reset,field,stop:frames.stop,destroy:frames.destroy,
+  return {redraw:draw,approach,focus,invite,reset,field,stop:frames.stop,destroy:frames.destroy,
     grid(list){state.grid=list},
     pauseAtDots(){
       if(quiet()||near||over)return;
       frames.stop();state.appear=0;draw();
     },
     depart(x,y,size){
-      const copy={...state},turn=row()?PI*.5:0;
+      const copy={...state,dark:land.classList.contains('dark')},turn=row()?PI*.5:0;
       return (c,f,w,h)=>dive(c,copy,x,y,size/unit,turn,f,w,h);
     },
     drift(){if(state.appear===1&&!near&&!over)wake(2.1)}};
@@ -172,7 +176,7 @@ export function createShoal(canvas,land,row,quiet){
 
 // Keep both fish in view as the paper floods. Continue from their actual
 // position and tangent, then dive to the scale of the silver shoals at depth.
-function dive(c,{t,turn,lift,x,y,appear},cx,cy,scale,rotate,f,w,h){
+function dive(c,{t,turn,lift,x,y,appear,dark},cx,cy,scale,rotate,f,w,h){
   if(appear<.48)return;
   for(let i=0;i<2;i++){
     const u=clamp((f-i*.045)/.55);
@@ -189,7 +193,7 @@ function dive(c,{t,turn,lift,x,y,appear},cx,cy,scale,rotate,f,w,h){
     c.save();c.translate(px,py);c.rotate(Math.atan2(py-ny,px-nx));c.scale(k,k);
     c.globalAlpha=ease(1,.55,u)*ease(.48,.84,appear);
     const beat=t*3.36+i*2.65+10*u;
-    veiltail(c,beat,-.045-lift*1.16*(1-u)+.23*cos(beat*.56),i);
+    veiltail(c,beat,-.045-lift*1.16*(1-u)+.23*cos(beat*.56),i,dark);
     c.restore();
   }
 }

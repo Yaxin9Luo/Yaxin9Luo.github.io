@@ -152,6 +152,8 @@ test('the art index contains three illustrated works and keeps the original dest
 });
 
 test('positioning splits into a bold claim and a muted remainder', () => {
+  assert.deepEqual(splitClaim('One. Two.'), ['One.', 'Two.']);
+  assert.deepEqual(splitClaim('甲，乙。'), ['甲，', '乙。']);
   assert.deepEqual(splitClaim('A — b c.'), ['A —', 'b c.']);
   assert.deepEqual(splitClaim('甲 —— 乙。'), ['甲 ——', '乙。']);
 });

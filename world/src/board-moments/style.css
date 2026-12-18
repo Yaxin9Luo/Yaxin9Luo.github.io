@@ -74,3 +74,53 @@ html.gl .board .folio-ink:not(.short) .ink-tip{display:none}
 .board:is([data-ink=held],[data-ink=drawing],[data-ink=bloom]) .folio-pins [data-moment=brush] i{visibility:hidden}
 .board:is([data-ink=held],[data-ink=drawing]){user-select:none}
 .board:is([data-ink=held],[data-ink=drawing],[data-ink=bloom]) .folio-pins [data-moment=sea]{opacity:.15;pointer-events:none}
+
+/* The non-WebGL layout keeps the moon beside the signature. The fish
+   swim over the lake below the introduction in the single-column layout. */
+html.flat .board.dark #ground{
+  background:linear-gradient(#0c112c77,transparent 27%,#0c112c40),
+    url(../board-flight/nocturne.webp) left top / 51% 100% no-repeat,#0d1025;
+}
+html.flat .board.dark .mapwin{
+  background:radial-gradient(ellipse at 18% 54%,#203975 0%,transparent 43%),
+    radial-gradient(ellipse at 87% 70%,#103e54 0%,transparent 50%),#111732;
+}
+html.flat .board.dark .mapwin:not(.compact) .mapbox::before{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.38;
+  background:url(../board/baked/mountains.color.webp) center/100% 100% no-repeat;
+  filter:grayscale(1) sepia(.9) saturate(3.4) hue-rotate(179deg) brightness(.7);
+}
+.board.dark .folio-pins [data-moment=sea] canvas{filter:drop-shadow(0 0 7px #6eeaff69)}
+.board.dark .folio-pins [data-moment=brush] i{filter:drop-shadow(0 1px 6px #699bff66)}
+.board.dark .folio-guide{filter:drop-shadow(0 0 5px #7feeff80)}
+html.flat .board.dark .folio-ink canvas{filter:brightness(1.18) hue-rotate(13deg)}
+@media(max-width:1259px),(max-height:599px){
+  html.flat .board.dark #ground{background:none}
+  html.flat .board.dark #text{
+    background:linear-gradient(#090d22c7,#090e2366 100px,transparent 175px),#0a1024;
+  }
+  html.flat .board.dark #text .main{position:relative;isolation:isolate}
+  html.flat .board.dark #text .main::before{
+    content:"";position:absolute;pointer-events:none;z-index:-1;inset:-14px 0 auto;height:min(72vw,462px);
+    background:linear-gradient(90deg,#090e2460 0%,transparent 73%),
+      url(../board-flight/nocturne.webp) right -1vw top clamp(-100px,-7vw,-24px) / min(98vw,800px) auto no-repeat;
+    mask-image:linear-gradient(transparent,#000 12%,#000 54%,transparent);
+  }
+  html.flat .board.dark .hero{position:relative;text-shadow:0 1px 4px #071127}
+  html.flat .board.dark .name{font-size:clamp(34px,11.6vw,87px);text-shadow:0 2px 7px #08122f}
+  html.flat .board.dark .bio{color:#c4cbe5}
+  html.flat .board.dark .folio-pins.plain::before{
+    content:"";position:absolute;inset:-20px calc(-1 * var(--gx)) -26px;pointer-events:none;
+    background:url(../board-flight/nocturne.webp) center bottom/100% auto no-repeat;
+    mask-image:linear-gradient(transparent,#000 37%,#000 82%,transparent);
+  }
+  html.flat .board.dark .folio-pins.plain::after{
+    content:"";position:absolute;left:0;top:6%;height:88%;aspect-ratio:26/27;
+    background:url(../board/baked/peony-bloom.color.webp) center/contain no-repeat;
+    pointer-events:none;filter:hue-rotate(28deg) saturate(1.4) brightness(.89) contrast(1.2);opacity:.93;
+  }
+}
+@media(max-width:480px){
+  html.flat .board .chips{gap:8px 12px}
+  html.flat .board .chip{padding-inline:8px;font-size:clamp(11px,3.25vw,13px)}
+}

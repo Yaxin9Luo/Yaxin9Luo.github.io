@@ -4,7 +4,13 @@ uniform vec4 uImprint, uTrail, uCorolla;
 vec4 inkAt(sampler2D sheet, vec4 bounds, vec2 p){
   vec2 q=(p-bounds.xy)/bounds.zw;
   if(any(lessThan(q,vec2(0.)))||any(greaterThan(q,vec2(1.))))return vec4(0.);
-  return textureLod(sheet,q,0.);
+  vec4 mark=textureLod(sheet,q,0.);
+  if(uDark>.5){
+    // Treat fresh and dried paint alike, so a flower keeps its colour
+    // when the brush lets go and its marks settle into the paper.
+    mark.rgb=mark.rgb*vec3(.91,.91,1.06)+mark.a*vec3(.037,.076,.13);
+  }
+  return mark;
 }
 vec4 freshInk(vec2 p){
   vec4 ink=vec4(0.);

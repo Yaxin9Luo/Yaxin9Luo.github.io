@@ -17,7 +17,7 @@ export function extendScene(source){
   const compose='c = over(wordPart, over(paint, cardPart));';
   inject(compose,compose+'\n    if (uLeaf.w>0.) c=openNote(p,aa,c);');
   const base='vec4(col, 1.) * (c.a * shown * lift * mix(.40, 1., veil) * (1. - .8 * halo))';
-  inject('return '+base+';', 'return cutPaper(p, px, '+base+', veil);');
+  inject('return '+base+';', 'if(uDark>.5) col=moonRock(col,uv,clamp(-3.*hx-1.4*hy,-1.,1.));\n    return cutPaper(p, px, '+base+', veil);');
   inject('loadBaked(app);','loadBaked(app); study.reset();');
   const origin='const on = els.map.querySelector(\'.mapbox .node.on\');';
   inject(origin,origin+'\n'+

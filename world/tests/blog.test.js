@@ -257,8 +257,8 @@ test('every page is static HTML with its content, canonical and hreflang pair', 
   const index = read('blog/index.html'), indexZh = read('blog/zh/index.html');
   assert.match(index, /只有(<wbr>)?中文(<wbr>)?的(<wbr>)?笔记<\/a><span class="lang-badge zh"/);
   assert.match(index, /<h1>Yaxin’s Blog<\/h1>/); assert.match(indexZh, /<h1>Yaxin 的博客<\/h1>/);
-  assert.match(index, /Research notes on post-training agents for long-horizon work: the model, and the harness around it\./);
-  assert.match(indexZh, /后训练长程智能体的研究笔记：模型，以及它周围的 harness。/);
+  assert.match(index, /Notes on training AI agents, evaluating their work and building the tools they use\./);
+  assert.match(indexZh, /这里记下我做智能体后训练、设计评测和开发工具时遇到的问题。/);
   assert.match(index, /<article class="pv" data-slug="real-post"/, 'the first-page preview is in the HTML');
   assert.match(indexZh, /hreflang="zh-CN" href="https:\/\/yaxin9luo\.github\.io\/blog\/zh\/"/);
   // Theme and language come from the homepage's preferences before first paint.

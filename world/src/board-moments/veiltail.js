@@ -4,8 +4,10 @@ import {T,PI,sin,ease,random,colors,point} from './draw.js';
 // body length. The trunk leads the turn. The two veils follow it with a lag.
 const blue=['#07194a','#0d377e','#145cd4','#27b9d4','#b4f3f2','#f3f4d1'];
 const red=['#7c231e','#bf3a18','#f76a20','#ffac37','#ffe390','#fffbe4'];
-export function veiltail(c,phase,bend,warm){
-  const [deep,ink,paint,light,glaze,cream]=warm?red:blue;
+const pearl=['#243674','#397ad0','#77dffa','#bcf9ff','#f5fbff','#fff4c9'];
+const amber=['#79304a','#bc5432','#ff9c43','#ffe18a','#ffedba','#fffbe4'];
+export function veiltail(c,phase,bend,warm,dark=false){
+  const [deep,ink,paint,light,glaze,cream]=dark?(warm?amber:pearl):(warm?red:blue);
   const rand=random(warm?413:264);
   const curl=sin(phase),flutter=sin(phase-1.7);
   const spine=x=>{

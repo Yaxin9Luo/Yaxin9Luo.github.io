@@ -17,6 +17,19 @@ vec3 stockTint(float x, float h) {
   return mix(ink, vec3(.992,.97,.884), smoothstep(.77,1.,h)*.92);
 }
 
+// Use the existing thickness map as snow and mineral relief, even while
+// the visitor unfolds the individual paper contours of a peak.
+vec3 moonRock(vec3 pigment,vec2 uv,float face){
+  float value=dot(pigment,vec3(.31,.51,.18));
+  float peak=1.-smoothstep(.31,.82,uv.y+.14*(value-.5));
+  vec3 ice=mix(vec3(.17,.46,1.),vec3(.72,.44,.78),smoothstep(.31,.39,uv.x));
+  ice=mix(ice,vec3(.091,.82,.74),smoothstep(.63,.72,uv.x));
+  float ridge=clamp(value*.82+face*.21+.13*peak,0.,1.);
+  vec3 base=mix(vec3(.022,.055,.16),ice,ridge*ridge);
+  float snow=smoothstep(.48,.91,ridge)*(.15+.85*peak);
+  return mix(base,vec3(.79,.91,1.),snow)+peak*max(face,0.)*vec3(.19,.17,.13);
+}
+
 vec4 cutPaper(vec2 p, float px, vec4 original, float veil) {
   if (uRelief.x+uRelief.y <= .001) return original;
   vec2 box=uMapBox.zw, uv=(p-uMapBox.xy)/box;
@@ -87,7 +100,7 @@ vec4 cutPaper(vec2 p, float px, vec4 original, float veil) {
     col=mix(col,mix(col*.41,vec3(1.,.97,.844),.51+.29*sun),side*.96);
     col+=vec3(.085,.08,.075)*inlay;
     col+=vec3(.092,.081,.061)*(1.-smoothstep(.7,2.8,abs(d-1.8)))*max(.0,sun);
-    col*=mix(1.,.79,uDark);
+    if(uDark>.5) col=moonRock(col,q,clamp(localLight*4.+sun*.29,-1.,1.));
     paper=vec4(col,1.);
   }
   float legible=.066+.934*smoothstep(.0,.89,veil);

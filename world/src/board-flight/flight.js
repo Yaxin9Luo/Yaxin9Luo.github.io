@@ -1,3 +1,4 @@
+import nocturne from './nocturne.webp';
 import {followMap} from './hover.js';
 import {firstTouch} from './glimpse.js';
 import {timeline} from './time.js';
@@ -18,6 +19,19 @@ function uploadKnife(g,plate){
 export function makeFlight(plate){
   const enabled=new URLSearchParams(location.search).get('flight')!=='off';
   const clock=timeline();
+  // Only dark visits need this texture. Decoding happens off the render path.
+  let skyImage,nightTexture,nightName,nightTime=0;
+  function night(app,reading){
+    if(!app.dark)return;
+    if(!skyImage){
+      skyImage=new Image();
+      skyImage.src=nocturne;
+    }
+    if(!nightTexture&&skyImage.complete&&skyImage.naturalWidth){
+      nightTexture=app.g.texture(skyImage,skyImage.naturalWidth,skyImage.naturalHeight,{wrap:'clamp'});
+    }
+    if(!reading)nightTime=app.reduced||document.documentElement.classList.contains('still')?0:app.time;
+  }
   const autograph=(lang,size,scale)=>enabled?signatures.take(lang,size,scale):
     NAMEPAINT.paint(PaintSim,lang,size,scale);
   const marks=(slots,scale)=>enabled?signatures.strokes(slots,scale):
@@ -51,7 +65,7 @@ export function makeFlight(plate){
     printed(context.app,context.job);
   }
   function init(app,vs,palette){
-    context=null;live=false;
+    context=null;live=false;nightTexture=null;
     marksOnPaper=inscription(app.g);
     if(!enabled)return;
     glimpse=firstTouch(app.g);
@@ -92,7 +106,8 @@ export function makeFlight(plate){
     lens=next.slice();
   }
   function step(app,pose,lay,job,paint,active,reading,project,toSheet,noise){
-    const mark=marksOnPaper.update(app.moments?.ink);
+    night(app,reading);nightName=lay.swatch;
+    const mark=marksOnPaper.update(app.moments?.ink)+(app.dark&&nightTexture?'moon':'');
     live=enabled&&active;
     if(!live){
       app.moments?.place({app,pose,lay,reading,project});
@@ -126,7 +141,11 @@ export function makeFlight(plate){
     marksOnPaper.sheet(i,u);
     if(i===1)u.uTextMask=u.uName;
     u.uSun=live?light.sun:[0,0,0,0];
-    u.uFlight=[-1,hover,0,0];
+    u.uFlight=[-1,hover,nightTime,nightTexture?1:0];
+    if(i===0&&nightTexture){
+      u.uMount=nightTexture;
+      u.uName=nightName;
+    }
     if(!live)return;
     u.uLamp=light.lamp;
     tips.sheet(i,u,knife);

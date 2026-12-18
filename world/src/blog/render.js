@@ -10,13 +10,13 @@ export const PREFS_KEY = 'yaxin.grimoire.preferences';
 export const NAME = {en: 'Yaxin’s Blog', zh: 'Yaxin 的博客'};
 export const NAME_PLAIN = {en: 'Yaxin\'s Blog', zh: 'Yaxin 的博客'};
 export const POSITIONING = {
-  en: 'Research notes on post-training agents for long-horizon work: the model, and the harness around it.',
-  zh: '后训练长程智能体的研究笔记：模型，以及它周围的 harness。',
+  en: 'Notes on training AI agents, evaluating their work and building the tools they use.',
+  zh: '这里记下我做智能体后训练、设计评测和开发工具时遇到的问题。',
 };
 const CREDIT = {en: 'Built with Claude Opus 5.5 as a coding agent, reviewed from rendered screenshots each round.', zh: '由 Claude Opus 5.5 作为编码智能体搭建，每轮基于渲染截图审阅。'};
 
 const COPY = {
-  about: ['About Me', '关于我'], research: ['Research', '研究方向'], pubs: ['Publications', '学术论文'], projects: ['Projects', '研究作品'], blog: ['Blog', '博客'], cv: ['CV', '简历'],
+  about: ['About Me', '关于我'], research: ['Research', '研究方向'], pubs: ['Publications', '学术论文'], projects: ['Projects', '研究项目'], blog: ['Blog', '博客'], cv: ['CV', '简历'],
   home: ['Home', '主页'], posts: ['posts', '篇'], post: ['post', '篇'], page: ['Page', '页面'], history: ['History', '历史'], newest: ['newest', '最新'],
   langs: ['EN / 中文', '中文 / EN'], portfolio: ['Portfolio', '个人主页'], rss: ['RSS', 'RSS'], read: ['Read', '阅读'], inside: ['Inside', '文中的图表'],
   outline: ['Outline', '大纲'], textOnly: ['text only', '纯文字'], sections: ['sections', '节'], words: ['words', '词'], chars: ['chars', '字'],
@@ -163,7 +163,7 @@ ${math ? '<link rel="stylesheet" href="/blog/katex/katex.min.css">\n' : ''}<!--b
 
 const BLOG_CARD_ALT = {
   en: 'Yaxin’s Blog by Yaxin Luo: research notes on post-training agents for long-horizon work, shown on a design canvas.',
-  zh: 'Yaxin 的博客（罗亚鑫）：后训练长程智能体的研究笔记，模型以及它周围的 harness；分享卡片画在一块带标尺和选框的设计画布上。',
+  zh: 'Yaxin 的博客（罗亚鑫）：设计画布上写着博客名和简介，内容是我在智能体后训练、评测和工具开发方面的研究笔记。',
 };
 
 /* ---------------- index (direction D) ---------------- */

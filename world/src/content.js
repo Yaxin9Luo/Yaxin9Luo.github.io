@@ -15,17 +15,17 @@ export const profile = {
   role: bilingual('Machine Learning PhD Student', '机器学习博士生'),
   // One-line positioning and the author's own research statement (shared by the landing, About and _data/portfolio.json).
   positioning: bilingual(
-    'Post-training agents for long-horizon expert work — turning what the harness does into what the model can do.',
-    '面向长程专家级任务的智能体后训练 —— 把 harness 能做到的，变成模型自己能做到的。',
+    'I study post-training for AI agents. I want models to spot and fix flaws in their own designs.',
+    '我研究智能体后训练，关注模型如何在反复改稿中学会判断设计的好坏。',
   ),
   intro: bilingual(
-    'I work on post-training for agents. I optimize the harness so that the model produces better trajectories and the behaviour we want. I design evaluations and RL rewards, and use them to choose between harnesses and to select training data. Then I train with SFT and RL to reinforce what works and correct the mistakes, so the model needs less scaffolding. Today I do this for long-horizon design in the LongCat 2.5 post-training pipeline. Next: harder, open-ended tasks.',
-    '我做智能体的后训练。先优化 harness，约束模型产出更好的轨迹和我们想要的行为；再设计评测与 RL 奖励，用它们来挑选 harness、筛选训练数据；然后用 SFT 和 RL 训练，强化好的行为、纠正错误，让模型越来越不依赖外部脚手架。目前这套流程用在 LongCat 2.5 的长程设计后训练上，下一步是更难的开放式任务。',
+    'Which result deserves the most space on a research poster? Is the main plot legible from across the room? At Meituan, I design evaluations and rewards to help LongCat 2.5 learn to make decisions like these.',
+    '把一篇论文做成海报，哪个结果最值得突出？站远几步，还能看清主图吗？我在美团参与 LongCat 2.5 的后训练，做评测、设计奖励，让模型学会这些取舍。',
   ),
   affiliation: bilingual('MBZUAI · VILA Lab', 'MBZUAI · VILA 实验室'),
   bio: bilingual(
-    'I am a Machine Learning PhD student at MBZUAI, advised by Prof. Zhiqiang Shen. My long-term goal is to build agentic systems that can carry out arbitrary complex, long-horizon human expert work in digital environments, with a path toward real-world tasks. My current focus is post-training production-grade models for agentic design, with SFT and RL, together with the harnesses that serve as their environments and reward sources.',
-    '我是罗亚鑫，在 MBZUAI 攻读机器学习博士，导师是 Zhiqiang Shen 教授。我的长期目标是构建能够在数字世界中完成任意复杂、长程人类专家工作的智能体系统，并逐步探索扩展到真实世界任务。目前重点是通过 SFT 和 RL 后训练生产级设计类 Agentic 模型，并构建为训练提供环境和奖励的 harness。',
+    'I’m a PhD student in machine learning at MBZUAI’s VILA Lab, advised by Prof. Zhiqiang Shen. I started out studying how models connect language to images. These days I’m interested in what happens after a model understands a request and has to see it through.',
+    '我在 MBZUAI 的 VILA 实验室读机器学习博士，导师是 Zhiqiang Shen 教授。最早做视觉定位时，我关心的是模型能不能听懂一句话，在图里找对东西。现在我更好奇，听懂要求以后，它能不能把整件事做完、做好？',
   ),
   portrait: '/images/Yaxin.JPG',
 };
@@ -34,21 +34,21 @@ export const research = [
   {
     id: 'capability-placement',
     title: bilingual(
-      'Post-Training Long-Horizon Agents: From the Harness into the Weights',
-      '长程智能体的后训练：从 harness 到权重',
+      'What does the model learn from its harness?',
+      '撤掉提示，模型学会了什么？',
     ),
     description: bilingual(
-      'An agent is a model plus its harness. Today much of an agent\'s long-horizon ability comes from the harness; I study how to post-train that ability into the weights with mid-training, SFT and RL, using the harness itself as the environment and reward source. My testbed is long-horizon artifact design.',
-      'agent 是模型加上它的 harness。现在 agent 的很多长程能力来自 harness；我研究怎么用 Mid-Training、SFT 和 RL 把这些能力后训练进权重，并把 harness 本身用作环境和奖励来源。试验场是长程 artifact design 任务。',
+      'A design agent can use tools, follow instructions and get feedback on drafts. Together, these form its harness. I use the harness as a training environment and study which decisions a model can learn to make on its own.',
+      '设计智能体有一套配合它工作的工具、指令和反馈机制，统称为 harness。我用这套系统搭建训练环境，研究模型能从中学会哪些判断，以后不必每次都靠外部提醒。',
     ),
     questions: [
-      {title: bilingual('Measure', '测量'), text: bilingual('How much do the weights and the harness each contribute?', '权重和 harness 各贡献多少？')},
-      {title: bilingual('Internalize', '内化'), text: bilingual('Use the harness as an RL environment: collect training-grade trajectories, let its evaluators supply rewards, and train through mid-training, SFT and RL so the weights learn what the harness did.', '把 harness 当作 RL 环境，采集面向训练的轨迹，由评测器提供奖励；再经过 Mid-Training、SFT 和 RL，把 harness 的行为学进权重。')},
-      {title: bilingual('Co-evolve', '共同进化'), text: bilingual('As RL makes the model stronger, the environments and rewards the harness must provide change too, so the two are iterated together.', '模型经过 RL 变强以后，harness 需要提供的环境和奖励也要跟着变，所以两者要一起迭代。')},
+      {title: bilingual('Evaluation', '分清能力从哪来'), text: bilingual('How much does a design improve when we change the harness but keep the model fixed? What if we switch models instead?', '固定模型，换一套工作流程，作品能好多少？反过来，沿用同一套流程，换模型又有多大差别？')},
+      {title: bilingual('Training', '让模型学会判断'), text: bilingual('I select examples from design sessions for mid-training and supervised fine-tuning. For reinforcement learning, I use feedback from the evaluators as rewards.', '我从多轮设计记录中挑出值得学习的例子，用于中期训练和监督微调。做强化学习时，再把评测结果转化为奖励。')},
+      {title: bilingual('Iteration', '跟着模型调整训练'), text: bilingual('As the model improves, I look for tasks that still challenge it and check whether the rewards still distinguish good work from bad.', '模型进步后，哪些任务还值得练？原来的评分标准，还能分出两份设计的高下吗？')},
     ],
     next: bilingual(
-      'Next: the same questions on harder, open-ended tasks.',
-      '下一步：在更难的开放式任务上回答同样的问题。',
+      'I want to test how well these skills transfer to more open-ended tasks.',
+      '接下来，我想看看这些能力能否迁移到更开放的任务上。',
     ),
   },
 ];
@@ -60,8 +60,8 @@ export const publications = [
     venue: 'arXiv', year: 2026,
     authors: 'Yaxin Luo*, Haobin Jiang*, Jialv Zou, Xu Huang, Wenhao Yan, Haodong Li, Zhengrong Yue, Jing Li, Xiaofu Chen, Xiaohan Zhao, Jiacheng Liu, Jiacheng Cui, Zhiqiang Shen, Xiaotong Li',
     summary: bilingual(
-      'Meta-Harness Optimization improves a reusable DesignHarness through rollout evidence, evaluation, and acceptance gates. On the 100-paper PosterBench, the reported best score is 78.32, 7.45 points above Claude Design under the matched configuration; gains across seven matched configurations range from 5.01 to 19.56 points.',
-      'AutoDesign 使用可复用的 DesignHarness、rollout 证据、评测与接受门控研究长程智能体设计。在 100 篇论文的 PosterBench 上，公开结果最高为 78.32 分，较同配置 Claude Design 高 7.45 分；7 组匹配配置的增益为 5.01–19.56 分。',
+      'AutoDesign uses feedback from past designs to improve the workflow for the next one. On PosterBench, which covers 100 papers, our best run scored 78.32, beating Claude Design by 7.45 points under the same conditions.',
+      '做完一张海报，能给下一张留下什么经验？AutoDesign 根据每次设计的过程和评分改进工作流程。在涵盖 100 篇论文的 PosterBench 上，最高得分为 78.32，比同等配置下的 Claude Design 高 7.45 分。',
     ),
     image: '/images/autodesign.webp',
     links: [paper('https://arxiv.org/abs/2608.13560'), code('https://github.com/Yaxin9Luo/AutoDesign'), project('https://autodesign.designanything.ai/'), demo('https://designanything.ai/')],
@@ -72,8 +72,8 @@ export const publications = [
     venue: 'ACL', year: 2026,
     authors: 'Yaxin Luo*, Jiacheng Cui*, Xiaohan Zhao, Xinyi Shang, Jiacheng Liu, Xinyue Bi, Zhaoyi Li, Zhiqiang Shen',
     summary: bilingual(
-      'Estimates an LLM’s pretraining-domain mixture from the text it generates, under a predefined taxonomy and a label-shift assumption. LLMSurgeon frames this as a calibrated inverse problem and introduces the LLMScan evaluation suite.',
-      '在预定义领域分类与标签偏移假设下，从模型生成的文本估计大模型预训练数据的领域配比。LLMSurgeon 将其建模为校准后的逆问题，并提出 LLMScan 评估套件。',
+      'What can a model’s writing tell us about its training data? LLMSurgeon estimates the share of each predefined domain from generated text under a label shift assumption. We built LLMScan to test those estimates.',
+      '只看模型写出的文字，能反推出它的训练数据中各类材料占多少吗？我们在预先给定领域分类和标签偏移假设下估算这一比例，并用 LLMScan 检验估算结果。',
     ),
     image: '',
     links: [paper('https://aclanthology.org/2026.acl-long.1964/'), code('https://github.com/Yaxin9Luo/LLMSurgeon')],
@@ -84,8 +84,8 @@ export const publications = [
     venue: 'ICML', year: 2026,
     authors: 'Jiacheng Liu*, Yaxin Luo*, Jiacheng Cui, Xinyi Shang, Xiaohan Zhao, Zhiqiang Shen',
     summary: bilingual(
-      'An interactive CAPTCHA defense framework that examines human–agent differences in perception, memory, decision-making, and action. Its dynamic tasks explore where human intuition and current GUI-agent capabilities diverge.',
-      '一套交互式验证码防御框架，研究人与智能体在感知、记忆、决策和行动上的差异，通过动态任务探索人类直觉与当前 GUI 智能体能力之间的差距。',
+      'We designed interactive CAPTCHAs around tasks that people find intuitive but GUI agents struggle with. The puzzles test how people and agents perceive change, remember earlier states and decide what to do next.',
+      '有些操作，人凭直觉就能完成，智能体却容易出错。我们把这些差异设计成交互式验证码，考察人和智能体如何察觉变化、记住先前的画面，再决定下一步怎么做。',
     ),
     image: '/images/nextgen-captchas.png',
     links: [paper('https://arxiv.org/abs/2602.09012'), code('https://github.com/MetaAgentX/NextGen-CAPTCHAs'), project('https://greenoso.github.io/NextGen-CAPTCHAs_webpage/'), demo('https://huggingface.co/spaces/zcahjl3/NextGen-CAPTCHAs')],
@@ -96,8 +96,8 @@ export const publications = [
     venue: 'NeurIPS', year: 2025,
     authors: 'Yaxin Luo*, Zhaoyi Li*, Jiacheng Liu, Jiacheng Cui, Xiaohan Zhao, Zhiqiang Shen',
     summary: bilingual(
-      'A dynamic web CAPTCHA benchmark spanning 20 categories and 225 tasks, with the CAPTCHA Reasoning Depth metric. The reported human success rate is 93.3%, compared with 40.0% for the strongest evaluated agent, exposing gaps in perception, reasoning, and sustained interaction.',
-      '动态网页 CAPTCHA 基准，覆盖 20 类、225 个任务，并提出 CAPTCHA Reasoning Depth 指标。论文报告人类成功率为 93.3%，最佳受测智能体为 40.0%，揭示感知、推理与长程交互能力之间的差距。',
+      'Across 225 interactive CAPTCHAs in 20 categories, people solved 93.3% of tasks. The best agent we tested solved 40.0%. We introduced CAPTCHA Reasoning Depth to measure how much reasoning each task requires.',
+      '我们把 20 类网页验证码做成了 225 道交互任务。人的成功率是 93.3%，表现最好的受测智能体只有 40.0%。我们还提出了 CAPTCHA Reasoning Depth，用来衡量解题需要多深的推理。',
     ),
     image: '/images/opencaptchaworld.png',
     links: [paper('https://arxiv.org/abs/2505.24878'), code('https://github.com/MetaAgentX/OpenCaptchaWorld'), demo('https://huggingface.co/spaces/YaxinLuo/Open_CaptchaWorld')],
@@ -108,8 +108,8 @@ export const publications = [
     venue: 'CVPR', year: 2025,
     authors: 'Xiaofu Chen, Yaxin Luo, Gen Luo, Jiayi Ji, Henghui Ding, Yiyi Zhou',
     summary: bilingual(
-      'Dynamically combines multiple visual encoders with sparse routing for fine-grained visual grounding. Routing-based feature alignment connects visual features and language under weak supervision.',
-      '通过稀疏路由动态组合多个视觉编码器，增强细粒度视觉定位能力，并利用基于路由的特征对齐，在弱监督条件下连接视觉特征与语言。',
+      'Different phrases call for different visual cues. DViN selects features from several vision encoders for each expression and learns to match them to the text with weak supervision.',
+      '找出“穿红衣服的人”和“站在车旁的人”，需要的视觉线索不同。DViN 根据描述从多个视觉编码器中选取特征，在弱监督下学习文字和图像的对应关系。',
     ),
     image: '/images/DViN.png',
     links: [paper('https://openaccess.thecvf.com/content/CVPR2025/html/Chen_DViN_Dynamic_Visual_Routing_Network_for_Weakly_Supervised_Referring_Expression_CVPR_2025_paper.html'), code('https://github.com/XxFChen/DViN')],
@@ -120,8 +120,8 @@ export const publications = [
     venue: 'ICLR', year: 2025,
     authors: 'Yaxin Luo, Gen Luo, Jiayi Ji, Yiyi Zhou, Xiaoshuai Sun, Zhiqiang Shen, Rongrong Ji',
     summary: bilingual(
-      'Adapts dense multimodal models to selective computation. Attention-map rank identifies candidate layers, while shared vision–language routing and masked routing learning help tokens skip unnecessary computation.',
-      '将稠密多模态模型适配为选择性计算模型：利用注意力图的秩识别候选层，再结合视觉语言共享路由与掩码路由学习，让 token 跳过不必要的计算。',
+      'Not every token needs to pass through every layer. We use the rank of attention maps to identify layers where a shared router can let image and text tokens skip computation.',
+      '图像和文字中的每个 token 都需要经过模型的每一层吗？我们用注意力矩阵的秩筛选出适合跳过的层，再由同一个路由器决定哪些图像和文本 token 可以跳过计算。',
     ),
     image: '/images/MoD.png',
     links: [paper('https://arxiv.org/abs/2410.13859'), code('https://github.com/Yaxin9Luo/gamma-MoD')],
@@ -132,8 +132,8 @@ export const publications = [
     venue: 'ECCV', year: 2024,
     authors: 'Yaxin Luo, Jiayi Ji, Xiaofu Chen, Yuxin Zhang, Tianhe Ren, Gen Luo',
     summary: bilingual(
-      'Position, color, and category prompts enrich anchor features for weakly supervised visual grounding. Text reconstruction and visual alignment achieve state-of-the-art results on four REC benchmarks, with a reported 6.44% improvement over RefCLIP on RefCOCO.',
-      '通过位置、颜色与类别提示增强锚点特征，结合文本重建与视觉对齐目标，在四个 REC 基准上达到 SOTA；论文报告 RefCOCO 相对 RefCLIP 提升 6.44%。',
+      'APL learns to locate objects from descriptions without bounding box labels. We add position, color and category cues to visual anchors. On RefCOCO, APL improved on RefCLIP by 6.44%.',
+      '没有人工标注的边界框，模型也能学会在图里找到一句话描述的物体。我们给锚点加上位置、颜色和类别提示，在 RefCOCO 上比 RefCLIP 提升了 6.44%。',
     ),
     image: '/images/APL.png',
     links: [paper('https://link.springer.com/chapter/10.1007/978-3-031-72624-8_12'), code('https://github.com/Yaxin9Luo/APL')],
@@ -157,22 +157,22 @@ export const experience = [
     role: bilingual('Research Intern · Northern Dipper Talent Program', '北斗计划研究实习生'),
     organization: bilingual(
       'Meituan · M17 LongCat',
-      '美团 · M17 龙猫',
+      '美团 · M17 LongCat',
     ),
     period: bilingual('Sep 2026 – Present · Beijing, China', '2026 年 9 月至今 · 中国北京'),
     description: bilingual(
-      'Built the harness base that LongCat 2.5’s Agentic Design post-training runs on, and lead its harness-optimization and harness-internalization research: evolve the harness on a task, then train what it teaches into the weights. I designed and built Evolvarium (open source), the base the team’s post-training iterates on across 3D modeling, slides, web and poster design, lifting LongCat 2.5’s aesthetic and design ability substantially. Its meta-optimized harness, with no weight change, lifts Kimi K3 from 57.6 to 74.7 and Qwen3.8-27B from 52.6 to 65.0 on our slides benchmark; the study behind it showed the grader is what the optimizer learns. To move that into the weights, we compare SFT recipes (naive distillation, offline rewriting, online teacher intervention, runbook + hint) and train with a tiered RL reward I co-designed, where usability gates come before a blind aesthetics judge. Now: SFT and RL on Qwen3.8-27B. Next: the full post-training pipeline for game development, from the harness and RL environments to evaluation benchmarks and RL reward design.',
-      '搭建 LongCat 2.5 Agentic Design 后训练所基于的 Harness 底座，并主导其中的 Harness 优化与 Harness 内化研究：先在任务上进化 Harness，再把它教会的东西训进权重。我主导设计并搭建了开源的 Evolvarium，团队在 3D 建模、幻灯片、网页、海报设计等任务上的后训练迭代都基于它，大幅提升了 LongCat 2.5 的审美与设计能力。其元优化 Harness 在不改权重的情况下，把 Kimi K3 在幻灯片评测上从 57.6 提到 74.7、Qwen3.8-27B 从 52.6 提到 65.0；背后的研究发现优化器学到的其实是评分器。为了把这些训进权重，我们比较多种 SFT 数据构造（朴素蒸馏、离线改写、在线教师介入、runbook + hint），并用我参与设计的分级 RL 奖励训练：先过可用性门槛，再由盲评审美评委打分。现在：在 Qwen3.8-27B 上做 SFT 与 RL；下一步：搭建面向游戏开发的后训练全流程，从 Harness、RL 环境到评测基准与 RL 奖励设计。',
+      'I lead research on improving the harness for LongCat 2.5 and training the model to rely on it less. I designed and built Evolvarium, the open-source system our team uses for slides, posters, websites and 3D modeling. On our slides benchmark, changing only the harness raised Kimi K3’s score from 57.6 to 74.7 and Qwen3.8-27B’s from 52.6 to 65.0. I also co-designed an RL reward that checks usability before a blind review of visual quality.',
+      '我负责 LongCat 2.5 设计任务中的两项研究，先改进智能体的工作流程，再把其中有效的做法教给模型。我主导开发了开源项目 Evolvarium，团队用它训练模型制作幻灯片、海报、网页和 3D 模型。仅调整工作流程，Kimi K3 在幻灯片评测中的得分就从 57.6 提高到 74.7，Qwen3.8-27B 从 52.6 提高到 65.0。我也参与设计了强化学习的奖励机制，先检查作品能否正常使用，再通过盲评判断设计好坏。',
     ),
   },
   {
     id: 'longcat-research-intern',
     role: bilingual('Research Intern', '研究实习生'),
-    organization: bilingual('Meituan · M17 LongCat', '美团 · M17 龙猫'),
+    organization: bilingual('Meituan · M17 LongCat', '美团 · M17 LongCat'),
     period: bilingual('Apr 2026 – Sep 2026 · Beijing, China', '2026 年 4 月至 9 月 · 中国北京'),
     description: bilingual(
-      'Focused on AutoDesign and long-horizon design agents, developing reusable DesignHarnesses, evaluation protocols, and workflows around real deliverables.',
-      '聚焦 AutoDesign 与长程设计智能体，围绕真实交付物构建可复用的 DesignHarness、评测协议与工作流。',
+      'I worked on AutoDesign, building a reusable design workflow and ways to evaluate the finished work.',
+      '我参与了 AutoDesign 的研发，搭建设计智能体的工作流程，并制定评测成品的标准。',
     ),
   },
   {
@@ -181,8 +181,8 @@ export const experience = [
     organization: bilingual('MBZUAI · VILA Lab', 'MBZUAI · VILA 实验室'),
     period: bilingual('Jan 2025 – Aug 2025 · Abu Dhabi, UAE', '2025 年 1 月至 8 月 · 阿联酋阿布扎比'),
     description: bilingual(
-      'Advised by Prof. Zhiqiang Shen. Studied transfer of language-pretrained parameters to vision using label-free random-label bridge training. Built Open CaptchaWorld, an interactive multimodal browser-agent benchmark with 20 categories and 225 dynamic CAPTCHAs, accepted at NeurIPS 2025.',
-      '由 Zhiqiang Shen 教授指导，研究语言预训练参数向纯视觉任务的迁移，提出无需人工标注的随机标签桥接训练。构建 Open CaptchaWorld 多模态浏览器智能体交互基准，覆盖 20 类、225 个动态 CAPTCHA，被 NeurIPS 2025 接收。',
+      'With Prof. Zhiqiang Shen, I studied how to transfer language models to vision tasks using random labels. I also built Open CaptchaWorld, a benchmark for browser agents published at NeurIPS 2025.',
+      '在 Zhiqiang Shen 教授指导下，我研究如何利用随机标签，把语言模型预训练时学到的知识迁移到视觉任务上。这期间我还搭建了浏览器智能体评测平台 Open CaptchaWorld，相关论文被 NeurIPS 2025 接收。',
     ),
   },
   {
@@ -211,13 +211,16 @@ export const experience = [
 export const journey = [
   {
     id: 'phd',
-    role: bilingual('PhD in Machine Learning', '机器学习博士研究'),
+    role: bilingual('PhD in Machine Learning', '机器学习博士在读'),
     organization: bilingual('MBZUAI', '穆罕默德·本·扎耶德人工智能大学（MBZUAI）'),
     period: bilingual(
       'Aug 2025 – Present',
       '2025 年 8 月至今',
     ),
-    description: bilingual('Advised by Prof. Zhiqiang Shen. Researching post-training for artifact design and long-horizon agentic tasks, with the long-term goal of enabling agents to carry out complex expert work in digital environments.', '导师为 Zhiqiang Shen 教授，主要研究 artifact design 与长程智能体任务的 post-training，长期目标是让智能体能够在数字世界中完成复杂专家工作。'),
+    description: bilingual(
+      'I work with Prof. Zhiqiang Shen on post-training agents for complex tasks, starting with design.',
+      '我跟随 Zhiqiang Shen 教授研究智能体后训练，从设计入手，探索模型如何完成需要多步决策的专业任务。',
+    ),
   },
   {
     id: 'dtu',
@@ -228,31 +231,31 @@ export const journey = [
       '2021 年 9 月至 2025 年 4 月',
     ),
     description: bilingual(
-      'Bachelor thesis advised by Prof. Dimitrios Papadopoulos. Collaborated with Dr. Gen Luo and Prof. Rongrong Ji on efficient deep learning during my undergraduate studies.',
-      '本科论文导师为 Dimitrios Papadopoulos 教授；本科期间也与 Gen Luo 博士和 Rongrong Ji 教授合作开展高效深度学习研究。',
+      'Prof. Dimitrios Papadopoulos supervised my bachelor’s thesis. I also worked with Dr. Gen Luo and Prof. Rongrong Ji on efficient deep learning.',
+      '我的本科论文由 Dimitrios Papadopoulos 教授指导。读本科时，我还和 Gen Luo 博士、Rongrong Ji 教授一起研究如何提高深度学习模型的计算效率。',
     ),
   },
   {
     id: 'edinburgh',
-    role: bilingual('Mathematics and Physics Studies', '数学与物理学习'),
+    role: bilingual('Mathematics and Physics', '数学与物理'),
     organization: bilingual('University of Edinburgh', '爱丁堡大学'),
     period: bilingual(
       'Sep 2020 – Apr 2021 · Undergraduate studies',
       '2020 年 9 月至 2021 年 4 月 · 本科学习经历',
     ),
     description: bilingual(
-      'Studied pure mathematics and physics, with an early fascination for string theory. My tutor Prof. Ana Rita Pires helped turn that curiosity into a commitment to research. I later changed major and country; no Edinburgh degree was completed.',
-      '学习纯数学与物理，曾对弦理论充满好奇。导师 Ana Rita Pires 教授的鼓励与支持，让这份好奇逐渐转化为科研志向。之后我更换专业与国家，未在爱丁堡完成学位。',
+      'I studied pure mathematics and physics and was fascinated by string theory. My tutor, Prof. Ana Rita Pires, encouraged me to pursue research. I left Edinburgh before graduating to study engineering in Denmark.',
+      '在爱丁堡读纯数学和物理时，我一度迷上了弦论。在导师 Ana Rita Pires 教授的鼓励下，我开始认真考虑做研究。后来我没在爱丁堡读完学位，转去丹麦学工程。',
     ),
   },
   {
     id: 'brisbane',
-    role: bilingual('Biomedicine and an Early Business Chapter', '生物医学与早期商业经历'),
+    role: bilingual('Biomedicine', '生物医学'),
     organization: bilingual('University of Queensland · Brisbane', '昆士兰大学 · 布里斯班'),
-    period: bilingual('Before Edinburgh · Dates not recorded', '爱丁堡之前 · 原站未记录日期'),
+    period: bilingual('Before Edinburgh', '赴爱丁堡前'),
     description: bilingual(
-      'I enrolled in biomedicine and prepared for medical-school admission while managing a multi-brand boutique in Brisbane’s South Bank. That early business-focused chapter preceded the shift toward science and research in Edinburgh.',
-      '我曾就读生物医学并准备医学院入学，同时在布里斯班南岸经营一家多品牌服装精品店。这段更关注商业的早期经历，发生在爱丁堡的学习让我转向科学研究之前。',
+      'While studying biomedicine and preparing for medical school, I also ran a boutique in Brisbane’s South Bank that stocked several fashion labels.',
+      '在布里斯班读生物医学时，我一边准备报考医学院，一边在南岸经营一家服装买手店。',
     ),
   },
 ];
@@ -274,12 +277,12 @@ export const games = [
 export const news = [
   {
     date: '2026-08-13',
-    title: bilingual('AutoDesign is on arXiv, with open-source code and a project website.', 'AutoDesign 已上线 arXiv，并公开源代码与项目主页。'),
+    title: bilingual('AutoDesign is on arXiv, with open-source code and a project website.', 'AutoDesign 论文已在 arXiv 发布，代码和项目主页也已公开。'),
     url: 'https://arxiv.org/abs/2608.13560',
   },
   {
     date: '2026-02-10',
-    title: bilingual('Next-Gen CAPTCHAs announced: cognitive-gap defenses for GUI agents.', 'Next-Gen CAPTCHAs 发布：利用认知差异构建 GUI 智能体防御。'),
+    title: bilingual('We released Next-Gen CAPTCHAs, a set of interactive puzzles for testing GUI agents.', '我们发布了 Next-Gen CAPTCHAs，探索如何用交互式验证码区分人和智能体。'),
     url: 'https://arxiv.org/abs/2602.09012',
   },
   {

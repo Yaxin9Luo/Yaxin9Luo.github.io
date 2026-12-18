@@ -74,7 +74,7 @@ export function mountMoments({land,experience,lang,still,app}){
   }
   const feather=guide(land,landmarks,kind=>{
     cue=kind;
-    if(kind==='sea'){waiting=false;fish.invite()}
+    if(kind==='sea'){entered=true;waiting=false;fish.invite()}
     else if(waiting){waiting=false;fish.reset()}
     light();
   });
@@ -125,9 +125,16 @@ export function mountMoments({land,experience,lang,still,app}){
   const inFrame=new IntersectionObserver(([entry])=>{
     if(!entry.isIntersecting||entry.intersectionRatio<.94||!sideways()||entered||
        blocked||room.open()||reduced()||!inView())return;
-    entered=true;fish.pauseAtDots();feather.start('sea',true);
+    if(!feather.active){fish.pauseAtDots();feather.start('sea',true)}
   },{threshold:.95,rootMargin:'-36px 0px -51px'});
   inFrame.observe(pond);
+  // A short bio can put the fish in view before the menu opens. Resume
+  // an interrupted first invitation when the menu closes, once only.
+  const menu=land.querySelector('.folio-menu');
+  function resumeInvitation(){
+    if(sideways()&&!entered){inFrame.unobserve(pond);inFrame.observe(pond)}
+  }
+  menu.addEventListener('close',resumeInvitation);
   function updateHover(e,on){
     if(room.open())return;
     const kind=e.currentTarget.dataset.moment;
@@ -170,7 +177,10 @@ export function mountMoments({land,experience,lang,still,app}){
     if(blocked&&room.open())room.dismiss(false);
     visibility();
   }
+  let dark=land.classList.contains('dark');
   function mode(){
+    const nextDark=land.classList.contains('dark');
+    if(dark!==nextDark){dark=nextDark;fish.redraw()}
     const small=root.classList.contains('flat');
     if(flat===small&&pins.parentElement)return;
     if(drawing.busy)drawing.cancel();
@@ -251,7 +261,7 @@ export function mountMoments({land,experience,lang,still,app}){
   return {place,refresh,sync,list:room.list,lens,ink:drawing.ink,get poster(){return gameCovers?.layer},get overWater(){return hover==='sea'},get coversBoard(){return room.open()},
     destroy(){
       narrow.removeEventListener('change',turn);motion.removeEventListener('change',turn);land.classList.remove('paper-moments');
-      inFrame.disconnect();observer.disconnect();gameCovers?.destroy();
+      inFrame.disconnect();menu.removeEventListener('close',resumeInvitation);observer.disconnect();gameCovers?.destroy();
       clearInterval(tide);
       land.removeEventListener('pointermove',approach);land.removeEventListener('pointerleave',away);
       drawing.destroy();room.destroy();feather.destroy();fish.destroy();pins.remove();

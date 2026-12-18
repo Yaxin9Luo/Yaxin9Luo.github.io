@@ -47,7 +47,36 @@ export function extendFlight(source,{shared=false}={}){
   before('ground = mix(ground, mix(vec3(.29, .31, .40)', 'guide*=1.-uSun.z;');
   before('float shadowOf(sampler2D s,',read('light.glsl'));
   before('float written(float when)',read('ripple.glsl'));
+  before('vec4 mountains(vec2 p, float px) {',read('nocturne.glsl'));
+  before('// the paint: lit as impasto by the board', 'if(uDark>.5){ground=nocturne(p,ground);dots*=.29;}');
+  before('float contact = (.6 * smoothstep(.03, .45, near)',`
+    if(uDark>.5 && cover>.0){
+      vec2 v=(p-uBloom.xy)/max(1.,uBloom.z);
+      float flower=1.-smoothstep(.92,1.08,length(v));
+      float ivory=dot(paintC,vec3(.34,.51,.15));
+      vec3 petals=mix(vec3(.08,.07,.27),vec3(.48,.53,.93),smoothstep(.08,.59,ivory));
+      petals+=vec3(.61,.52,.31)*smoothstep(.51,1.05,ivory);
+      float pollen=smoothstep(.04,.26,paintC.r-paintC.b);
+      petals=mix(petals,vec3(1.,.69,.21)*(.56+ivory),pollen);
+      float silver=clamp(.82-.27*v.y-.23*v.x+.34*nearPtr,.52,1.34);
+      paintC=mix(paintC,petals*silver,flower);
+      float stem=step(uBakedBox[1].y,p.y)*smoothstep(.01,.14,paintC.g-paintC.r);
+      paintC=mix(paintC,paintC*vec3(.56,.92,1.34),stem);
+    }`);
+  before('paint = over(strokeLayer(p), over(mountains(p, aa), washes));',`
+    if(uDark>.5){
+      vec2 a=(p-uMapBox.xy)/uMapBox.zw;
+      float air=smoothstep(.12,.39,a.y)*(1.-smoothstep(.58,.95,a.y));
+      washes.rgb+=air*(vec3(.023,.045,.085)+stardust(p,uFlight.z,45.)*.65);
+    }`);
   replace('vec2 geo = vPos;', 'vec2 geo = refractPaper(vPos);');
+  // A bead of light follows the real arc length of the publication curve.
+  before('return vec4(col, 1.) * cover;\n}\n\nvoid main() {',`
+    if(uDark>.5){
+      float d=fract(uFlight.z*.089)-t;
+      float glow=smoothstep(-.004,.001,d)*(1.-smoothstep(.001,.085,d));
+      col=mix(col,vec3(1.,.88,.60),glow*.89);
+    }`);
   before('float written(float when)',read('inscription.glsl')+'\n'+read('tools.glsl'));
   // Dry pigment goes below the real letters and map labels. Wet pigment is
   // immediately beneath the two moving instruments on the annotation sheet.
