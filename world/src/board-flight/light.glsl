@@ -3,7 +3,7 @@
 // the three other sheets. This also works on 16-unit WebGL2 devices.
 uniform vec4 uTextMask;
 uniform vec4 uSun;     // light displacement, gust, on
-uniform vec4 uFlight;  // time along the flight, hover, night clock, sky ready
+uniform vec4 uFlight;  // time along the flight, hover, sky clock, sky ready
 vec3 sunlight(vec2 p){
   vec2 at=(p/uView)*vec2(960.,510.);
   vec2 lift=uOpen*(uKind-1.)*vec2(-14.,-19.);

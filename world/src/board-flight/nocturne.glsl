@@ -1,4 +1,4 @@
-// One hand-painted sky on the gesso. Reuse the map sampler on this sheet.
+// Day and night skies on the gesso. Reuse the map sampler on this sheet.
 // Separate the stars from the canvas grain so only the light changes.
 float nightGlow(vec2 d, float r) { return exp(-dot(d,d)/(r*r)); }
 vec3 stardust(vec2 p, float t, float spacing) {
@@ -14,7 +14,7 @@ vec3 stardust(vec2 p, float t, float spacing) {
   return mix(vec3(.39,.69,1.),vec3(1.,.79,.42),h.y)*
     (core*(.32+hot)+hot*(.37*rays+.18*nightGlow(d,6.)));
 }
-vec3 nocturne(vec2 p, vec3 canvas){
+vec3 landscape(vec2 p, vec3 canvas){
   float t=uFlight.z;
   float w=max(uWin.x+12.,uView.x*.44);
   vec2 uv=p/vec2(w,uView.y);
@@ -33,6 +33,20 @@ vec3 nocturne(vec2 p, vec3 canvas){
   float edge=1.-smoothstep(.94,1.01,uv.x);
   if(edge>0. && uFlight.w>.5){
     vec3 oil=textureLod(uMount,at,0.).rgb;
+    if(uDark<.5){
+      // Leave clear paper under the navigation and the bottom status line.
+      float sky=smoothstep(.045,.146,uv.y);
+      float shore=smoothstep(.82,.914,y);
+      float pigment=.57+.43*max(shore,1.-smoothstep(.29,.46,y));
+      vec2 sun=vec2((.81+.092*(1.-zoom))*w,band*.57);
+      float glow=nightGlow(p-sun,.128*w);
+      oil+=vec3(.08,.068,.12)*glow*(.52+.27*sin(t*.91)+uPtr.z*nightGlow(uPtr.xy-sun,110.));
+      if(y>.94){
+        float glint=sin(p.y*1.31+t*1.5+sin(p.x*.092+t));
+        oil+=vec3(.24,.19,.095)*oil.r*glint;
+      }
+      return mix(canvas,oil,edge*pigment*(.19+.81*sky)*(1.-.89*smoothstep(.943,.978,uv.y)));
+    }
     oil*=1.-.72*smoothstep(.932,.981,uv.y);
     canvas=mix(canvas,oil+vec3(.012,.015,.034),edge*(.25+.75*head));
     vec2 moon=vec2((.817+.092*(1.-zoom))*w,band*.58);
@@ -45,6 +59,7 @@ vec3 nocturne(vec2 p, vec3 canvas){
       canvas+=vec3(.22,.194,.09)*oil.r*flicker*edge;
     }
   }
+  if(uDark<.5)return canvas;
   float field=1.-smoothstep(.29,.47,uv.y)*(1.-smoothstep(.73,.94,uv.y))
              *(1.-smoothstep(.61,.88,uv.x));
   canvas+=stardust(p,t,38.)*(.18+.82*field)*(.27+.73*head);

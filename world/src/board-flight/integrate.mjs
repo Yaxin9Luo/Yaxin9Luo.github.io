@@ -48,7 +48,7 @@ export function extendFlight(source,{shared=false}={}){
   before('float shadowOf(sampler2D s,',read('light.glsl'));
   before('float written(float when)',read('ripple.glsl'));
   before('vec4 mountains(vec2 p, float px) {',read('nocturne.glsl'));
-  before('// the paint: lit as impasto by the board', 'if(uDark>.5){ground=nocturne(p,ground);dots*=.29;}');
+  before('// the paint: lit as impasto by the board', 'ground=landscape(p,ground);dots*=uDark>.5?.29:.38;');
   before('float contact = (.6 * smoothstep(.03, .45, near)',`
     if(uDark>.5 && cover>.0){
       vec2 v=(p-uBloom.xy)/max(1.,uBloom.z);
