@@ -29,7 +29,7 @@ export const landingCopy = {
   zh: {
     nav: {about: '关于我', research: '研究方向', publications: '学术论文', projects: '研究项目', blog: '博客', cv: '简历'}, heroName: '罗亚鑫',
     explode: '拆解图层', collapse: '合上图层', hold: '按住空格', layersTip: '图层 · 空格', enterKey: '空格', enterHold: '按住', enterOr: '或点击', enterDo: '进入页面', layersHint: '按住空格，查看图层', scrape: '刮净画板', scrapeTitle: '把画板上的颜料刮干净', save: '保存这块画板', saveTitle: '把这块画板下载为 PNG', themeToggle: '切换主题', langSwitch: '语言',
-    role: '<span>MBZUAI · 机器学习博士生</span>&nbsp; /&nbsp; <span>导师是沈志强教授</span>',
+    role: '<span>MBZUAI 机器学习博士 VILA-LAB 沈志强教授</span>',
     chipA: '后训练与强化学习', chipB: '长程智能体',
     email: '邮件', cv: '简历', tour: 'CV 导览',
     mapTitle: '我的研究脉络', mapHint: '悬停看详情', lgPaper: '论文 / 项目', lgLoop: '模型与工作流程', lgAll: '全部论文 →',

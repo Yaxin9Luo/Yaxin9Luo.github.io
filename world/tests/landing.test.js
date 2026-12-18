@@ -109,7 +109,7 @@ test('landing copy is complete in both languages and the facts come from content
     assert.ok(html.startsWith('<section class="welcome landing'), 'Interface hides the landing via .welcome while 3D plays');
     assert.ok(html.includes('id="load-status"') && html.includes('class="intro-footer'));
     assert.ok(html.includes(splitClaim(profile.positioning[lang])[0].replace(/&/g, '&amp;')));
-    assert.ok(landingCopy[lang].role.includes(lang === 'zh' ? '导师是沈志强教授' : 'Supervised By Prof. Zhiqiang Shen'));
+    assert.ok(landingCopy[lang].role.includes(lang === 'zh' ? 'MBZUAI 机器学习博士 VILA-LAB 沈志强教授' : 'Supervised By Prof. Zhiqiang Shen'));
     assert.doesNotMatch(landingCopy[lang].role + profile.intro[lang], /Meituan|LongCat|intern|美团|实习/i);
     assert.ok(!/undefined|\[object Object\]/.test(html));
     for (const [, action] of html.matchAll(/data-action="([^"]+)"/g)) assert.ok(ACTIONS.has(action), action);
