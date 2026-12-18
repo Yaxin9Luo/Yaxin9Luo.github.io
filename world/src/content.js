@@ -19,13 +19,13 @@ export const profile = {
     'AI 能学会审美吗？我想让模型既有眼光，也有手艺。',
   ),
   intro: bilingual(
-    'My research on artifact design spans websites, interactive art, and game art. At Meituan, I work on LongCat 2.5, exploring how models learn to choose a creative direction and carry it through to the smallest detail.',
-    '从网页设计到交互艺术、游戏美术，我偏爱风格鲜明、细节经得起推敲的作品。我在美团参与 LongCat 2.5 的后训练，想弄清楚模型怎样才能练出这样的本领。',
+    'My research on artifact design spans websites, interactive art, and game art. I’m interested in how models learn to choose a creative direction and carry it through to the smallest detail.',
+    '从网页设计到交互艺术、游戏美术，我偏爱风格鲜明、细节经得起推敲的作品。我想弄清楚，模型怎样才能练出这样的本领？',
   ),
   affiliation: bilingual('MBZUAI · VILA Lab', 'MBZUAI · VILA 实验室'),
   bio: bilingual(
     'I’m a PhD student in machine learning at MBZUAI’s VILA Lab, advised by Prof. Zhiqiang Shen. I started out studying how models connect words to images. Now I’m interested in how they make creative decisions, from the overall feel of a piece to the details that bring it to life.',
-    '我在 MBZUAI 的 VILA 实验室读机器学习博士，导师是 Zhiqiang Shen 教授。最早做视觉定位时，我关心的是模型能不能根据一句话，在图里找对东西。现在，轮到模型自己创作了，我更好奇它为什么会这样设计，又怎么判断作品已经足够好。',
+    '我在 MBZUAI 的 VILA 实验室读机器学习博士，导师是沈志强教授。最早做视觉定位时，我关心的是模型能不能根据一句话，在图里找对东西。现在，轮到模型自己创作了，我更好奇它为什么会这样设计，又怎么判断作品已经足够好。',
   ),
   portrait: '/images/Yaxin.JPG',
 };
