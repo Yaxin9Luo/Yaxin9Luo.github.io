@@ -15,7 +15,7 @@ async function visit({width=1440,height=900,mobile=false,reduced=false,lang='zh'
     colorScheme:'light',reducedMotion:reduced?'reduce':'no-preference'});
   p.setDefaultTimeout(26000);
   p.on('pageerror',e=>issues.push(e.message.slice(0,164)));
-  p.on('console',e=>{if(e.type()==='error'||/GL_INVALID|Interactive paper|homepage art/.test(e.text()))issues.push(e.text().slice(0,164))});
+  p.on('console',e=>{if(e.type()==='error'||/GL_INVALID|Interactive paper|homepage art|Brush pigments/.test(e.text()))issues.push(e.text().slice(0,164))});
   if(built){
     // Map same-origin requests to the assembled files directly, with no server.
     await p.route('**/*',async r=>{
@@ -51,6 +51,42 @@ async function click(p,s){await p.mouse.click(...await aim(p,s))}
 const closed=p=>p.waitForFunction(()=>!document.querySelector('.folio-room').open);
 const showing=(p,what)=>p.waitForFunction(k=>document.querySelector('.folio-room.ready[open]')?.dataset.kind===k,what);
 const cue=(p,kind)=>p.waitForFunction(k=>document.querySelector('.folio-guide')&&document.querySelector('.folio-pins').dataset.cue===k,kind);
+const inkPhase=(p,name)=>p.waitForFunction(k=>document.querySelector('.landing').dataset.ink===k,name);
+async function paintAt(p,x,y){
+  // The canvas is cropped, so check its actual offset within the sheet.
+  await p.waitForFunction(()=>!document.querySelector('.ink-head').hidden&&document.querySelector('.ink-head').width>1);
+  const pos=await p.evaluate(()=>{
+    const c=document.querySelector('.ink-head').style;
+    const rect=document.querySelector('.folio-ink').getBoundingClientRect();
+    return [rect.x+parseFloat(c.left)+parseFloat(c.width)/2,rect.y+parseFloat(c.top)+parseFloat(c.height)/2];
+  });
+  assert.ok(Math.hypot(pos[0]-x,pos[1]-y)<2,'bloom at release point '+[x,y]+' vs '+pos);
+  assert.ok(await p.evaluate(()=>!document.querySelector('.folio-room[open],.folio-ink video,.folio-ink img')&&
+    document.querySelector('.ink-contact').hidden&&!window.__board?.app?.moments?.coversBoard));
+  await inkPhase(p,'dry');
+}
+async function coverage(p,points){
+  return p.evaluate(list=>{
+    const c=document.querySelector('.ink-page'),s=document.querySelector('.folio-ink').getBoundingClientRect();
+    const ctx=c.getContext('2d');
+    return list.map(([x,y])=>{
+      const u=Math.round((x-s.x)*c.width/s.width),v=Math.round((y-s.y)*c.height/s.height);
+      const bytes=ctx.getImageData(u-3,v-3,7,7).data;
+      let n=0;
+      for(let i=3;i<bytes.length;i+=4)if(bytes[i]>128)n++;
+      return n;
+    });
+  },points);
+}
+async function seamWidth(p,fraction){
+  return p.evaluate(t=>{
+    const c=document.querySelector('[data-moment=sea] canvas');
+    const row=c.getContext('2d').getImageData(0,Math.round(t*c.height),c.width,1).data;
+    let n=0;
+    for(let i=3;i<row.length;i+=4)if(row[i]>190)n++;
+    return n;
+  },fraction);
+}
 async function checkDesktop(){
   const p=await visit();
   assert.equal(await p.evaluate(()=>__impasto.intro),true);
@@ -107,29 +143,39 @@ async function checkDesktop(){
   const [bx,by]=await aim(p,brush);
   await p.mouse.down();
   for(let j=1;j<=26;j++)await p.mouse.move(bx+226*j/26,by-108*Math.sin(Math.PI*j/26));
-  await showing(p,'brush');
-  assert.equal(await p.locator('.folio-hint').getAttribute('data-key'),'release');
+  await inkPhase(p,'drawing');
+  const before=await p.evaluate(()=>__board.app.frameCount);
+  assert.ok(await p.evaluate(()=>!document.querySelector('dialog[open]')&&__board.app.moments.ink.trail.box[2]>200));
   await p.mouse.up();
-  await p.waitForSelector('[data-key=again]');
-  const signature=()=>p.evaluate(()=>{
-    const c=document.querySelector('.folio-painting');
-    const bytes=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
-    let code=0,blue=0;
-    for(let i=0;i<bytes.length;i+=68){
-      if(bytes[i+2]>bytes[i]*1.4)blue++;
-      code=(Math.imul(code,31)+bytes[i])>>>0;
-    }
-    return [code,blue];
-  });
-  const first=await signature();assert.ok(first[1]>1500);
+  await paintAt(p,bx+226,by);
+  assert.ok(await p.evaluate(n=>__board.app.frameCount>n+8,before),'the original board remains live');
+  const line=await coverage(p,[[bx+113,by-108],[bx+226,by],[bx-87,by+174]]);
+  assert.ok(line[0]>18&&line[1]>35&&line[2]===0,'ink follows the full drawn arc '+line);
   console.log('Feathers OK · the swallow settles before the sea cue and the pen waits for the sea to close');
-  await p.mouse.move(328,517);await p.mouse.down();await p.mouse.move(887,390,{steps:22});await p.mouse.up();
-  await p.waitForSelector('[data-key=again]');
-  const second=await signature();
-  assert.ok(second[1]>1500&&second[0]!==first[0],'different strokes produce different blooms');
-  await p.keyboard.press('Escape');await closed(p);
+  await click(p,brush);await inkPhase(p,'held');
+  await p.mouse.move(328,517);await p.mouse.down();await p.mouse.move(164,304,{steps:22});await p.mouse.up();
+  await paintAt(p,164,304);
+  const both=await coverage(p,[[bx+226,by],[164,304],[246,410],[1370,780]]);
+  assert.ok(both[0]>32&&both[1]>35&&both[2]>15&&both[3]===0,'both strokes stay in place '+both);
+  assert.equal(await p.locator('.folio-ink canvas').count(),3,'bounded drawing surfaces');
+  await p.keyboard.press('Escape');await inkPhase(p,'');
   assert.equal(await p.evaluate(()=>!!document.querySelector('.folio-guide')),false);
   assert.equal(await p.evaluate(()=>document.activeElement?.matches('[data-moment]')),false);
+  const [mx,my]=await centre(p,slit);
+  await p.mouse.move(mx-174,my);
+  await p.waitForTimeout(610);
+  const rest=await seamWidth(p,.36);
+  await p.mouse.move(mx-59,my-36);
+  await p.waitForTimeout(460);
+  const near=await seamWidth(p,.36);
+  await p.mouse.move(mx,my-36);
+  await p.waitForTimeout(460);
+  const parted=await seamWidth(p,.36);
+  await p.mouse.move(mx,my+76);
+  await p.waitForTimeout(460);
+  const shifted=await seamWidth(p,.36);
+  assert.ok(rest>60&&near>rest+8&&parted>near+7&&shifted<parted-15,
+    'the oil opens where the pointer approaches '+[rest,near,parted,shifted]);
   const changes=await p.evaluate(()=>{
     const {app}=__board,dirty=app.dirty,changed=[];
     app.dirty=layer=>{changed.push(layer?.id||'all');dirty(layer)};
@@ -171,8 +217,9 @@ async function checkDesktop(){
     document.querySelector('[data-moment=sea]').clientHeight===186);
   const pos=await centre(p,slit);
   assert.ok(Math.abs(pos[0]-630)<40&&Math.abs(pos[1]-300)<48,'short display cut '+pos.join(', '));
-  await click(p,brush);await showing(p,'brush');
-  await click(p,'.folio-room [data-back]');await closed(p);
+  await click(p,brush);await inkPhase(p,'held');
+  await p.mouse.click(248,419);await paintAt(p,248,419);
+  await click(p,'.xbtn.scrape');await inkPhase(p,'');
   assert.ok(await p.evaluate(()=>__board.app.live&&location.hash.length<2));
   await p.close();
   console.log('Desktop OK · arrival → tear → drag shut → pen → two distinct flowers → games, papers, language and narrow window');
@@ -212,8 +259,27 @@ async function checkPhone(){
   await p.touchscreen.tap(...await centre(p,'.folio-room [data-back]'));await closed(p);
   assert.equal(await p.evaluate(()=>document.querySelector('.landing').scrollTop),before);
   await cue(p,'brush');
-  await p.touchscreen.tap(...await centre(p,brush));await showing(p,'brush');
-  await p.touchscreen.tap(...await centre(p,'.folio-room [data-back]'));await closed(p);
+  await p.touchscreen.tap(...await centre(p,brush));await inkPhase(p,'held');
+  await p.touchscreen.tap(121,293);await paintAt(p,121,293);
+  assert.ok((await coverage(p,[[121,293]]))[0]>30);
+  assert.equal(await p.evaluate(()=>document.querySelector('.landing').scrollTop),before);
+  await p.evaluate(()=>document.querySelector('.landing').scrollBy({top:104,behavior:'instant'}));
+  const delta=await p.evaluate(()=>document.querySelector('.landing').scrollTop)-before;
+  assert.ok(delta>80&&(await coverage(p,[[121,293-delta]]))[0]>30,'drawing scrolls with the page');
+  const session=await p.context().newCDPSession(p);
+  const send=(type,x,y)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{x,y}]});
+  const [px,py]=await centre(p,brush);
+  await send('touchStart',px,py);
+  for(let j=1;j<=13;j++)await send('touchMove',px+(112-px)*j/13,py+(542-py)*j/13);
+  await inkPhase(p,'drawing');
+  await send('touchEnd');await paintAt(p,112,542);
+  assert.ok((await coverage(p,[[112,542]]))[0]>30);
+  assert.equal(await p.evaluate(()=>document.querySelector('.landing').scrollTop),before+delta);
+  await send('touchStart',px,py);
+  await send('touchMove',px-66,py-41);await inkPhase(p,'drawing');
+  await send('touchCancel');await inkPhase(p,'dry');
+  assert.ok((await coverage(p,[[112,542]]))[0]>30,'cancelling the new stroke preserves finished paint');
+  await session.detach();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await p.close();console.log('Touch OK · horizontal slit, scroll restoration and brush');
 }
@@ -224,9 +290,31 @@ async function checkStill(){
   assert.equal(await p.locator('.folio-stage').getAttribute('data-whale'),'plate');
   await p.keyboard.press('Escape');await closed(p);
   assert.ok(await p.evaluate(()=>document.activeElement.matches('[data-moment=sea]')));
-  await p.locator(brush).focus();await p.keyboard.press('Space');await showing(p,'brush');
-  await p.waitForSelector('[data-key=again]');
-  await p.keyboard.press('Escape');await closed(p);
+  await p.locator(brush).focus();await p.keyboard.press('Space');await inkPhase(p,'held');
+  await p.keyboard.press('ArrowLeft');await inkPhase(p,'drawing');
+  await p.keyboard.press('Escape');await inkPhase(p,'');
+  await p.keyboard.press('Enter');await inkPhase(p,'held');
+  for(let i=0;i<6;i++)await p.keyboard.press('Shift+ArrowLeft');
+  await p.keyboard.press('Enter');await inkPhase(p,'dry');
+  assert.equal(await p.locator('.folio-room[open]').count(),0);
+  assert.equal(await p.locator(brush).getAttribute('aria-pressed'),'false');
+  // Switch from a wide sheet to a portrait one before adding a new mark.
+  // The original flower should retain its aspect and position in the fit.
+  await click(p,brush);await inkPhase(p,'held');
+  await p.mouse.click(212,146);await inkPhase(p,'dry');
+  await p.setViewportSize({width:390,height:844});
+  await p.locator(brush).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await click(p,brush);await inkPhase(p,'held');
+  await p.mouse.click(291,555);await inkPhase(p,'dry');
+  // The responsive research map can change the sheet height on the next
+  // frame. Read its final bounds when sampling both marks.
+  const old=await p.locator('.ink-page').evaluate(el=>{
+    const b=el.getBoundingClientRect(),k=b.width/1440;
+    return [b.x+212*k,b.y+b.height/2+(146-450)*k];
+  });
+  const fit=await coverage(p,[old,[291,555],[old[0],old[1]+164]]);
+  assert.ok(fit[0]>27&&fit[1]>36&&fit[2]===0,'retained ink fits without stretching '+fit);
+  await p.keyboard.press('Escape');await inkPhase(p,'');
   assert.equal(await p.locator('.folio-guide').count(),0);
   await p.close();console.log('Keyboard and reduced motion OK · direct still views and focus return');
 }

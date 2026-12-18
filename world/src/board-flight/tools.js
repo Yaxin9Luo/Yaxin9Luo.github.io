@@ -54,7 +54,8 @@ export function instruments(){
       pencil=nib(document.querySelector('#notes .tool.c'));
     }
     // A brush can only make one stroke at a time.
-    const away=dragging||grab>0||ctx.oil.active;
+    const visitor=app.moments?.ink;
+    const away=dragging||grab>0||ctx.oil.active||!!visitor?.brush;
     if(away&&clocks.has('d'))clocks.get('d').start+=clock.dt;
     const [b,bo]=progress('d',clock.time),[c,co]=progress('c',clock.time);
     const ink=smooth((b-.278)/.333),circle=sat((c-.217)/.479);
@@ -98,6 +99,24 @@ export function instruments(){
       uGrip:[toolAngle,tag,lift,angle],
       uWorking:[+(!!brush&&(b<1||grab>0)),+(!!pencil&&c<1),pencil?.scale??1,smooth(c/.13)*(1-smooth((c-.826)/.174))]
     };
+    // Lift the same two tools from the HTML sheet. At the end of a
+    // visitor's stroke the house animation resumes from its paused pose.
+    function guide(position,tool,pen){
+      if(!position||!tool)return;
+      const [x,y,a,f,h]=position;
+      const target=toSheet(app,3,x,y);
+      if(!target)return;
+      const data=pen?blue:orange;
+      data[2]+=(target[0]-data[2])*f;
+      data[3]+=(target[1]-data[3])*f-Math.sin(f*Math.PI)*32;
+      state.uWorking[pen?0:1]=1;
+      if(pen){
+        state.uGrip[0]=a*f;state.uGrip[1]=1-f;state.uGrip[2]=h*f;
+      }else{
+        state.uGrip[3]=a*f;state.uWorking[3]=f;
+      }
+    }
+    guide(visitor?.brush,brush,true);guide(visitor?.pencil,pencil,false);
     patch=null;
     const blueNow=b+'/'+bo,orangeNow=c+'/'+co;
     const local=!ctx.busy&&!ctx.reading&&!away&&!hide&&!grab&&pose.e===0;

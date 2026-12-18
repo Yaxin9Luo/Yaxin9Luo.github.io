@@ -13,14 +13,14 @@
 .board .folio-pins [data-moment=brush]:active{cursor:grabbing}
 .board .folio-pins [data-moment=brush] i{display:none}
 .board .folio-pins [data-moment=brush].mini i,.board .folio-pins.plain [data-moment=brush] i{display:block;position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);aspect-ratio:160/676;background:url('./art/tools.webp') no-repeat left center / auto 100%;filter:drop-shadow(3px 3px 1px #19246238)}
-.board .folio-pins [data-moment=sea]{top:0;left:0;width:64px;border-radius:21px;cursor:zoom-in}
+.board .folio-pins [data-moment=sea]{top:0;left:0;width:76px;border-radius:28px;cursor:zoom-in}
 .board .folio-pins [data-moment=sea] canvas{position:absolute;left:50%;top:50%;width:auto;height:100%;max-width:none;transform:translate(-50%,-50%);pointer-events:none}
 .board .folio-pins [data-moment=sea] canvas,.board .folio-pins .mini i{transition:filter .3s}
 .board .folio-pins[data-cue=sea] canvas{filter:drop-shadow(0 3px 6px #007eaa45)}
 .board .folio-pins[data-cue=brush] .mini i{filter:drop-shadow(3px 3px 6px #1e3db18a)}
 .board .folio-guide{pointer-events:none;position:fixed;z-index:22;max-width:none}
 
-.board .folio-pins.plain [data-moment=sea]{position:absolute;top:48%;left:48%;height:clamp(185px,26vh,260px)!important;transform:translate(-50%,-50%)!important}
+.board .folio-pins.plain [data-moment=sea]{position:absolute;top:48%;left:49.8%;height:clamp(185px,26vh,260px)!important;transform:translate(-50%,-50%)!important}
 .board .folio-pins.plain [data-moment=brush]{position:absolute;left:42%;bottom:42%;height:139px!important;transform:rotate(23deg)!important}
 @media(max-width:1259px),(max-height:599px){
   .board .folio-pins.plain{position:relative;inset:auto;width:calc(100% - 2 * var(--gx));height:84px;order:1;margin:6px var(--gx) 0;flex:none}
@@ -44,13 +44,7 @@
 .board .folio-room[data-kind=sea] .folio-stage{cursor:ns-resize}
 .board .folio-stage canvas,.board .folio-whale video,.board .folio-whale img{position:absolute;inset:0;max-width:none;width:100%;height:100%;pointer-events:none}
 .board .folio-whale{position:absolute;pointer-events:none}
-.board .folio-room[data-kind=brush]::backdrop{background:rgba(15,23,48,.35)}
-.board .folio-room[data-kind=brush] .folio-stage{margin:auto;cursor:crosshair;width:min(96vw,154dvh);height:min(94dvh,64vw);background:#f2efe4 url('./art/paper.webp') center/cover;box-shadow:0 24px 68px #000c2e48,0 3px 16px #000c2e4a;transition:opacity .21s}
-.board .folio-room.lift .folio-stage{animation:raise-paper .32s cubic-bezier(.16,.69,.29,1);transform-origin:38% 52%}
-@keyframes raise-paper{from{opacity:.12;transform:translateY(9px) rotate(-.65deg) scale(.967)}to{opacity:1;transform:none}}
-.board .folio-room.closing[data-kind=brush] .folio-stage{opacity:0;animation:none}
 .board .folio-room header{position:absolute;inset:0;pointer-events:none;padding:clamp(15px,2.1vw,28px);display:flex;justify-content:space-between;align-items:flex-start}
-.board .folio-room[data-kind=brush] header{margin:auto;width:min(96vw,154dvh);height:min(94dvh,64vw)}
 .board .folio-room header button{pointer-events:auto;display:inline-flex;align-items:center;gap:7px;width:42px;height:42px;justify-content:center;padding:0;border:0;border-radius:50%;font:500 13px/18px var(--sans);color:#1b294c;background:#fffcf0da;box-shadow:0 1px 7px #14234c13;touch-action:manipulation}
 .board .folio-room header button:hover{color:#173c94;background:#fff}
 .board .folio-room header button[hidden]{display:none}
@@ -61,13 +55,28 @@
 .board .folio-room[data-kind=sea].ready header,.board .folio-room[data-kind=sea] header:focus-within:has(:focus-visible){opacity:1}
 .board .folio-room[data-kind=sea]:not(.ready) header{animation:reveal-return .25s .95s forwards}
 @keyframes reveal-return{to{opacity:1}}
-.board .folio-room .folio-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+.board .ink-status,.board .folio-room .folio-hint{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
 .board .folio-room .folio-hint[data-key=error]{width:auto;height:auto;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--paper);padding:10px 14px;clip-path:none}
 .board .folio-room.closing header{opacity:0!important;transition:opacity .16s}
 @media (max-aspect-ratio:13/10){
-  .board .folio-room[data-kind=brush] header,.board .folio-room[data-kind=brush] .folio-stage{width:100%;height:100%}
   .board .folio-room[data-kind=sea] header{padding-top:26dvh}
 }
 @media (prefers-reduced-motion:reduce){
   .board :is(.folio-stage,.folio-room header,.folio-pins canvas){animation:none!important;transition:none!important}
 }
+
+/* No new page for the pen. The only temporary input target is the
+   transparent paper under a lifted nib. It is gone on pointerup. */
+.board .ink-contact{position:fixed;inset:0;z-index:24;background:none;cursor:crosshair;touch-action:none;user-select:none}
+.board .ink-contact[hidden],.board .folio-ink [hidden]{display:none}
+.board .folio-ink{position:absolute;inset:0;z-index:16;pointer-events:none;overflow:hidden;user-select:none}
+.board .folio-ink canvas{position:absolute;max-width:none;max-height:none}
+.board .ink-page{object-fit:contain;opacity:.24;mix-blend-mode:multiply}
+.board.dark .ink-page{mix-blend-mode:screen}
+html.gl .board .folio-ink canvas,html.gl .board .ink-lead,
+html.gl .board .folio-ink:not(.short) .ink-tip{display:none}
+.board .ink-tip,.board .ink-lead{position:absolute;left:-20.33px;top:-207px;width:53.34px;height:225.34px;transform-origin:20.33px 207px;background:url('./art/tools.webp') no-repeat 0 0/110.67px 225.34px;filter:drop-shadow(3px 5px 2px #1b234950)}
+.board .ink-lead{left:-21.33px;top:-182px;transform-origin:21.33px 182px;width:57.33px;background-position:right center}
+.board:is([data-ink=held],[data-ink=drawing],[data-ink=bloom]) .folio-pins [data-moment=brush] i{visibility:hidden}
+.board:is([data-ink=held],[data-ink=drawing]){user-select:none}
+.board:is([data-ink=held],[data-ink=drawing],[data-ink=bloom]) .folio-pins [data-moment=sea]{opacity:.15;pointer-events:none}

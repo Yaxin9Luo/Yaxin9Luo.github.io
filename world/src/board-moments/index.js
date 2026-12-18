@@ -1,7 +1,9 @@
 import './style.css';
 import {clamp,openFrames} from './draw.js';
-import {drawSlit} from './tear.js';
+import {drawSlit,ridges} from './tear.js';
+import {along,reach} from './seam.js';
 import {guide} from './guide.js';
+import {createInk,prepareBrush} from './ink.js';
 import {createRoom} from './room.js';
 import {copy} from './copy.js';
 
@@ -15,7 +17,7 @@ export function mountMoments({land,experience,lang,still,app}){
   const pins=document.createElement('div');
   pins.className='folio-pins';pins.hidden=true;
   pins.innerHTML=`
-    <button type="button" data-moment="brush" aria-haspopup="dialog"><i aria-hidden="true"></i></button>
+    <button type="button" data-moment="brush" aria-pressed="false"><i aria-hidden="true"></i></button>
     <button type="button" data-moment="sea" aria-haspopup="dialog"><canvas aria-hidden="true"></canvas></button>`;
   const [pen,slit]=pins.querySelectorAll('button');
   const mini=slit.querySelector('canvas');
@@ -26,22 +28,76 @@ export function mountMoments({land,experience,lang,still,app}){
   const sideways=()=>flat&&narrow.matches;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const reduced=()=>still()||root.classList.contains('still')||motion.matches;
+  // Pull the two loads of paint apart at the nearest point, with a little
+  // drag as the light moves. Only the tiny seam canvas needs to repaint.
+  let at=.5,aim=.5,near=0,spark=0,sweep=1,velocity=0,swim=0;
+  const repaint=()=>drawSlit(mini,sideways(),amount,phase,at,spark);
+  ridges.addEventListener('load',repaint,{once:true});
   const ripple=openFrames(dt=>{
-    const next=hover==='sea'||cue==='sea'?1:0;
-    phase+=dt*3.2;
-    amount=reduced()?next:amount+clamp(dt*11)*(next-amount);
-    if(Math.abs(next-amount)<.007)amount=next;
-    drawSlit(mini,sideways(),amount,phase);
-    return !reduced()&&(next||amount>0);
+    if(pins.hidden||room.open())return false;
+    const over=hover==='sea',lit=cue==='sea',quiet=reduced();
+    sweep=quiet?1:Math.min(1,sweep+dt*.84);
+    const glint=sweep<1?Math.sin(Math.PI*sweep):0;
+    const next=over||lit?1:Math.max(.62*near,.32*glint);
+    const center=near?aim:(glint>0 ? .14+.7*sweep : .5);
+    const shine=Math.max(next*.65,glint);
+    phase+=dt*3.1;swim=Math.max(0,swim-dt);
+    if(quiet){
+      amount=next;at=center;spark=shine;velocity=0;
+    }else{
+      // Short, damped response on both entry and release.
+      for(let t=dt;t>0;t-=.012){
+        const h=Math.min(t,.012);
+        velocity+=((next-amount)*246-24*velocity)*h;
+        amount+=velocity*h;
+      }
+      at+=(center-at)*(1-Math.exp(-dt*14));
+      spark+=(shine-spark)*(1-Math.exp(-dt*12));
+    }
+    const moving=Math.abs(next-amount)+Math.abs(velocity)*.05+Math.abs(at-center)+Math.abs(shine-spark)>.006;
+    if(!moving){amount=next;velocity=0;at=center;spark=shine}
+    repaint();
+    return !quiet&&(moving||over&&swim>0||lit||sweep<1);
   },30);
-  drawSlit(mini,false);
   function origin(){
     const r=mini.getBoundingClientRect();
-    return [r.x+r.width*.5,r.y+r.height*.5,Math.max(r.width,r.height),sideways(),amount];
+    return [r.x+r.width*.5,r.y+r.height*.5,Math.max(r.width,r.height),sideways(),amount,at];
   }
+  function approach(e){
+    if(pins.hidden||room.open()||drawing.busy||reduced()||e.pointerType==='touch'&&e.type!=='pointerdown')return;
+    if(!flat&&!targets.sea)return;
+    const [x,y,length,row]=flat?origin():[...targets.sea,parseFloat(slit.style.height),false];
+    const dx=e.clientX-x,dy=e.clientY-y,span=length*reach/along;
+    const u=row?dx:dy,v=row?dy:dx;
+    const d=Math.hypot(v,Math.max(0,Math.abs(u)-span*.46)*1.7);
+    const value=clamp((112-d)/83);
+    if(!near&&!value)return;
+    near=value;aim=clamp(.5+u/span,.09,.91);sweep=1;swim=3.5;
+    if(e.type==='pointerdown'){
+      at=aim;amount=Math.max(.25,amount);spark=1;repaint();
+    }
+    ripple.start();
+  }
+  function away(){
+    if(!near)return;
+    near=0;ripple.start();
+  }
+  function reset(){
+    ripple.stop();amount=near=velocity=spark=0;at=aim=.5;sweep=1;repaint();
+  }
+  land.addEventListener('pointermove',approach,{passive:true});
+  slit.addEventListener('pointerdown',approach,{passive:true});
+  land.addEventListener('pointerleave',away);
+  // A glint under the paint every so often, with no idle frame loop.
+  const tide=setInterval(()=>{
+    if(document.hidden||pins.hidden||near||cue||hover||drawing.busy||room.open()||reduced()||!inView())return;
+    sweep=0;ripple.start();
+  },11700);
   function light(){
     const kind=cue||hover||'';
     if(kind===pins.dataset.cue)return;
+    if(cue==='sea'&&!near)sweep=0;
+    if(hover==='sea')swim=3.5;
     pins.dataset.cue=kind;ripple.start();
   }
   function landmarks(){
@@ -52,18 +108,26 @@ export function mountMoments({land,experience,lang,still,app}){
       name:[sea[0]-Math.min(104,sea[0]*.59),sea[1]-94]};
   }
   const feather=guide(land,landmarks,kind=>{cue=kind;light()});
+  function painting(){
+    shownBrush=true;brushQueued=false;
+    hover=null;feather.stop();light();reset();
+  }
+  const drawing=createInk({land,stage,pen,still:reduced,lang,start:painting,
+    available:()=>!pins.hidden&&!blocked&&!room.open()});
   const room=createRoom({land,lang,origin,still:reduced,
     onOpen(kind){
+      if(drawing.busy)drawing.cancel();
       // Tapping the cut during the swallow must consume its invitation too.
       if(kind==='sea')entered=true;
       brushQueued=false;
-      hover=null;feather.stop();
+      hover=null;feather.stop();light();
+      if(kind==='sea')ripple.stop();else reset();
     },
     onReady(){
       pins.classList.add('occupied');
     },
     onReturn(kind){
-      pins.classList.remove('occupied');
+      reset();pins.classList.remove('occupied');
       if(kind==='sea'&&!shownBrush&&!reduced()&&!blocked&&(active||flat)){
         // A quick visitor may have opened the water while the swallow was
         // still airborne. The board resumes the interrupted flight first.
@@ -79,7 +143,7 @@ export function mountMoments({land,experience,lang,still,app}){
     // The visitor has already opened the sea. Use the returning feather's
     // travel time to prepare the brush without loading it for every reader.
     const link=navigator.connection;
-    if(!link?.saveData&&!/2g/.test(link?.effectiveType))room.preload('brush');
+    if(!link?.saveData&&!/2g/.test(link?.effectiveType))prepareBrush().catch(()=>{});
     feather.start('brush',sideways());
   }
   function inView(){
@@ -105,26 +169,26 @@ export function mountMoments({land,experience,lang,still,app}){
     if(room.open())return;
     const kind=e.currentTarget.dataset.moment;
     if(on){
-      hover=kind;room.preload(kind);
+      hover=kind;
+      if(kind==='sea')room.preload();else prepareBrush().catch(()=>{});
     }else if(hover===kind)hover=null;
     light();
   }
   for(const el of [pen,slit]){
-    const kind=el.dataset.moment;
-    el.addEventListener('click',e=>room.show(kind,el,e.detail===0));
+    if(el===slit)el.addEventListener('click',e=>room.show(el,e.detail===0));
     el.addEventListener('pointerenter',e=>updateHover(e,true));
     el.addEventListener('pointerleave',e=>updateHover(e,false));
     el.addEventListener('focus',e=>{if(el.matches(':focus-visible'))updateHover(e,true)});
     el.addEventListener('blur',e=>updateHover(e,false));
   }
-  room.wire(pen);
   function visibility(){
     const hide=blocked||(!flat&&!active);
     if(hide===pins.hidden)return;
     pins.hidden=hide;
     if(hide){
+      if(drawing.busy)drawing.cancel();
       brushQueued=false;
-      hover=cue=null;ripple.stop();if(feather.active)feather.stop();light();
+      hover=cue=null;if(feather.active)feather.stop();light();reset();
     }
   }
   function sync(){
@@ -135,14 +199,15 @@ export function mountMoments({land,experience,lang,still,app}){
   function mode(){
     const small=root.classList.contains('flat');
     if(flat===small&&pins.parentElement)return;
+    if(drawing.busy)drawing.cancel();
     flat=small;active=false;
     if(feather.active)feather.stop();
-    (flat?stage:land).append(pins);
+    drawing.mount(flat);(flat?stage:land).append(pins);
     pins.classList.toggle('plain',flat);
-    drawSlit(mini,sideways());
+    reset();
     visibility();
   }
-  const turn=()=>{drawSlit(mini,sideways());if(feather.active)feather.stop()};
+  const turn=()=>{reset();if(feather.active)feather.stop()};
   narrow.addEventListener('change',turn);motion.addEventListener('change',turn);
   const observer=new MutationObserver(mode);
   observer.observe(root,{attributes:true,attributeFilter:['class']});
@@ -161,6 +226,7 @@ export function mountMoments({land,experience,lang,still,app}){
     if(flat||pins.hidden)return;
     const [nx,ny,nw,nh]=lay.swatch;
     const short=!lay.brush;
+    drawing.short(short);
     const raw=liveBrush||(short?[lay.win[0]-106,ny+.66*nh,0]:[lay.brush[0]+76,lay.brush[1]+10,0]);
     const [x,y]=project(app,3,raw[0],raw[1]);
     const tilt=22*Math.PI/180+raw[2];
@@ -179,10 +245,12 @@ export function mountMoments({land,experience,lang,still,app}){
     const cutLength=clamp(.291*app.view.H,186,307);
     // English lines sometimes push the brush label closer to the map.
     // Measure at rest so the cut stays put as the nib makes its stroke.
-    const gutter=lay.win[0]-4;
-    const clearance=lay.brush?lay.brush[0]+76+80+cutLength*.16:0;
-    const cutX=Math.max(gutter,Math.min(app.view.W*.5,clearance));
-    const sea=project(app,2,cutX,app.view.H*.481);
+    const gutter=lay.win[0]+(app.view.W>app.view.H*2?8:-4);
+    const sea=project(app,2,gutter,app.view.H*.481);
+    if(lay.brush){
+      const [tagEnd]=project(app,3,lay.brush[0]+156,lay.brush[1]-24);
+      sea[0]=Math.max(sea[0],Math.min(sea[0]+55,tagEnd+cutLength*.165+5));
+    }
     const cut=[...sea,cutLength].map(v=>v.toFixed(1)).join(',');
     if(lastCut!==cut){
       lastCut=cut;slit.style.height=cutLength+'px';
@@ -195,10 +263,12 @@ export function mountMoments({land,experience,lang,still,app}){
       if(!room.open())feather.start('sea');
     }
   }
-  return {place,refresh,sync,get coversBoard(){return room.open()},
+  return {place,refresh,sync,ink:drawing.ink,get coversBoard(){return room.open()},
     destroy(){
       narrow.removeEventListener('change',turn);motion.removeEventListener('change',turn);land.classList.remove('paper-moments');
       inFrame.disconnect();observer.disconnect();land.removeEventListener('click',onPortfolio);
-      room.destroy();feather.destroy();ripple.destroy();pins.remove();
+      clearInterval(tide);ridges.removeEventListener('load',repaint);
+      land.removeEventListener('pointermove',approach);land.removeEventListener('pointerleave',away);
+      drawing.destroy();room.destroy();feather.destroy();ripple.destroy();pins.remove();
     }};
 }

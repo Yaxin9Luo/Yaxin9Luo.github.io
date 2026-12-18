@@ -85,9 +85,9 @@ export function sea({surface,hint,still,origin,requestClose}){
     if(w===surface.clientWidth&&h===surface.clientHeight)return;
     w=surface.clientWidth;h=surface.clientHeight;
     if(!w||!h)return;
-    grain=edgeGrain(Math.max(650,1.92*w));
     const start=origin();
-    from=[clamp(start[0],0,w),clamp(start[1],0,h),start[2],start[3],start[4]];
+    grain=edgeGrain(Math.max(650,1.92*w),start[3]);
+    from=[clamp(start[0],0,w),clamp(start[1],0,h),...start.slice(2)];
     const k=clamp(Math.min(devicePixelRatio,Math.sqrt(2_600_000/(w*h))),.72,2);
     for(const [i,ctx] of paints.entries()){
       const ratio=compact?Math.min(k,i?.91:1):i?Math.min(1,k):k;

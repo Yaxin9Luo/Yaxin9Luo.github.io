@@ -46,8 +46,24 @@ export function extendFlight(source,{shared=false}={}){
     '      base=over(pressDabC(p,at,(8.2+2.4*hash11(float(i)+2.))*(1.+.21*nearWell),pc,float(i)*3.1+1.4,.43*nearWell),base);');
   before('ground = mix(ground, mix(vec3(.29, .31, .40)', 'guide*=1.-uSun.z;');
   before('float shadowOf(sampler2D s,',read('light.glsl'));
-  before('float written(float when)',read('tools.glsl'));
-  replace('c = tex;\n  }\n  // a sheet', 'c = uSun.w>0. ? annotations(p,tex) : tex;\n  }\n  // a sheet');
+  before('float written(float when)',read('inscription.glsl')+'\n'+read('tools.glsl'));
+  // Dry pigment goes below the real letters and map labels. Wet pigment is
+  // immediately beneath the two moving instruments on the annotation sheet.
+  after('vec4 base = vec4(ground, 1.);',`
+    if(uImprint.x>0.||uImprint.w<1.&&uImprint.y>0.){
+      vec4 oil=dryInk(geo)*onSheet;
+      if(oil.a>.001){
+        float ink=smoothstep(.014,.12,textureLod(uS0,p/uView,1.).a);
+        float nearText=max(ink,.72*quiet);
+        base=over(oil*mix(.91,.15,nearText),base);
+      }
+    }`);
+  before('if (uCard.z > 1.) paint *=',`
+    if(uImprint.x>0.||uImprint.w<1.&&uImprint.y>0.){
+      float inMap=1.-smoothstep(-1.,1.,sdRound(p,uWin,12.));
+      paint=over(dryInk(geo)*(.49*inMap),paint);
+    }`);
+  replace('c = tex;\n  }\n  // a sheet', 'c = uSun.w>0. ? annotations(p,tex) : tex;\n    if(uImprint.w>0.&&uImprint.y>0.)c=over(c,freshInk(stagePx())*uImprint.w);\n  }\n  // a sheet');
   replace('paint.rgb *= 1. + nearPtr * (.16 + .5 * smoothstep(.62, 1., max(paint.r, max(paint.g, paint.b))));',
     'paint.rgb *= 1. + nearPtr * mix(.16 + .5 * smoothstep(.62, 1., max(paint.r, max(paint.g, paint.b))),.092,uSun.w);');
   replace('vec2 nuv = (p - uName.xy) / uName.zw;', 'vec2 nuv = (p - uTextMask.xy) / uTextMask.zw;');

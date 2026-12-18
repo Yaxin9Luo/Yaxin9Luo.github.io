@@ -25,7 +25,11 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory dist
 
 The homepage check also writes a local, self-contained preview to `local/board-moments.html`. Open it in Chrome for the layered canvas. To run the same interactions against an existing Vite build, run `node world/scripts/check-board-moments.mjs --built`. Both checks stay on the homepage and leave the optional worlds unloaded.
 
-Panel brush marks are pre-rendered at 2× and loaded as lossless WebP. After editing their recipes, regenerate them from the repository root with `node world/scripts/bake-board-sheets.mjs`. The signature and interactive brush strokes are still drawn at runtime.
+Panel brush marks are pre-rendered at 2× and loaded as lossless WebP. After editing their recipes, regenerate them from the repository root with `node world/scripts/bake-board-sheets.mjs`. The signature and visitors’ brush strokes are drawn at runtime.
+
+Drag the blue brush across the homepage, or pick it up and draw anywhere on the page. Releasing it paints a flower at that spot. The arrow keys move the brush, Enter finishes the stroke and Escape cancels it or clears the finished marks. Marks live only on the current page.
+
+Run `node world/scripts/bake-board-seam.mjs` after changing the paint recipe for the two edges of the sea opening. The water, moving reflection and separation of the edges respond to the pointer at runtime.
 
 ## Where things live
 
@@ -33,7 +37,7 @@ Panel brush marks are pre-rendered at 2× and loaded as lossless WebP. After edi
 | --- | --- |
 | `world/src/content.js` | Bilingual facts: profile, publications, experience, links. Shared by every page. |
 | `world/src/landing/` | The Editable Canvas landing, its research map, the top bar capsules and the panel skin. |
-| `world/src/board-moments/` | The feather, torn paper, sea and interactive brush. The Vite plugin connects the lighting, paint and swallow studies to the existing board. |
+| `world/src/board-moments/` | The feather, painted seam, sea and interactive brush. The Vite plugin connects the lighting, paint and swallow studies to the existing board. |
 | `world/src/blog/` | The blog: Markdown posts (`posts/<slug>.<en\|zh>.md`, front matter in `posts.js`, vocabulary in `taxonomy.js`), build-time rendering (`markdown.js`, `render.js`, `build/`) run by `world/blog-pages-plugin.js`, and the small client script `blog.js`. Drafts render only on the dev server. |
 | `scripts/fonts/` | Font sources for the blog (`sources.mjs` downloads Noto Sans/Serif SC for the per-page Chinese subsets into `world/.cache/`) and the committed Source Serif 4 body faces (`build-latin.mjs`). |
 | `files/`, `images/`, `Yaxin.JPG` | Public academic files (CV PDFs, editable resumes, paper figures, portrait), served at the same URLs. |

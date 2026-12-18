@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {renderLanding, renderExplore, MUSEUM_URL, landingCopy, mapNodes, mapSVG, COMPACT_MAP, cardHTML, splitClaim, site, BOARD_MIN} from '../src/landing/landing.js';
 import {openFrames} from '../src/board-moments/draw.js';
+import {bank,parting} from '../src/board-moments/seam.js';
+import {flowerPlan} from '../src/board-moments/stroke.js';
 import {sampleRidge} from '../src/board/ridge.js';
 import {parseContentRoute} from '../src/exhibition-state.js';
 import {PHASES as phases} from '../src/blog/taxonomy.js';
@@ -14,6 +16,42 @@ import {selectedPublications} from '../src/content.js';
 import {WORKS} from '../src/blog/taxonomy.js';
 
 const ACTIONS = new Set(['section', 'paper', 'project', 'games', 'mascot-toggle', 'start', 'travel', 'language', 'theme', 'home']);
+
+test('the moving edges of the two oil strokes remain joined at their tips', () => {
+  for (const end of [0, 1]) {
+    assert.ok(Math.abs(bank(end, -1) - bank(end, 1)) < 1e-8);
+    assert.ok(parting(end, 1, .25) < 1e-8);
+  }
+  for (let i = 1; i < 100; i++) {
+    const t = i / 100;
+    assert.ok(bank(t, 1) > bank(t, -1));
+    assert.equal(parting(t, 0, t), 0);
+    assert.ok(parting(t, 1, t) > parting(t, .5, t));
+  }
+  assert.ok(parting(.28, 1, .28) > 2 * parting(.28, 1, .72));
+});
+
+test('the homepage brush plants a flower at release and carries the gesture into its petals', () => {
+  const stroke = [[55, 180, 0], [305, 107, 190], [470, 380, 530]];
+  const plan = points => flowerPlan(points, 1440, 900);
+  const arc = plan(stroke);
+  assert.deepEqual(arc, plan(stroke));
+  const line = plan([stroke[0], stroke[2]]);
+  const loop = plan([...stroke, [55, 180, 740]]);
+  const tap = plan([[6, 14, 0]]);
+  for (const [shape, p] of [[arc, stroke[2]], [loop, stroke[0]], [tap, [6, 14]]]) {
+    assert.deepEqual([shape.x, shape.y], p.slice(0, 2));
+    assert.ok(shape.dabs.length >= 7 && shape.dabs.length <= 11);
+    for (const dab of [...shape.dabs, ...shape.sprigs]) {
+      assert.ok([dab.x, dab.y, dab.a, dab.len, dab.radius, dab.begin, dab.duration].every(Number.isFinite));
+    }
+  }
+  assert.ok(arc.style.bend > line.style.bend && loop.style.bend > line.style.bend);
+  assert.ok(tap.radius < arc.radius && !tap.sprigs.length);
+  assert.ok(line.sprigs.length >= 2, 'sparse pointer events still produce leaves along the line');
+  const quick = plan(stroke.map(([x, y, t]) => [x, y, t / 7]));
+  assert.ok(quick.style.tempo < arc.style.tempo && quick.style.spread < arc.style.spread);
+});
 
 test('art animations keep their cadence on fractional refresh intervals and pause offscreen', () => {
   for (const hz of [30, 60, 75, 90, 120, 144]) for (const target of [30, 60]) {

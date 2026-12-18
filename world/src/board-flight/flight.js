@@ -7,6 +7,7 @@ import {tide} from './tide.js';
 import {murmuration} from './flock.js';
 import {wetPaint} from './wet.js';
 import {gestures} from './gestures.js';
+import {inscription} from './inscription.js';
 import {sunshine} from './sun.js';
 
 function uploadKnife(g,plate){
@@ -26,14 +27,14 @@ export function makeFlight(plate){
     if(job.key&&lang===job.lang&&performance.now()-lay.changedAt<=220)return false;
     return !enabled||signatures.ready(lang,lay,Math.max(1.5,Math.min(2,app.view.k)));
   }
-  let glimpse,tips,wash,flock,sky,knife,light,context,live=false,print,oil,hover=0;
+  let marksOnPaper,glimpse,tips,wash,flock,sky,knife,light,context,live=false,print,oil,hover=0;
   // The board calls enter only for the first departure from its opening
   // stack. Later Space toggles and returning from a paper never arm it.
   let arriving=false,openingFlight=false;
   const liftAt=.22;
   function enter(){arriving=enabled}
   const syncMap=followMap();
-  function hit(app,pose,site,reading){if(live)syncMap(app,pose,site,reading)}
+  function hit(app,pose,site,reading){if(live)syncMap(app,pose,site,reading||!!app.moments?.ink.brush)}
   const input=enabled&&gestures(()=>live&&!context?.app.moments?.coversBoard?context:null,launch);
   if(enabled)addEventListener('click',e=>{
     if(!live||!context||!context.app.live||context.reading||context.pose.e>.01)return;
@@ -51,6 +52,7 @@ export function makeFlight(plate){
   }
   function init(app,vs,palette){
     context=null;live=false;
+    marksOnPaper=inscription(app.g);
     if(!enabled)return;
     glimpse=firstTouch(app.g);
     tips=instruments();
@@ -75,12 +77,13 @@ export function makeFlight(plate){
     if(flock?.active){job.start=app.time-4;job.wroteLang=print.lang}
   }
   function step(app,pose,lay,job,paint,active,reading,project,toSheet,noise){
+    const mark=marksOnPaper.update(app.moments?.ink);
     live=enabled&&active;
     if(!live){
       app.moments?.place({app,pose,lay,reading,project});
       arriving=openingFlight=false;
       if(context){input.cancel();oil.clear();flock.clear();wash.clear();context=null}
-      return '';
+      return mark;
     }
     clock.step(app);
     context={app,clock,pose,lay,job,paint,reading,project,toSheet,print,knife,oil,noise};
@@ -92,7 +95,7 @@ export function makeFlight(plate){
       arriving=false;
       if(!wash.active&&!paint.down){launch();openingFlight=flock.active}
     }
-    context.busy=arriving||flock.active||wash.active;
+    context.busy=arriving||flock.active||wash.active||!!app.moments?.ink.brush;
     hover=input.step();
     const wingKey=flock.step(context);
     light=sky.step(app,clock,reading,flock.gust);
@@ -100,9 +103,10 @@ export function makeFlight(plate){
     const arrival=openingFlight?(flock.active?'flying':'settled'):null;
     app.moments?.place(context,tips.brush,arrival,input.dragging||paint.down);
     if(!flock.active)openingFlight=false;
-    return [light.key,nib,wingKey,glimpse.step(context,hover),wash.step(context),oil.step(),hover.toFixed(2)].join('|');
+    return [mark,light.key,nib,wingKey,glimpse.step(context,hover),wash.step(context),oil.step(),hover.toFixed(2)].join('|');
   }
   function sheet(i,u){
+    marksOnPaper.sheet(i,u);
     if(i===1)u.uTextMask=u.uName;
     u.uSun=live?light.sun:[0,0,0,0];
     u.uFlight=[-1,hover,0,0];
