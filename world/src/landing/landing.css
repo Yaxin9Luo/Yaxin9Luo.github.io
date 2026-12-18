@@ -79,8 +79,7 @@ html body{background:var(--ec-bg);color:var(--ec-ink)}
 .topbar .language-button i{font-style:normal;margin:0 2px}
 .topbar .language-button span{padding:2px 2px}.topbar .language-button .lang-zh{font-family:ui-monospace,"PingFang SC","Microsoft YaHei",sans-serif}.topbar .language-button .active{color:var(--ec-ink)}
 .topbar .language-button:hover{background:var(--ec-bg-2)}
-/* explore: the three places (3D academy, its world map, Yuanmingyuan) as one dashed capsule in the
-   3D Academy style, split into segments so the trio reads as a set and stays compact */
+/* The portfolio and games share a compact control in the alternate top bar. */
 .topbar .ec-explore{display:flex;align-items:stretch;height:34px;margin-left:6px;border:1px dashed var(--ec-accent);border-radius:18px;background:color-mix(in srgb,var(--ec-accent-soft) 50%,transparent);overflow:hidden;flex:none}
 .topbar .ec-cap{position:relative;display:inline-flex;align-items:center;gap:7px;padding:0 12px 0 11px;color:var(--ec-accent);font:500 14px var(--ec-sans);white-space:nowrap;transition:background .15s}
 .topbar .ec-cap:first-child{padding-left:12px}.topbar .ec-cap:last-child{padding-right:14px}

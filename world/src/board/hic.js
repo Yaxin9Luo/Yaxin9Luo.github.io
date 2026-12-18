@@ -174,6 +174,9 @@ HIC.start = function (options) {
       for (const layer of layers) {
         layer.el.removeAttribute('drawable');
         layer.el.style.transform = '';
+        // Invalidate the hit-test cache too, even if the same layer is
+        // under the pointer when the canvas takes over again.
+        layer.events = '';
         layer.el.style.pointerEvents = '';
         stage.appendChild(layer.el);
       }

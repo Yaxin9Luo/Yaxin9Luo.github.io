@@ -308,11 +308,13 @@ function measureOnce(tighter) {
   else lay.dots = [-1e4, 0, 18];
   { const b = textSite.box('.brand'); lay.crest = b ? [b[0], b[1] + (b[3] - 36) / 2, 36, 36] : [-1e4, 0, 1, 1]; }      // an SVG has no layout box of its own: it leads the brand link
   lay.barEls = [...all('.nav a'), q('.theme-button')].filter(Boolean);
-  lay.swellEls = [...all('.explore a').slice(0, 3), q('.lang')];
+  const entries = all('.explore > *').slice(0, 3);
+  // uSwell.w is always the language control, including in the three-entry reference study.
+  lay.swellEls = [entries[0], entries[1], entries[2], q('.lang')];
   const langOn = q('.lang [aria-pressed=true]'), langOff = q('.lang [aria-pressed=false]');
   for (const [el, key] of [[langOn, 'langA'], [langOff, 'langB']]) { const b = el && textSite.box(el); if (b) lay[key] = [b[0] + b[2] / 2, b[1] + b[3] / 2, 14]; }
   lay.wells.fill(-1e4);
-  all('.explore a').slice(0, 3).forEach((a, i) => { const b = textSite.box(a); lay.wells.set([b[0] + 8 + 9, b[1] + b[3] / 2, 9.5], i * 3); });
+  entries.forEach((a, i) => { const b = textSite.box(a); lay.wells.set([b[0] + 8 + 9, b[1] + b[3] / 2, 9.5], i * 3); });
   const mk = mapSite.map ? mapSite.map.mk : 1, colW = (lay.mapbox[2] - 24) / 3;
   lay.foot = lay.mapbox[1] + lay.mapbox[3] - 30 * mk;      // mapSVG's baseline
   for (let i = 0; i < 3; i++) lay.phases.set([lay.mapbox[0] + i * (colW + 12) + 4, lay.mapbox[1] + 6, colW - 8, 124 * mk], i * 4);
@@ -571,7 +573,9 @@ void main() {
 }`;
 const PANEL_FS = `
 in vec2 vL;
-uniform sampler2D uTex;
+uniform sampler2D uTex, uPoster;
+uniform vec4 uPosterBox;
+uniform vec2 uScrollClip;
 uniform vec2 uSize;
 uniform float uA, uLift;
 float rbox(vec2 p, vec2 hs, float r) { vec2 d = abs(p) - hs + r; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r; }
@@ -590,6 +594,10 @@ void main() {
   float tight = 1. - smoothstep(-2., 6., rbox(p - vec2(1.5, 3.), uSize * .5, 3.));
   float sh = min(.62, soft * .34 + tight * .2);
   vec4 tex = texture(uTex, vL / uSize);
+  if (uPosterBox.z > 0. && vL.y >= uScrollClip.x && vL.y < uScrollClip.y) {
+    vec2 uv = (vL - uPosterBox.xy) / uPosterBox.zw;
+    if (all(greaterThanEqual(uv, vec2(0.))) && all(lessThanEqual(uv, vec2(1.)))) tex = texture(uPoster, uv);
+  }
   vec3 col = tex.rgb + mix(vec3(.996, .996, 1.), vec3(.082, .092, .20), uDark) * (1. - tex.a);
   col *= 1. + (vnoise(vL * 1.9) - .5) * .010 + (fbm(vL * .018) - .5) * .012;
   col *= 1. - .035 * smoothstep(uSize.y * .55, uSize.y, vL.y) * smoothstep(0., uSize.x, vL.x);   // falls away from the lamp
@@ -1162,12 +1170,12 @@ void main() {
       vec4 b = uBtns[i];
       if (wet > .5 && i > 0) paint = over(swatch(p, vec4(b.x + 6., b.y + b.w * .30, b.z - 16., b.w * .30), vec3(.16, .26, .80), vec3(.30, .44, .92), vec3(.5, .62, .96), 0., .8, .9, float(i) * 9.) * .4, paint);
     }
-    // top bar: a stroke under the hovered label, dabs for the language, wells of paint for the three places
+    // top bar: a stroke under the hovered label, dabs for the language, wells of paint for the visible entries
 
     paint = over(dab(p, uLangA.xy, uLangA.z * (1. + .16 * uSwell.w), ULTRA * (1.15 + .2 * uSwell.w), 3., 0.), over(dab(p, uLangB.xy, uLangB.z - 1., mix(vec3(.80, .83, .96), vec3(.16, .19, .44), uDark), 6., 0.), paint));
     for (int i = 0; i < 3; i++) {
       vec3 wc = i == 0 ? vec3(.13, .22, .80) : i == 1 ? ORANGE : vec3(.04, .46, .34);
-      paint = over(pressDabC(p, uWells[i].xy, uWells[i].z * (.86 + .26 * uSwell[i]), wc * (1. + .22 * uSwell[i]), float(i) * 4.3 + 2.6, uSwell[i]), paint);
+      if (uWells[i].z > 0.) paint = over(pressDabC(p, uWells[i].xy, uWells[i].z * (.86 + .26 * uSwell[i]), wc * (1. + .22 * uSwell[i]), float(i) * 4.3 + 2.6, uSwell[i]), paint);
       vec3 dc = i == 0 ? ORANGE : i == 1 ? vec3(.13, .22, .80) : vec3(.04, .46, .34);
       paint = over(dab(p, uDots.xy + vec2(uDots.z * float(i), 0.), 6.2, dc, float(i) * 2.9 + 7., 0.), paint);
     }
@@ -1312,7 +1320,7 @@ if (intro) { latched = true; pose.e = 1; pose.target = 1; button.setAttribute('a
 if (hint) hint.addEventListener('click', () => { enter(); hint.blur(); });
 button.addEventListener('click', () => { if (enter()) { button.blur(); return; } latched = !latched; setOpen(latched); showHint(''); button.blur(); });
 // the tour, a panel or the 3D world: first the page is entered
-document.addEventListener('click', event => { if (intro && event.target.closest && event.target.closest('.mascot-guide, [data-action="mascot-toggle"], [data-action="start"]')) enter(); }, true);
+document.addEventListener('click', event => { if (intro && event.target.closest && event.target.closest('.mascot-guide, [data-action="mascot-toggle"], [data-action="start"], [data-portfolio]')) enter(); }, true);
 addEventListener('keydown', event => {
   if (event.code !== 'Space' || event.metaKey || event.ctrlKey || event.altKey) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable) return;
@@ -1924,7 +1932,7 @@ const scene = {
     const key = [view.pw, view.ph, app.dark, pose.e, pose.px, pose.py, ptr.sx, ptr.sy, ptr.in, ptr.down,
       layers.map(layer => layer.ver), write, eased, hover, btnHover, navHover, Array.from(swell, v => v.toFixed(3)), drawn.stamps, drawn.covers, paint.scrape,
       sheets.map(sheet => [sheet.t.toFixed(4), sheet.c, sheet.angle.toFixed(5), sheet.open]), ghost.t.toFixed(4), ghost.tex ? 1 : 0, lay.ver, lay.key, lay.card, paintJob.key, stroke.layVer,
-      current && current.id, bakedVer, bakedHide.toFixed(3)].join('|');
+      current && current.id, app.moments?.poster?.revision, bakedVer, bakedHide.toFixed(3)].join('|');
     let clip = null;
     if (!force && key === drawn.key) {
       if (STILL || !stroke.rt || !lay.loop || orbit === drawn.orbit) return;
@@ -1973,7 +1981,7 @@ const scene = {
       if (ghost.t > .003 && ghost.tex) {      // the page just left: it goes under the one coming up
         const a = HIC.clamp(ghost.t, 0, 1);
         g.draw(panelProgram, null, { vao: quadPanel.vao, mode: gl.TRIANGLE_STRIP, count: 4 }, {
-          uTex: ghost.tex, uRot: rot, uPose: [zOf(sheets[0].index), pose.scale, pose.tx, pose.ty], uEye: EYE, uSize: [ghost.cw, ghost.ch], uC: ghost.c, uAngle: ghost.angle,
+          uTex: ghost.tex, uPosterBox: [0, 0, 0, 0], uPoster: ghost.tex, uRot: rot, uPose: [zOf(sheets[0].index), pose.scale, pose.tx, pose.ty], uEye: EYE, uSize: [ghost.cw, ghost.ch], uC: ghost.c, uAngle: ghost.angle,
           uA: HIC.smooth(0, .5, a), uLift: 1 + 1.8 * (1 - a) + 1.2 * e,
         }, { blend: true });
       }
@@ -1981,7 +1989,8 @@ const scene = {
         const a = HIC.clamp(sheet.t, 0, 1), L = layers[sheet.index];
         if (a <= .003 || !L.tex || !L.cw) continue;
         g.draw(panelProgram, null, { vao: quadPanel.vao, mode: gl.TRIANGLE_STRIP, count: 4 }, {
-          uTex: L, uRot: rot, uPose: [zOf(sheet.index), pose.scale, pose.tx, pose.ty], uEye: EYE, uSize: [L.cw, L.ch], uC: sheet.c, uAngle: sheet.angle,
+          uTex: L, ...(app.moments?.poster?.uniforms(app,L) || {uPosterBox: [0, 0, 0, 0], uPoster: L}),
+          uRot: rot, uPose: [zOf(sheet.index), pose.scale, pose.tx, pose.ty], uEye: EYE, uSize: [L.cw, L.ch], uC: sheet.c, uAngle: sheet.angle,
           uA: HIC.smooth(0, .5, a), uLift: 1 + 1.8 * (1 - a) + 1.2 * e,
         }, { blend: true });
       }

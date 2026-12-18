@@ -111,11 +111,27 @@ function projectView(lang) {
   <div class="journal-next"><div><p>${escape(copy(lang, 'The complete publication collection.', '完整的论文作品集。'))}</p></div>${sectionButton('publications',copy(lang,'All publications','全部论文'))}</div>`;
 }
 
-/** The Games sheet: one card per game. A game without a url is shown as in progress and offers no link. */
+// One link per playable work, shared by the picture and the Play label.
+function gamePrint(item, lang) {
+  const id = escape(item.id), title = escape(local(item.title, lang));
+  const tag = item.url ? 'a' : 'div';
+  const link = item.url ? ` href="${escape(item.url + (item.url.includes('?') ? '&' : '?') + 'lang=' + lang)}" aria-labelledby="play-${id} title-${id}"` : '';
+  return `<article><${tag} class="game-print"${link}>
+    <span class="cover-art" data-cover="${id}" aria-hidden="true"><canvas></canvas></span>
+    <div class="game-info">
+      <p class="journal-eyebrow">${escape(local(item.kind, lang))}</p>
+      <h3 id="title-${id}">${title}</h3>
+      <p class="game-copy">${escape(local(item.blurb, lang))}</p>
+      ${item.url ? `<span class="journal-button journal-button-primary" id="play-${id}">${copy(lang,'Play','开始游戏')}${icon('arrow')}</span>` : `<span class="game-status">${copy(lang,'In progress','制作中')}</span>`}
+    </div>
+  </${tag}></article>`;
+}
 export function renderGames(lang = 'en') {
   const language = lang === 'zh' ? 'zh' : 'en';
-  return `<div class="journal-page journal-page-games" lang="${language === 'zh' ? 'zh-CN' : 'en'}">${head(copy(language, 'GAME DEVELOPMENT', '游戏开发'), copy(language, 'Games', '游戏作品集'), copy(language, 'Small games I design and build. Each one opens here when it is ready to play.', '我自己设计和开发的小游戏。做好一个，就在这里开放一个。'), language)}
-  <div class="folio-grid">${games.map(item => `<article class="folio-project"><div class="folio-type-cover" aria-hidden="true"><span>${escape(local(item.title, language))}</span></div><div class="folio-body"><div class="folio-meta"><span class="journal-eyebrow">${escape(local(item.kind, language))}</span><span class="game-status">${escape(item.url ? copy(language, 'Playable', '可以玩') : copy(language, 'In progress', '制作中'))}</span></div><h3>${escape(local(item.title, language))}</h3><p>${escape(local(item.blurb, language))}</p>${item.url ? `<div class="folio-open-actions"><a class="journal-button journal-button-primary" href="${escape(item.url + (item.url.includes('?') ? '&' : '?') + 'lang=' + language)}">${escape(copy(language, 'Play', '开始游戏'))}${icon('arrow')}</a></div>` : ''}</div></article>`).join('')}</div></div>`;
+  return `<div class="journal-page journal-page-games" lang="${language === 'zh' ? 'zh-CN' : 'en'}">
+    ${head(copy(language, 'GAME DEVELOPMENT', '游戏开发'), copy(language, 'Games', '游戏作品集'), copy(language, 'Small games I design and build. Each one opens here when it is ready to play.', '我自己设计和开发的小游戏。做好一个，就在这里开放一个。'), language)}
+    ${games.map(item => gamePrint(item, language)).join('')}
+  </div>`;
 }
 
 function researchQuestions(item, lang) {

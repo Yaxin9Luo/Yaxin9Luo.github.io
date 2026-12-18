@@ -4,6 +4,7 @@ import './mascot-guide.css';
 import './landing/landing.css';
 import './board/board.css';
 import './landing/panels.css';
+import './board-moments/covers.css';
 import {Interface} from './ui.js';
 import {createLoadingCoordinator} from './loading-coordinator.js';
 import {resourceLoader,redactResourceURL} from './resource-loader.js';

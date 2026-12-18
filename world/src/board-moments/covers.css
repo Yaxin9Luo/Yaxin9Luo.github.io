@@ -1,0 +1,93 @@
+/* The paper margin separates the three prints. Keep their full composition:
+   5:2 all the way to the right edge, with darker ink running under live type. */
+.board dialog.folio-menu{
+  container-type:inline-size;
+  inset:auto;box-sizing:border-box;width:min(576px,calc(100vw - 20px),max(390px,99dvh - 75px));
+  max-width:none;max-height:calc(100dvh - 20px);padding:6px;overflow:auto;
+  border-radius:9px;background:var(--paper);
+  box-shadow:0 24px 64px -15px #131b456b,0 3px 14px #1b26451c;
+}
+.board .folio-menu::backdrop{background:rgba(10,17,44,.14)}
+.board .folio-menu > :is(button,a){
+  --ink-edge:#101033;--foil:#ffcf92;
+  display:flex;position:relative;isolation:isolate;align-items:center;
+  width:100%;aspect-ratio:3.13;min-height:116px;box-sizing:border-box;
+  overflow:hidden;padding:0;border:0;border-radius:4px;color:#fffdf4;
+  background:var(--ink-edge);text-align:left;text-decoration:none;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.board .folio-menu > [data-ocean]{--ink-edge:#001630;--foil:#8ff3fa;margin:5px 0}
+.board .folio-menu > [data-museum-entry]{--ink-edge:#0b251d;--foil:#ffdb92}
+.cover-art{display:block;overflow:hidden;background-position:center;background-size:cover;pointer-events:none}
+.cover-art canvas{position:absolute;inset:0;display:block;height:100%;width:100%;max-width:none}
+.folio-menu .cover-art{position:absolute;right:0;top:0;height:100%;aspect-ratio:2.5;z-index:-2}
+.board .folio-menu > :is(button,a)::before{
+  content:'';position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(97deg,var(--ink-edge) 19%,color-mix(in srgb,var(--ink-edge),transparent 18%) 28%,transparent 55%);
+}
+.board .folio-menu .cover-caption{display:block;padding-left:5.25cqw;text-shadow:0 1px 4px #04091d55}
+.board .folio-menu small{
+  display:flex;align-items:center;gap:1.5cqw;white-space:nowrap;
+  color:var(--foil);font:500 clamp(9px,1.93cqw,11px)/1.2 var(--mono);text-transform:uppercase;letter-spacing:.08em;
+}
+.board .folio-menu small b{display:inline-flex;align-items:center;gap:1.5cqw;font-weight:500}
+.board .folio-menu small b::after{content:'';width:4.5cqw;height:1px;background:currentColor;opacity:.68}
+.board .folio-menu strong{
+  display:block;width:42cqw;margin:2.25cqw 0 3cqw;letter-spacing:-.026em;
+  font:600 clamp(20px,5.55cqw,32px)/1.03 var(--serif);text-wrap:balance;
+}
+.board .folio-menu:lang(zh) strong{letter-spacing:.06em;font-size:clamp(22px,5.9cqw,34px)}
+.board .folio-menu:lang(zh) small{font:500 clamp(11px,2.2cqw,13px)/1.2 var(--sans);letter-spacing:.12em}
+.board .folio-menu svg{display:block;color:var(--foil);width:clamp(26px,6.2cqw,35px);height:auto}
+.board .folio-menu > :focus-visible{outline:2px solid var(--foil);outline-offset:-5px}
+.board .folio-menu > :is(:hover,:focus-visible) svg{transform:translateX(10px);color:white}
+@container (width < 385px){
+  .board .folio-menu .cover-caption{padding-left:4cqw}
+  .board .folio-menu small{letter-spacing:.025em}
+  .board .folio-menu strong{width:46cqw;font-size:clamp(17px,5.6cqw,21px)}
+  .board .folio-menu > :is(button,a)::before{background:linear-gradient(92deg,var(--ink-edge),color-mix(in srgb,var(--ink-edge),transparent 20%) 32%,transparent 68%)}
+}
+@media(max-height:420px){
+  .board dialog.folio-menu{width:min(390px,calc(100vw - 20px),100dvh)}
+  .board .folio-menu > :is(button,a){height:clamp(88px,calc((100dvh - 43px)/3),116px);min-height:0;aspect-ratio:auto}
+  .board .folio-menu strong{margin:1.5cqw 0 2cqw}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still) .board .folio-menu[open]{animation:open-prints .24s cubic-bezier(.22,.7,.3,1)}
+  html:not(.still) .board .folio-menu svg{transition:transform .36s cubic-bezier(.19,1,.24,1),color .32s}
+}
+@keyframes open-prints{from{opacity:0;translate:0 -6px}}
+
+/* The Games sheet is a spread, with the illustration and its caption forming one link. */
+.experience .journal-page-games{container-type:inline-size}
+.experience .journal-page-games .journal-heading{padding-bottom:22px}
+.experience .journal-page-games article{margin-top:30px}
+.experience .journal-page-games .game-print{
+  display:grid;grid-template-columns:1.45fr 1fr;gap:4.1cqw;
+  align-items:center;color:var(--journal-ink);text-decoration:none;
+}
+/* The sheet shader composites this moving print. Only the original still
+   travels in the more expensive full-page DOM texture. */
+html.gl .game-print .cover-art canvas{display:none}
+.game-print [data-cover=muye]{background-image:url(./covers/muye.webp)}
+.game-print .cover-art{position:relative;contain:paint;aspect-ratio:3/2;width:100%;background-color:#a7331f;box-shadow:0 8px 18px -8px #431c0b52}
+.experience .game-info .journal-eyebrow{font-size:10.5px;line-height:1.5;text-wrap:balance}
+.experience .journal-page-games h3{font-size:clamp(34px,5cqw,48px);line-height:1.1;letter-spacing:-.03em}
+.experience .game-print .game-copy{margin:15px 0 22px;line-height:1.6;color:var(--journal-muted)}
+.experience .game-print .journal-button{gap:16px;min-width:108px;transition:none}
+.experience .game-print:is(:hover,:focus-visible) .journal-button{background:var(--ec-ink);color:var(--ec-card)}
+@container (width < 655px){
+  .experience .journal-page-games .game-print{grid-template-columns:1fr;gap:22px}
+  .experience .journal-page-games article{margin-top:20px}
+  .experience .journal-page-games .journal-intro{display:none}
+  .experience .game-info .journal-eyebrow{margin-bottom:7px}
+  .experience .journal-page-games .game-copy{margin:12px 0 17px}
+}
+
+@media(min-width:800px) and (max-height:730px){
+  .experience .journal-page-games{padding-block:14px}
+  .experience .journal-page-games .journal-heading{padding-bottom:12px}
+  .experience .journal-page-games .journal-heading :is(.journal-eyebrow,.journal-intro){display:none}
+  .experience .journal-page-games .journal-heading h2{font-size:30px;padding-block:6px 9px}
+  .experience .journal-page-games article{margin-top:16px}
+}

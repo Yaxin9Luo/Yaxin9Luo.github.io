@@ -44,7 +44,7 @@ const copy={
   tour:['Guided tour','景观导览'],tourEnd:['End tour','结束导览'],tourNext:['Next stop','下一站'],tourPrev:['Previous stop','上一站'],tourRead:['Read more','了解更多'],
   lantern:['Release a lantern','放飞孔明灯'],flightTrial:['Flight trial','穿环挑战'],ctrlCamera:['Change camera view','切换视角'],
 
-  portfolio:['Portfolio','个人资料'],academy:['3D Academy','3D 学院'],home:['Home','首页'],themeLight:['Switch to light theme','切换到浅色主题'],themeDark:['Switch to dark theme','切换到深色主题'],map:['World map','世界地图'],settings:['Settings','设置'],lang:['Language','语言'],sound:['Sound','声音'],
+  portfolio:['Portfolio','个人资料'],academy:['3D Academy','3D 学院'],art:['Art Portfolio','美术作品集'],home:['Home','首页'],themeLight:['Switch to light theme','切换到浅色主题'],themeDark:['Switch to dark theme','切换到深色主题'],map:['World map','世界地图'],settings:['Settings','设置'],lang:['Language','语言'],sound:['Sound','声音'],
   eyebrow:['PERSONAL WEBSITE','个人网站'],hero:['Yaxin Luo','Yaxin Luo'],
   intro:['I’m a PhD student at MBZUAI. I build production-grade models for agentic design and automated iteration systems for long-horizon harnesses, toward agents that can carry out complex expert work in digital worlds. Welcome to my little world of ideas.','我在 MBZUAI 攻读博士，研究生产级设计 Agent 与长程 Harness 自动迭代系统，目标是让智能体能够在数字世界中完成复杂专家工作。欢迎来到这个由想法构成的小小世界。'],
   primary:['View portfolio','查看个人资料'],explore:['Explore the academy','探索学院'],papers:['Publications','学术论文'],projects:['Projects','研究作品'],cv:['Download CV','下载简历'],

@@ -22,15 +22,15 @@ function page(t,{lang='en',search=''}={}){
       closest(s){return s==='[data-action]'&&attrs.has('data-action')?node:null;}};
     nodes.set(key,node);return node;
   }
-  // The museum entry is a top-bar capsule: a link holding a line icon and a translatable label.
+  // The museum is the third illustrated link inside the native art dialog.
   const root=element('root'),entry=element('entry'),label=element('label');let html='';
   Object.defineProperty(root,'innerHTML',{get:()=>html,set:value=>{
     html=String(value);
     const link=html.match(/<a\b([^>]*\bdata-museum-entry\b[^>]*)>([\s\S]*?)<\/a>/);
-    assert.ok(link,'rendered top bar contains the Yuanmingyuan link');
+    assert.ok(link,'rendered art index contains the Yuanmingyuan link');
     for(const m of link[1].matchAll(/([\w-]+)(?:="([^"]*)")?/g))entry.setAttribute(m[1],m[2]??'');
-    const span=link[2].match(/^<svg\b[\s\S]*<\/svg><span data-i18n="(\w+)">([^<]*)<\/span>$/);
-    assert.ok(span,'the link shows a line icon and a translatable label');
+    const span=link[2].match(/<strong data-i18n="(\w+)">([^<]*)<\/strong>/);
+    assert.ok(span,'the link has a translatable title');
     label.dataset.i18n=span[1];label.textContent=span[2];
   }});
   // The landing's interactive canvas layer is covered by landing.test.js and browser checks; keep it unmounted here.
@@ -67,7 +67,8 @@ test('cold welcome links to all three Western stations, R4 court and outer plant
   const {ui,entry,label,html}=page(t);
   assert.equal(label.textContent,'Yuanmingyuan');assert.equal(destination(entry).searchParams.get('lang'),'en');
   assert.equal(entry.getAttribute('target'),null);assert.equal(entry.hasAttribute('data-action'),false);
-  assert.match(html,/<header class="topbar">[\s\S]*<span class="ec-explore"[^>]*>[\s\S]*data-museum-entry[\s\S]*<\/header>/,'a capsule in the top bar, next to 3D Academy and World map');
+  assert.doesNotMatch(html.match(/<header class="topbar">[\s\S]*?<\/header>/)[0],/data-museum-entry/);
+  assert.match(html,/<dialog id="art-portfolio"[^>]*>[\s\S]*data-museum-entry[\s\S]*data-cover="garden"[\s\S]*<\/dialog>/);
   const footer=html.slice(html.indexOf('<footer class="intro-footer'),html.indexOf('</footer>'));
   assert.ok(footer.length>0&&!footer.includes('data-museum-entry'),'the status bar no longer carries the entry');
   assert.equal(ui.game,null);assert.equal(ui.ready,false);assert.equal(ui.pendingStart,undefined);

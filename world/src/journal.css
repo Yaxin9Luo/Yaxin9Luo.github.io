@@ -366,4 +366,3 @@ html[lang=zh-CN] .media-failed::after{content:'图像暂时无法载入，请使
 
 /* Games sheet: the status beside a game's kind */
 .game-status{margin-left:auto;font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
-.journal-page-games .folio-type-cover{letter-spacing:1px}

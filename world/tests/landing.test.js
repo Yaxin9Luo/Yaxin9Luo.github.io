@@ -111,26 +111,43 @@ test('landing copy is complete in both languages and the facts come from content
     assert.ok(html.includes(splitClaim(profile.positioning[lang])[0].replace(/&/g, '&amp;')));
     assert.ok(!/undefined|\[object Object\]/.test(html));
     for (const [, action] of html.matchAll(/data-action="([^"]+)"/g)) assert.ok(ACTIONS.has(action), action);
-    const body = html.replace(/<header class="top">[\s\S]*?<\/header>/, '');
-    assert.ok(body.length < html.length && !/world-concept|castle|academy/i.test(body), 'no castle art or academy copy on the landing: the academy is only a link in its top bar');
-    const footer = html.slice(html.indexOf('<footer'));
+    const body = html.replace(/<header class="top">[\s\S]*?<\/header>/, '').replace(/<dialog id="art-portfolio"[\s\S]*?<\/dialog>/, '');
+    assert.ok(body.length < html.length && !/world-concept|castle|academy/i.test(body), 'no castle art or academy copy on the landing: the academy belongs in the closed portfolio');
+    const footer = html.match(/<footer[\s\S]*?<\/footer>/)[0];
     assert.ok(footer.includes('class="now"') && !/data-action|<a |elsewhere|其他入口/.test(footer), 'the status bar keeps only the Now line');
   }
 });
 
-test('the top bar explore capsule offers the 3D academy, the games and Yuanmingyuan in both languages', () => {
-  const labels = {en: ['3D Academy', 'Games', 'Yuanmingyuan'], zh: ['3D 学院', '游戏作品集', '圆明园']};
+test('both top bars keep just the art portfolio and games', () => {
+  const labels = {en: ['Art Portfolio', 'Games'], zh: ['美术作品集', '游戏作品集']};
   for (const lang of ['en', 'zh']) {
     const html = renderExplore(lang);
-    const caps = [...html.matchAll(/<(button|a) class="ec-cap[^"]*"([^>]*)>(<svg[\s\S]*?<\/svg>)<span data-i18n="(\w+)">([^<]+)<\/span>/g)];
-    assert.deepEqual(caps.map(c => c[5]), labels[lang]);
-    assert.deepEqual(caps.map(c => c[4]), ['academy', 'games', 'garden'], 'labels follow the Interface copy keys on language changes');
-    assert.match(caps[0][2], /id="explore-button" data-action="start"/);
-    assert.match(caps[1][2], /data-action="games"/);
-    assert.equal(caps[2][1], 'a');
-    assert.ok(caps[2][2].includes(`data-museum-entry href="${MUSEUM_URL(lang)}"`) && MUSEUM_URL(lang).endsWith(`lang=${lang}`));
-    assert.ok(caps.every(c => /stroke="currentColor"/.test(c[3])), 'each capsule has its own line icon');
-    for (const [, action] of html.matchAll(/data-action="([^"]+)"/g)) assert.ok(ACTIONS.has(action), action);
+    const caps = [...html.matchAll(/<button class="ec-cap[^"]*"([^>]*)>(<svg[\s\S]*?<\/svg>)<span data-i18n="(\w+)">([^<]+)<\/span>/g)];
+    assert.deepEqual(caps.map(c => c[4]), labels[lang]);
+    assert.deepEqual(caps.map(c => c[3]), ['art', 'games']);
+    for (const bar of [html,site.top(lang)]) {
+      assert.match(bar, /data-portfolio aria-haspopup="dialog" aria-controls="art-portfolio"/);
+      assert.match(bar, /data-action="games"/);
+      assert.doesNotMatch(bar, /data-museum-entry|yuanmingyuan|圆明园|data-action="start"/i);
+      for (const label of labels[lang]) assert.ok(bar.includes('>'+label+'</span>'));
+    }
+    assert.ok(caps.every(c => /stroke="currentColor"/.test(c[2])));
+  }
+});
+
+test('the art index contains three illustrated works and keeps the original destinations', () => {
+  for (const lang of ['en','zh']) {
+    const html = renderLanding(lang);
+    const menu = html.match(/<dialog id="art-portfolio"[\s\S]*?<\/dialog>/)[0];
+    assert.deepEqual([...menu.matchAll(/data-cover="(\w+)"/g)].map(m=>m[1]), ['academy','ocean','garden']);
+    assert.equal((menu.match(/<canvas>/g)||[]).length, 3);
+    assert.doesNotMatch(menu, /<img|<video/);
+    assert.equal((html.match(/data-museum-entry/g)||[]).length, 1);
+    assert.match(menu, /data-action="start"[\s\S]*data-ocean[\s\S]*data-museum-entry/);
+    assert.ok(menu.includes('href="'+MUSEUM_URL(lang)+'"') && MUSEUM_URL(lang).endsWith('lang='+lang));
+    for(const title of lang==='zh'?['3D 学院','纸背有海','圆明园']:['3D Academy','A Sea Behind the Paper','Yuanmingyuan']){
+      assert.ok(menu.includes('>'+title+'</strong>'));
+    }
   }
 });
 
@@ -237,7 +254,7 @@ test('the board\'s top bar opens the site\'s own sections, places and switches',
     assert.equal((top.match(/data-action="language"/g) || []).length, 2);
     assert.ok(top.includes(`aria-pressed="${lang === 'zh'}" lang="zh-CN"`));
     assert.ok(top.includes('data-action="theme"') && top.includes('data-action="mascot-toggle"'));
-    assert.ok(top.includes('data-action="start"') && top.includes('data-action="games"') && top.includes(`data-museum-entry href="${MUSEUM_URL(lang)}"`));
+    assert.ok(top.includes('data-portfolio') && top.includes('href="#section/games"'));
   }
 });
 
@@ -374,6 +391,9 @@ test('the Games sheet lists each game and offers a play link only once a game ha
     const html = renderGames(lang);
     for (const game of games) assert.ok(html.includes(game.title[lang]) && html.includes(game.blurb[lang]));
     assert.equal((html.match(/journal-button-primary/g) || []).length, games.filter(game => game.url).length);
+    assert.match(html, /data-cover="muye" aria-hidden="true"><canvas>/);
+    assert.equal(html.split('/muye.html?lang='+lang).length,2);
+    assert.doesNotMatch(html, /folio-type-cover/);
     assert.ok(games.some(game => game.url) || html.includes(lang === 'zh' ? '制作中' : 'In progress'));
   }
 });

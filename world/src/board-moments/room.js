@@ -2,22 +2,19 @@
 // offset and keyboard focus all survive a visit. No second navigation stack.
 import {copy} from './copy.js';
 import {clamp} from './draw.js';
-import academy from './art/academy.webp';
-import ocean from './art/thumbnail.webp';
+import {mountCovers} from './covers.js';
 
 const position=e=>({x:e.clientX,y:e.clientY,t:e.timeStamp});
 
 export function createRoom({land,lang,still,origin,onOpen,onReady,onReturn}){
-  const room=document.createElement('dialog'),menu=document.createElement('dialog');
-  menu.className='folio-menu';room.className='folio-room';
-  menu.innerHTML=`
-    <button type="button" data-action="start"><img alt="" src="${academy}"><span><small></small><strong></strong></span><i aria-hidden="true">↗</i></button>
-    <button type="button" data-ocean><img alt="" src="${ocean}"><span><small></small><strong></strong></span><i aria-hidden="true">↗</i></button>`;
+  const room=document.createElement('dialog'),menu=land.querySelector('.folio-menu');
+  room.className='folio-room';
+  let covers;
   room.innerHTML=`<div class="folio-stage"></div>
     <header><button type="button" data-back><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M17 10H3m6.5 6.25L3 10l6.5-6.25"/></svg></button>
     <button type="button" data-retry><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.8 7M4 4v6h6"/></svg></button></header>
     <span class="folio-hint" role="status"></span>`;
-  land.append(room,menu);
+  land.append(room);
   const stage=room.querySelector('.folio-stage'),back=room.querySelector('[data-back]');
   const retry=room.querySelector('[data-retry]'),line=room.querySelector('.folio-hint');
   let visit=null,originButton,pointer,reference;
@@ -32,6 +29,8 @@ export function createRoom({land,lang,still,origin,onOpen,onReady,onReturn}){
   }
   function closeMenu(){
     if(!menu.open)return;
+    covers?.destroy();covers=null;
+    window.removeEventListener('resize',placeMenu);
     menu.close();reference?.setAttribute('aria-expanded','false');
   }
   function dismiss(animate=true){
@@ -79,19 +78,18 @@ export function createRoom({land,lang,still,origin,onOpen,onReady,onReturn}){
       console.warn('Interactive paper',error);hint('error');room.classList.add('ready');retry.hidden=false;
     });
   }
+  function placeMenu(){
+    const box=reference.parentElement.getBoundingClientRect();
+    menu.style.left=clamp(box.right-menu.offsetWidth,10,innerWidth-menu.offsetWidth-10)+'px';
+    menu.style.top=clamp(box.bottom+8,10,innerHeight-menu.offsetHeight-10)+'px';
+  }
   function list(button){
     if(open())return;
     onOpen();reference=button;
-    const text=copy[lang()];
-    menu.setAttribute('aria-label',text.menu);button.setAttribute('aria-expanded','true');
-    for(const [i,b] of [...menu.children].entries()){
-      b.querySelector('small').textContent='0'+(i+1)+'   /   '+(i?text.waterArt:text.cv);
-      b.querySelector('strong').textContent=i?text.sea:text.academy;
-    }
-    const box=button.getBoundingClientRect();
-    menu.showModal();
-    menu.style.left=clamp(box.left-28,10,innerWidth-menu.offsetWidth-10)+'px';
-    menu.style.top=clamp(box.bottom+7,8,innerHeight-menu.offsetHeight-8)+'px';
+    button.setAttribute('aria-expanded','true');
+    menu.showModal();menu.scrollTop=0;placeMenu();
+    window.addEventListener('resize',placeMenu);
+    covers=mountCovers(menu,still);
   }
   function begin(e){
     if(!e.isPrimary||e.button!==0||pointer!=null||visit?.closing)return;
@@ -121,8 +119,10 @@ export function createRoom({land,lang,still,origin,onOpen,onReady,onReturn}){
     for(const name of ['pointerdown','pointerup','pointermove','wheel'])dlg.addEventListener(name,e=>e.stopPropagation());
     dlg.addEventListener('click',e=>{if(e.target===dlg)dismiss()});
   }
-  menu.querySelector('[data-action]').addEventListener('click',closeMenu);
-  menu.querySelector('[data-ocean]').addEventListener('click',e=>show(reference,e.detail===0));
+  menu.addEventListener('click',e=>{
+    if(e.target.closest('[data-ocean]'))show(reference,e.detail===0);
+    else if(e.target.closest('[data-action="start"],[data-museum-entry]'))closeMenu();
+  });
   back.addEventListener('click',()=>dismiss());
   retry.addEventListener('click',()=>{
     if(visit){dismiss(false);show(originButton)}
@@ -130,6 +130,6 @@ export function createRoom({land,lang,still,origin,onOpen,onReady,onReturn}){
   return {
     open,show,list,dismiss,closeMenu,
     preload,
-    destroy(){dismiss(false);room.remove();menu.remove()}
+    destroy(){dismiss(false);room.remove()}
   };
 }

@@ -6,12 +6,14 @@ import {profile, links, publications, cvForLanguage} from '../content.js';
 import {ec, cursorArrow} from './icons.js';
 import {notesFor, notesHref} from '../blog/work-links.js';
 import {notesHTML} from '../board/notes.js';
+import {copy as artCopy} from '../board-moments/copy.js';
 
 export const MUSEUM_URL = lang => `/yuanmingyuan.html?composition=xianfaqiao&planting=western&court=garden-r4&yangquelong=refined-r1&lang=${lang}`;
 
 
 // Only the archived comparison builds use the original, direct Academy entry.
 const artwork = import.meta.env?.MODE !== 'reference';
+const artButton = artwork ? 'data-portfolio aria-haspopup="dialog" aria-controls="art-portfolio" aria-expanded="false"' : 'data-action="start"';
 export const landingCopy = {
   en: {
     nav: {about: 'About Me', research: 'Research', publications: 'Publications', projects: 'Projects', blog: 'Blog', cv: 'CV'}, heroName: 'Yaxin Luo',
@@ -107,7 +109,11 @@ function top(lang = 'en') {
       <span class="lang" role="group" aria-label="${t.langSwitch}"><button type="button" data-action="language" aria-pressed="${lang !== 'zh'}" lang="en">EN</button><button type="button" data-action="language" aria-pressed="${lang === 'zh'}" lang="zh-CN">中</button></span>
       <button type="button" class="theme-button" data-action="theme" aria-label="${t.themeToggle}">${themeIcon()}</button>
       <button type="button" class="tour-chip" data-action="mascot-toggle" aria-controls="mascot-guide">${t.tour}</button>
-      <span class="explore" role="group" aria-label="${esc(t.explore)}"><a href="#" data-action="start"${artwork ? ' data-portfolio aria-haspopup="dialog"' : ''}>${ec.cube}<span>${artwork ? t.art : t.academy}</span></a><a href="#section/games" data-action="games">${ec.game}<span>${t.games}</span></a><a data-museum-entry href="${MUSEUM_URL(lang)}">${ec.pavilion}<span>${t.ymy}</span></a></span>
+      <span class="explore" role="group" aria-label="${esc(t.explore)}">
+        <button type="button" ${artButton}>${ec.cube}<span>${artwork ? t.art : t.academy}</span></button>
+        <a href="#section/games" data-action="games">${ec.game}<span>${t.games}</span></a>
+        ${artwork ? '' : `<a data-museum-entry href="${MUSEUM_URL(lang)}">${ec.pavilion}<span>${t.ymy}</span></a>`}
+      </span>
     </div>
   </header>`;
 }
@@ -165,6 +171,20 @@ export function opensExploded({effects = true, reducedMotion = false, hash = '',
   if (hash.replace(/^#/, '').split(/[&,]/).some(part => part && !/^(stats|still)$/.test(part))) return false;
   return !(navigation === 'back_forward' && entered);
 }
+// Keep the destinations in the initial HTML. Cover images are requested only when the index opens.
+function portfolioCards(lang) {
+  const t = artCopy[lang];
+  const print = (name, number, medium, title) => `
+    <span class="cover-art" data-cover="${name}" aria-hidden="true"><canvas></canvas></span>
+    <span class="cover-caption"><small><b aria-hidden="true">${number}</b>${medium}</small>
+      <strong${name === 'garden' ? ' data-i18n="garden"' : ''}>${title}</strong>
+      <svg aria-hidden="true" width="35" height="12" viewBox="0 0 35 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M0 6h33m-6-5 6 5-6 5"/></svg>
+    </span>`;
+  return `<button type="button" data-action="start">${print('academy','01',t.cv,t.academy)}</button>
+    <button type="button" data-ocean>${print('ocean','02',t.waterArt,t.sea)}</button>
+    <a data-museum-entry href="${MUSEUM_URL(lang)}">${print('garden','03',t.model,t.garden)}</a>`;
+}
+
 export function renderLanding(lang = 'en') {
   const t = landingCopy[lang === 'zh' ? 'zh' : 'en'];
   return `<section class="welcome landing board" aria-label="${esc(t.name)}"><div id="stage">
@@ -173,6 +193,7 @@ export function renderLanding(lang = 'en') {
     <div class="layer page" id="ground">${sheetHTML.ground(lang)}</div>
     ${notesHTML}
   </div>
+  ${artwork ? `<dialog id="art-portfolio" class="folio-menu" aria-label="${t.art}">${portfolioCards(lang === 'zh' ? 'zh' : 'en')}</dialog>` : ''}
   <div class="pveil"></div>
   <button class="xbtn" type="button" aria-pressed="false" data-tip="${esc(t.layersTip)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg><span>${t.explode}</span><kbd>${t.hold}</kbd></button>
   <button class="xbtn save" type="button" title="${esc(t.saveTitle)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>${t.save}</span></button>
@@ -182,17 +203,12 @@ export function renderLanding(lang = 'en') {
   </section>`;
 }
 
-/**
- * The three places to explore, as dashed capsules for the top bar: the 3D academy (lazy world),
- * the Games sheet, and the Yuanmingyuan museum (a separate page). Labels use the Interface copy keys
- * (academy / games / garden), so the Interface's language switch keeps them current.
- */
+/** Both top bars use the same portfolio button and Games sheet. */
 export function renderExplore(lang = 'en') {
   const t = landingCopy[lang === 'zh' ? 'zh' : 'en'];
   return `<span class="ec-explore" role="group" aria-label="${esc(t.explore)}">`
-    + `<button class="ec-cap academy-button" id="explore-button" data-action="start">${ec.cube}<span data-i18n="academy">${t.academy}</span></button>`
+    + `<button class="ec-cap academy-button" id="explore-button" ${artButton}>${ec.cube}<span data-i18n="${artwork ? 'art' : 'academy'}">${artwork ? t.art : t.academy}</span></button>`
     + `<button class="ec-cap" data-action="games">${ec.game}<span data-i18n="games">${t.games}</span></button>`
-    + `<a class="ec-cap" data-museum-entry href="${MUSEUM_URL(lang)}">${ec.pavilion}<span data-i18n="garden">${t.ymy}</span></a>`
     + `</span>`;
 }
 
@@ -386,8 +402,18 @@ function mountSheet(root, {lang = 'en', page, onChange, motion = true} = {}) {
     buildMap();
     observer?.disconnect();
     const box = root.querySelector('.mapbox');
-    // rebuild when the box really changed (the compact map sets its own height: that alone is no reason)
-    if (box && typeof ResizeObserver === 'function') { observer = new ResizeObserver(() => { const W = Math.round(box.clientWidth), H = Math.round(box.clientHeight); if (W !== built[0] || (W >= COMPACT_MAP && H !== built[1])) buildMap(); }); observer.observe(box); }
+    if (box && typeof ResizeObserver === 'function') {
+      observer = new ResizeObserver(() => {
+        const W = box.clientWidth, H = box.clientHeight;
+        if (!W || (W === built[0] && (W < COMPACT_MAP || H === built[1]))) return;
+        // Entering or leaving compact layout writes the observed height.
+        // Defer that write until after this observer delivery.
+        if (W < COMPACT_MAP || built[0] < COMPACT_MAP) {
+          requestAnimationFrame(() => { if (root.contains(box)) buildMap(); });
+        } else buildMap();
+      });
+      observer.observe(box);
+    }
     changed('language');
   }
   render();
@@ -425,12 +451,18 @@ export function mountLanding(host, {lang = 'en', reducedMotion = false, getGuide
   // runs: ui.js opens and fills it (.experience.reading); here the board is told to lift it or put it away.
   const experience = host.querySelector('.experience'), pageContent = host.querySelector('#page-content');
   let panelKey = '', moments;
-  if (artwork) import('../board-moments/index.js').then(({mountMoments}) => {
+  const ready = artwork && import('../board-moments/index.js').then(({mountMoments}) => {
     if (disposed) return;
     moments = mountMoments({land, experience, lang: () => LANG, still: () => still, app: () => board?.app});
     if (board?.app) board.app.moments = moments;
     moments.refresh();
   }).catch(error => console.warn('homepage art', error));
+  // A click while the painter's module is loading can still open the index. It must never start the academy.
+  function showPortfolio(event) {
+    const button = event.target.closest?.('[data-portfolio]');
+    if (button) ready.then(() => { if (!disposed && button.isConnected) moments?.list(button); });
+  }
+  if (artwork) experience.addEventListener('click', showPortfolio);
   function syncPanel() {
     const open = experience.classList.contains('reading') && !experience.classList.contains('playing');
     const route = /^#(section|paper|project)\/([\w-]+)/.exec(location.hash), id = route ? route[2] : '';
@@ -502,11 +534,13 @@ export function mountLanding(host, {lang = 'en', reducedMotion = false, getGuide
       land.querySelector('.xbtn')?.setAttribute('data-tip', landingCopy[LANG].layersTip);
       { const hint = land.querySelector('.enter-hint'); if (hint) { const fresh = document.createElement('div'); fresh.innerHTML = enterHintHTML(LANG); hint.innerHTML = fresh.firstChild.innerHTML; } }
       dock(); moments?.refresh();
+      const menu = $('art-portfolio');
+      if (menu) { menu.setAttribute('aria-label', landingCopy[LANG].art); menu.innerHTML = portfolioCards(LANG); }
     },
     setReducedMotion(value) { still = !!value || matchMedia('(prefers-reduced-motion: reduce)').matches; root.classList.toggle('still', still); sheets?.map.setMotion(!still); moments?.refresh(); },
     refresh() { window.__board?.measure?.(); sheets?.map.buildMap(); dock(); },
     pause() { paused = true; applyMode(); },
     resume() { if (!paused) return; paused = false; applyMode(); requestAnimationFrame(() => { window.__board?.measure?.(); dock(); }); },
-    destroy() { disposed = true; moments?.destroy(); if (board?.app) board.app.moments = null; panelObserver.disconnect(); themeObserver.disconnect(); schemeQuery.removeEventListener?.('change', onScheme); board?.app?.setEffects?.(false); },
+    destroy() { disposed = true; experience.removeEventListener('click', showPortfolio); moments?.destroy(); if (board?.app) board.app.moments = null; panelObserver.disconnect(); themeObserver.disconnect(); schemeQuery.removeEventListener?.('change', onScheme); board?.app?.setEffects?.(false); },
   };
 }

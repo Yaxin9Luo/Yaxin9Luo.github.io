@@ -32,16 +32,7 @@
   .board .folio-pins.plain [data-moment=sea] canvas{width:166.667%;height:auto}
 }
 .board .folio-room,.board .folio-menu{position:fixed;border:0;padding:0;margin:0;overscroll-behavior:contain;color:var(--ink);font-family:var(--sans);outline:none}
-.board .folio-menu{inset:auto;width:min(345px,calc(100vw - 20px));padding:9px;max-height:calc(100dvh - 20px);background:var(--paper);border-radius:12px;box-shadow:var(--shadow-lg)}
-.board .folio-menu::backdrop,.board .folio-room::backdrop{background:transparent}
-.board .folio-menu button{width:100%;border-radius:6px;display:grid;grid-template-columns:94px 1fr 17px;gap:15px;align-items:center;padding:9px;text-align:left;color:inherit}
-.board .folio-menu button:where(:hover,:focus-visible){background:var(--accent-soft)}
-.board .folio-menu button+button{border-top:1px solid var(--line)}
-.board .folio-menu img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:5px}
-.board .folio-menu button span{display:block}
-.board .folio-menu button strong{display:block;font:600 18px/1.25 var(--serif)}
-.board .folio-menu button small{display:block;white-space:pre-wrap;color:var(--pencil);font:500 11px/1.4 var(--mono);margin-bottom:6px}
-.board .folio-menu button i{font-size:19px;font-style:normal}
+.board .folio-room::backdrop{background:transparent}
 .board .folio-room{inset:0;max-width:none;max-height:none;width:100%;height:100%;overflow:hidden;touch-action:none;background:none;user-select:none}
 .board .folio-stage{position:absolute;inset:0;overflow:hidden;touch-action:none}
 .board .folio-room[data-kind=sea] .folio-stage{cursor:ns-resize}

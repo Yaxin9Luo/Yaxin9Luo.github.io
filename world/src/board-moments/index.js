@@ -4,6 +4,7 @@ import {createShoal,gridPoints} from './shoal.js';
 import {guide} from './guide.js';
 import {createInk,prepareBrush} from './ink.js';
 import {createRoom} from './room.js';
+import {mountCovers} from './covers.js';
 import {copy} from './copy.js';
 
 // The brush and the school live on different sheets of the real board.
@@ -127,13 +128,6 @@ export function mountMoments({land,experience,lang,still,app}){
     entered=true;fish.pauseAtDots();feather.start('sea',true);
   },{threshold:.95,rootMargin:'-36px 0px -51px'});
   inFrame.observe(pond);
-  const onPortfolio=e=>{
-    const entry=e.target.closest?.('[data-portfolio]');
-    if(!entry)return;
-    e.preventDefault();e.stopPropagation();
-    room.list(entry);
-  };
-  land.addEventListener('click',onPortfolio);
   function updateHover(e,on){
     if(room.open())return;
     const kind=e.currentTarget.dataset.moment;
@@ -164,7 +158,14 @@ export function mountMoments({land,experience,lang,still,app}){
       hover=cue=null;if(feather.active)feather.stop();light();reset();
     }
   }
+  // A language change replaces the journal contents even when the route stays the same.
+  let gamePage,gameCovers;
   function sync(){
+    const page=experience.classList.contains('reading')&&experience.querySelector('.journal-page-games');
+    if(page!==gamePage){
+      gameCovers?.destroy();gamePage=page;
+      gameCovers=page?mountCovers(page,reduced):null;
+    }
     blocked=experience.matches('.reading,.playing,.exhibiting,.loading-world')||land.inert;
     if(blocked&&room.open())room.dismiss(false);
     visibility();
@@ -190,7 +191,7 @@ export function mountMoments({land,experience,lang,still,app}){
     pond.setAttribute('aria-label',t.sea+' · '+t.seaLabel);
     if(!reduced()&&app()?.live)feather.prepare();
     room.closeMenu();if(feather.active)feather.stop();
-    mode();sync();
+    mode();sync();gameCovers?.refresh();
   }
   function place({app,pose,lay,reading,project,toSheet},liveBrush,arrival,painting=false){
     flying=arrival==='flying';
@@ -247,10 +248,10 @@ export function mountMoments({land,experience,lang,still,app}){
       if(!room.open())feather.start('sea');
     }
   }
-  return {place,refresh,sync,lens,ink:drawing.ink,get overWater(){return hover==='sea'},get coversBoard(){return room.open()},
+  return {place,refresh,sync,list:room.list,lens,ink:drawing.ink,get poster(){return gameCovers?.layer},get overWater(){return hover==='sea'},get coversBoard(){return room.open()},
     destroy(){
       narrow.removeEventListener('change',turn);motion.removeEventListener('change',turn);land.classList.remove('paper-moments');
-      inFrame.disconnect();observer.disconnect();land.removeEventListener('click',onPortfolio);
+      inFrame.disconnect();observer.disconnect();gameCovers?.destroy();
       clearInterval(tide);
       land.removeEventListener('pointermove',approach);land.removeEventListener('pointerleave',away);
       drawing.destroy();room.destroy();feather.destroy();fish.destroy();pins.remove();

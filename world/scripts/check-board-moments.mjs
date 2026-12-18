@@ -110,6 +110,57 @@ async function checkBranch(p,x,y,minReach){
   },[x,y,minReach]);
   assert.ok(area>110,'foliage outside the petals at '+[x,y]+', area '+area);
 }
+const portfolio='.top [data-portfolio]';
+async function checkPrints(p,lang,still=false){
+  await p.waitForSelector('.folio-menu[open]');
+  const menu=p.locator('.folio-menu');
+  assert.deepEqual(await menu.locator('strong').allTextContents(),lang==='en'?
+    ['3D Academy','A Sea Behind the Paper','Yuanmingyuan']:['3D 学院','纸背有海','圆明园']);
+  assert.equal(await p.locator('.top .explore > *').count(),2);
+  assert.equal(await p.locator(portfolio).getAttribute('aria-expanded'),'true');
+  assert.ok(await menu.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&el.scrollWidth<=el.clientWidth;
+  }));
+  const url=new URL(await menu.locator('a[data-museum-entry]').evaluate(a=>a.href));
+  assert.equal(url.pathname,'/yuanmingyuan.html');
+  assert.deepEqual(Object.fromEntries(url.searchParams),{composition:'xianfaqiao',planting:'western',court:'garden-r4',yangquelong:'refined-r1',lang});
+  await p.waitForFunction(()=>[...document.querySelectorAll('.folio-menu canvas')].every(c=>
+    c.width>1&&c.getContext('2d').getImageData(5,5,1,1).data[3]===255));
+  const signatures=()=>menu.locator('canvas').evaluateAll(list=>list.map(canvas=>{
+    const stamp=document.createElement('canvas');stamp.width=150;stamp.height=60;
+    const c=stamp.getContext('2d');c.drawImage(canvas,0,0,150,60);
+    return c.getImageData(0,0,150,60).data.reduce((h,x)=>(Math.imul(h,31)+x)|0,0);
+  }));
+  const before=await signatures();
+  assert.equal(new Set(before).size,3);
+  await p.waitForTimeout(280);
+  const after=await signatures();
+  assert.ok(after.every((hash,i)=>(hash===before[i])===still),'independent motion and a stable still version of every print');
+}
+
+async function checkGamePrint(p){
+  await p.waitForFunction(()=>window.__impasto?.current?.t>.99&&__board.app.moments.poster?.revision>1);
+  assert.ok((await p.locator('a.game-print').evaluate(a=>a.href)).endsWith('/muye.html?lang=zh'));
+  const rev=await p.evaluate(()=>__board.app.moments.poster.revision);
+  await aim(p,'.game-print .cover-art');
+  await p.waitForFunction(r=>__board.app.moments.poster.revision>r+4,rev);
+  // Read the composited sheet. A healthy source canvas alone cannot detect
+  // a misplaced nested texture. The red sun sits above the dark horse.
+  const [sky,horse]=await p.evaluate(()=>{
+    const app=__board.app,gl=app.g.gl,rect=document.querySelector('.game-print .cover-art').getBoundingClientRect();
+    app.scene.frame(app,true);
+    return [.09,.57].map(v=>{
+      // Median colour in a small patch tolerates passing arrows and sparks.
+      const bytes=new Uint8Array(9*9*4);
+      const x=(rect.left+rect.width*.55)/innerWidth,y=(rect.top+rect.height*v)/innerHeight;
+      gl.readPixels(Math.round(x*gl.drawingBufferWidth)-4,Math.round((1-y)*gl.drawingBufferHeight)-4,9,9,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+      return [0,1,2].map(channel=>bytes.filter((_,i)=>i%4===channel).sort()[40]);
+    });
+  });
+  assert.ok(sky[0]>145&&sky[0]>sky[1]*2&&horse[0]<130,'full poster on the page '+[sky,horse].join(' / '));
+}
+
 async function checkDesktop(){
   const p=await visit();
   assert.equal(await p.evaluate(()=>__impasto.intro),true);
@@ -217,13 +268,13 @@ async function checkDesktop(){
   await p.keyboard.press('Enter');
   await p.waitForFunction(()=>location.hash==='#paper/autodesign');
   await p.keyboard.press('Escape');await p.waitForSelector(pond);
-  await click(p,'.top [data-portfolio]');await p.waitForSelector('.folio-menu[open]');
-  assert.match(await p.locator('.folio-menu button').first().textContent(),/3D 学院/);
+  await click(p,portfolio);await checkPrints(p,'zh');
   await p.keyboard.press('Escape');
   await p.waitForFunction(()=>!document.querySelector('.folio-menu').open);
   await click(p,'.top [data-action=games]');
   await p.waitForFunction(()=>location.hash==='#section/games');
   await p.waitForSelector('.folio-pins[hidden]',{state:'attached'});
+  await checkGamePrint(p);
   await p.keyboard.press('Escape');
   await p.waitForSelector(pond);
   await click(p,'.top .nav [data-id=publications]');
@@ -247,6 +298,16 @@ async function checkDesktop(){
   await checkBranch(p,248,419,96);
   await click(p,'.xbtn.scrape');await inkPhase(p,'');
   assert.ok(await p.evaluate(()=>__board.app.live&&location.hash.length<2));
+  // Keep the pointer over the same control as the layers leave and re-enter
+  // the canvas. Stale hit testing can leave a transparent map over the menu.
+  await click(p,portfolio);await p.waitForSelector('.folio-menu[open]');
+  await p.setViewportSize({width:812,height:375});
+  await p.waitForFunction(()=>!__board.app.live);
+  assert.ok(await p.locator('.folio-menu').evaluate(el=>el.scrollHeight<=el.clientHeight),'three prints fit in landscape');
+  await p.setViewportSize({width:1260,height:600});
+  await p.waitForFunction(()=>__board.app.live&&__board.app.view.W===1260);
+  await p.keyboard.press('Escape');await p.waitForSelector('.folio-menu[open]',{state:'detached'});
+  await click(p,portfolio);await p.waitForSelector('.folio-menu[open]');
   await p.close();
   console.log('Desktop OK · arrival → shoal → drag shut → pen → two distinct flowers → games, papers, language and narrow window');
 }
@@ -274,6 +335,8 @@ async function checkShortcuts(){
 }
 async function checkPhone(){
   const p=await visit({mobile:true,width:390,height:844});
+  await p.touchscreen.tap(...await centre(p,portfolio));await checkPrints(p,'zh');
+  await p.touchscreen.tap(2,6);await p.waitForFunction(()=>!document.querySelector('.folio-menu').open);
   await p.locator(pond).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   await p.waitForFunction(()=>{
     const el=document.querySelector('[data-moment=sea]'),r=el.getBoundingClientRect();
@@ -312,6 +375,12 @@ async function checkPhone(){
 }
 async function checkStill(){
   const p=await visit({reduced:true,lang:'en',plain:true});
+  await p.locator(portfolio).focus();await p.keyboard.press('Enter');await checkPrints(p,'en',true);
+  await p.keyboard.press('Tab');
+  assert.ok(await p.evaluate(()=>document.activeElement.matches('[data-ocean]')));
+  await p.keyboard.press('Enter');await showing(p,'sea');
+  await p.keyboard.press('Escape');await closed(p);
+  assert.ok(await p.evaluate(()=>document.activeElement.matches('.top [data-portfolio][aria-expanded="false"]')));
   const school=p.locator(pond);
   await school.focus();await p.keyboard.press('Enter');await showing(p,'sea');
   assert.equal(await p.locator('.folio-stage').getAttribute('data-whale'),'plate');
