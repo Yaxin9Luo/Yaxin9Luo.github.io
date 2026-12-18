@@ -27,9 +27,9 @@ The homepage check also writes a local, self-contained preview to `local/board-m
 
 Panel brush marks are pre-rendered at 2× and loaded as lossless WebP. After editing their recipes, regenerate them from the repository root with `node world/scripts/bake-board-sheets.mjs`. The signature and visitors’ brush strokes are drawn at runtime.
 
-Drag the blue brush across the homepage, or pick it up and draw anywhere on the page. Releasing it paints a flower at that spot. The arrow keys move the brush, Enter finishes the stroke and Escape cancels it or clears the finished marks. Marks live only on the current page.
+Drag the blue brush across the homepage, or pick it up and draw anywhere on the page. Releasing it paints a flower at that spot. Long strokes become the main stem. A tap or short stroke draws its own curving stem, with leaves and three buds. The arrow keys move the brush, Enter finishes the stroke and Escape cancels it or clears the finished marks. Marks live only on the current page.
 
-Run `node world/scripts/bake-board-seam.mjs` after changing the paint recipe for the two edges of the sea opening. The water, moving reflection and separation of the edges respond to the pointer at runtime.
+The feather wakes a school of fish between the text and research map. Move the pointer to stir the live page, then activate the fish to reveal the sea. Pull the waterline inwards, use the return button or press Escape to close it. The feather then leads to the brush. Both controls accept touch and keyboard input.
 
 ## Where things live
 
@@ -37,7 +37,7 @@ Run `node world/scripts/bake-board-seam.mjs` after changing the paint recipe for
 | --- | --- |
 | `world/src/content.js` | Bilingual facts: profile, publications, experience, links. Shared by every page. |
 | `world/src/landing/` | The Editable Canvas landing, its research map, the top bar capsules and the panel skin. |
-| `world/src/board-moments/` | The feather, painted seam, sea and interactive brush. The Vite plugin connects the lighting, paint and swallow studies to the existing board. |
+| `world/src/board-moments/` | The feather, fish, sea and interactive brush. The Vite plugin connects the lighting, paint and swallow studies to the existing board. |
 | `world/src/blog/` | The blog: Markdown posts (`posts/<slug>.<en\|zh>.md`, front matter in `posts.js`, vocabulary in `taxonomy.js`), build-time rendering (`markdown.js`, `render.js`, `build/`) run by `world/blog-pages-plugin.js`, and the small client script `blog.js`. Drafts render only on the dev server. |
 | `scripts/fonts/` | Font sources for the blog (`sources.mjs` downloads Noto Sans/Serif SC for the per-page Chinese subsets into `world/.cache/`) and the committed Source Serif 4 body faces (`build-latin.mjs`). |
 | `files/`, `images/`, `Yaxin.JPG` | Public academic files (CV PDFs, editable resumes, paper figures, portrait), served at the same URLs. |

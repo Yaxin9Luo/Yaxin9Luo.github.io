@@ -1,5 +1,5 @@
 import {T,W,H,sin,cos,mix,ease,clamp,random,point,picture,openFrames,paper} from './draw.js';
-import {edgeGrain,opening,rim} from './tear.js';
+import {bearings,opening,crest,refraction} from './swell.js';
 import WhaleWorker from './whale.worker.js?worker&inline';
 import seafloor from './art/sea.webp';
 import caustics from './art/rays.webp';
@@ -24,7 +24,7 @@ export function sea({surface,hint,still,origin,requestClose}){
   const stars=Array.from({length:277},()=>[rnd(0,W),rnd(0,H),rnd(.4,1.85),rnd(4,23),rng()*T]);
   const fish=Array.from({length:65},()=>[rnd(0,1),rnd(-1,1),rnd(.43,1.24),rnd(-1,1),rng()*T]);
   const bubbles=Array.from({length:60},()=>[rng(),rng(),rnd(1.1,5.6),rnd(0,T)]);
-  let w,h,grain,from,aperture,previous=-1,sw,sh,pixel;
+  let w,h,grain,from,frame,school,aperture,previous=-1,sw,sh,pixel;
   let progress=still()?1:0,closing=false,onClose;
   let mx=0,my=0,tx=0,ty=0;
   let low=false,slow=0,steady=0,bw,bh,filmReady=false;
@@ -32,7 +32,7 @@ export function sea({surface,hint,still,origin,requestClose}){
     if(still()||!body.transferControlToOffscreen||!globalThis.Worker)return fallback();
     // A flat page in a small desktop window (including embedded viewers)
     // has no accelerated board context to reuse. Don't start a GL process
-    // just to discover a software rasterizer in the middle of the tear.
+    // just to discover a software rasterizer in the first wave.
     if(compact&&!matchMedia('(pointer: coarse)').matches&&
        document.createElement('video').canPlayType('video/webm; codecs="vp9"'))return fallback();
     try{
@@ -86,8 +86,14 @@ export function sea({surface,hint,still,origin,requestClose}){
     w=surface.clientWidth;h=surface.clientHeight;
     if(!w||!h)return;
     const start=origin();
-    grain=edgeGrain(Math.max(650,1.92*w),start[3]);
-    from=[clamp(start[0],0,w),clamp(start[1],0,h),...start.slice(2)];
+    grain=bearings(.62*w);
+    const offPage=start.at[1]<0||start.at[1]>h;
+    from=offPage?[w*.5,h*.5]:start.at;
+    school=offPage?null:start.school;
+    if(start.frame&&!still()&&!frame){
+      frame=paper(w,h);
+      frame.getContext('2d').drawImage(start.frame,0,0,w,h);
+    }
     const k=clamp(Math.min(devicePixelRatio,Math.sqrt(2_600_000/(w*h))),.72,2);
     for(const [i,ctx] of paints.entries()){
       const ratio=compact?Math.min(k,i?.91:1):i?Math.min(1,k):k;
@@ -110,14 +116,16 @@ export function sea({surface,hint,still,origin,requestClose}){
   function stencil(f){
     if(previous===f)return;
     previous=f;
-    const {line,gap}=aperture=opening(grain,w,h,from,f,closing?0:from[4]*ease(.43,0,f));
-    c.clearRect(0,0,w,h);c.save();c.clip(gap);
+    const {line,gap}=aperture=opening(grain,w,h,from,f);
+    c.clearRect(0,0,w,h);
+    refraction(c,frame,w,h,aperture);
+    c.save();c.clip(gap);c.globalAlpha=ease(0,.169,f);
     c.drawImage(ocean,0,0,w,h);c.restore();
-    rim(c,aperture,grain);
-    // The body remains under the torn edge until the flipper clears it.
+    crest(c,aperture,grain);
+    // The body remains under the wave until the flipper clears it.
     if(!worker){
       // CPU rasterizers struggle with a constantly changing CSS video mask.
-      // During the tear, paint the matching starting pose into the water.
+      // As the wave spreads, paint the matching starting pose into the water.
       if(f>=.93)playFilm();
       whaleBox.style.visibility=f<.93?'hidden':'visible';
       whaleBox.style.opacity=ease(.93,.997,f);return;
@@ -188,6 +196,7 @@ export function sea({surface,hint,still,origin,requestClose}){
       point(near,x-.27*r,y-.52*r,r*.36,'#d4f4ed');
     }
     near.restore();far.restore();
+    if(progress<.61&&!closing)school?.(near,progress,w,h);
   }
   function render(dt){
     if(dead||!w||!h)return false;

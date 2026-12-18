@@ -1,3 +1,4 @@
+import {branchPlan} from './branch.js';
 import {T,PI,abs,sin,cos,clamp,ease,mix,random,poly,point} from './draw.js';
 
 // Measure the gesture at equal arc lengths so its curve can travel down the petals.
@@ -36,7 +37,7 @@ export function spine(d,style,t,w=0){
 
 // Keep every bend in the visitor's line. One family of bristles rides each
 // side of it, with a darker contact edge and occasional broken high points.
-export function bristles(c,path,unit){
+export function bristles(c,path,unit,sap=0){
   const [x,y]=path[0];
   if(path.length===1){
     point(c,x,y,6.2*unit,'#132663');
@@ -79,6 +80,17 @@ export function bristles(c,path,unit){
     c.globalAlpha=.84;
     poly(c,filament(.1*j-1,j),null,inks[Math.floor(.33*j)],(1.9+.57*sin(j*21))*unit);
   }
+  if(sap>0){
+    // A few bristles pick up sap, keeping the blue gesture underneath.
+    const bands=['#29483e','#66804d','#b2b062','#587853','#1c524c','#286862','#91a060'];
+    c.globalAlpha=.88;
+    for(let j=0;j<bands.length;j++){
+      const p=ease(.018*j,.49+.018*j,sap);
+      c.setLineDash(p<1?[total*p,total*2]:[]);
+      poly(c,filament(j*.216-.64,j+71).reverse(),null,bands[j],(1.88+.54*sin(j*19.4))*unit);
+    }
+    c.setLineDash([]);
+  }
   for(const [j,k] of [-.95,-.76,-.34,.07,.32,.71,.92].entries()){
     const pts=filament(k,j+32);
     c.globalAlpha=.56;
@@ -94,7 +106,7 @@ export function bristles(c,path,unit){
 
 // A release can be a tap, an open curve or a loop. The centre is always
 // the pen's last coordinate, including when a bloom crosses the page edge.
-export function flowerPlan(path,w,h){
+export function flowerPlan(path,w,h,visible=[0,0,w,h]){
   const [x,y]=path.at(-1),actual=measured(path);
   const style=actual||{arch:new Float32Array(100),flutter:0,rotation:0,spread:1,tempo:1,bend:0,speed:0,total:0};
   const seed=Math.round(109*x+71*y+19*style.total+380*style.bend);
@@ -119,31 +131,6 @@ export function flowerPlan(path,w,h){
       shade:r(-.115,.158)+(inner?.015:0),key:r(3,72),lean:r(-.09,.118),bow:r(-.048,.048),begin,duration});
     begin+=duration;
   }
-  // Place a few folded green dabs by arc length. Interpolate within a
-  // segment so a fast straight swipe works as well as a slow curve.
-  const sprigs=[];
-  if(style.total>=106){
-    const places=[r(.16,.27),r(.39,.48),r(.61,.68)];
-    let l=0,j=0;
-    for(let i=1;i<path.length&&j<places.length;i++){
-      const [ax,ay]=path[i-1],dx=path[i][0]-ax,dy=path[i][1]-ay;
-      const len=Math.hypot(dx,dy);
-      while(j<places.length&&l+len>=style.total*places[j]){
-        const f=(style.total*places[j]-l)/(len||1),k=j++;
-        const px=ax+f*dx,py=ay+f*dy;
-        if(Math.hypot(px-x,py-y)<radius*.81)continue;
-        const reach=Math.min(radius*r(.31,.445),style.total*.27);
-        const angle=Math.atan2(dy,dx),side=k===1?-1:1;
-        const leaf=(turn,length,begin)=>{
-          sprigs.push({x:px,y:py,a:angle+turn,leaf:true,len:135,scale:length/135,
-            radius:r(16,25),lean:r(-.104,.128),bow:r(-.059,.075),key:r(1,73),
-            shade:r(-.07,.123),begin,duration:r(.265,.401)});
-        };
-        leaf(side*r(.59,1.21),reach,.055+.16*k);
-        if(!k&&reach>37)leaf(-side*r(.52,.98),reach*.57,.173);
-      }
-      l+=len;
-    }
-  }
-  return {x,y,seed,style,dabs,sprigs,radius,unit,end:begin};
+  const branch=branchPlan(path,radius,visible);
+  return {x,y,seed,style,dabs,branch,radius,unit,end:begin};
 }

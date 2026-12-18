@@ -1,5 +1,6 @@
 import {paper,PI,T,clamp,mix,ease,cos,sin,random,point,poly,colors} from './draw.js';
 import {spine} from './stroke.js';
+import {foliage,leafEnd} from './botany.js';
 import {dab} from './pigment.js';
 import Petals from './petal.worker.js?worker&inline';
 import {imprint} from './plate.js';
@@ -17,7 +18,6 @@ function printDab(c,d,style,knife,fraction=1){
     m.pixels=null;
   }
   c.save();c.translate(d.x,d.y);c.rotate(d.a);
-  if(d.leaf)c.scale(d.scale,d.scale);
   // Paint each relief tile once. Only the ragged front of the wet stroke
   // moves, so the GPU can reuse the colour and height shading every frame.
   if(fraction<.996){
@@ -88,11 +88,7 @@ function nib(art,t){
 // Paint only the square around the release point. Once a petal reaches
 // its lip it is deposited for good and its simulation buffer is released.
 export function grow(art,knife,notify){
-  const {style,dabs,sprigs,radius}=art;
-  const strokes=[...sprigs,...dabs];
-  function foliage(c,t){
-    for(const d of sprigs)printDab(c,d,style,knife,ease(d.begin,d.begin+d.duration,t));
-  }
+  const {style,dabs,radius,branch}=art;
   const px=Math.round(clamp(radius*2.84*Math.min(devicePixelRatio,2),280,896));
   const ground=paper(px,px),g=ground.getContext('2d');
   g.setTransform(px/960,0,0,px/960,px/2,px/2);
@@ -107,13 +103,13 @@ export function grow(art,knife,notify){
       timer=setTimeout(fail,4800);
       job.onmessage=({data:{i,tile}})=>{
         if(job!==worker)return;
-        strokes[i].tile=tile;ready=i+1;
+        dabs[i].tile=tile;ready=i+1;
         clearTimeout(timer);
-        if(ready===strokes.length)stop();else timer=setTimeout(fail,4800);
+        if(ready===dabs.length)stop();else timer=setTimeout(fail,4800);
         notify();
       };
       job.onerror=job.onmessageerror=e=>{e.preventDefault();fail()};
-      job.postMessage({dabs:strokes,style,knife});
+      job.postMessage({dabs,style,knife});
     }catch{stop()}
   }
   function draw(c,t){
@@ -141,8 +137,8 @@ export function grow(art,knife,notify){
     heart(c,art,ease(art.end-.21,art.end+.43,t));
     return {brush:nib(art,t),pencil,changed:true};
   }
-  return {px,draw,foliage,stop,get next(){
+  return {px,draw,leafEnd,foliage:(c,t)=>foliage(c,t,branch),stop,get next(){
     if(!worker)return Infinity;
-    return ready<sprigs.length ? .055 : strokes[ready].begin;
+    return dabs[ready].begin;
   }};
 }

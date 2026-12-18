@@ -9,7 +9,7 @@ const browser=await chromium.launch({channel:'chrome'});
 const built=process.argv.includes('--built');
 const home=built?'http://landing.test/':new URL('../../local/board-moments.html',import.meta.url).href;
 const issues=[];
-const slit='[data-moment=sea]',brush='[data-moment=brush]';
+const pond='[data-moment=sea]',brush='[data-moment=brush]';
 async function visit({width=1440,height=900,mobile=false,reduced=false,lang='zh',plain=false}={}){
   const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,
     colorScheme:'light',reducedMotion:reduced?'reduce':'no-preference'});
@@ -78,14 +78,37 @@ async function coverage(p,points){
     });
   },points);
 }
-async function seamWidth(p,fraction){
-  return p.evaluate(t=>{
+async function shoal(p){
+  return p.evaluate(()=>{
     const c=document.querySelector('[data-moment=sea] canvas');
-    const row=c.getContext('2d').getImageData(0,Math.round(t*c.height),c.width,1).data;
-    let n=0;
-    for(let i=3;i<row.length;i+=4)if(row[i]>190)n++;
-    return n;
-  },fraction);
+    const px=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    let blue=0,gold=0,x=0,y=0;
+    for(let i=0;i<px.length;i+=4){
+      if(px[i+3]<155)continue;
+      if(px[i+2]>px[i]+55&&px[i+1]<155)blue++;
+      if(px[i]>px[i+2]+74&&px[i+1]<186){
+        gold++;x+=(i/4)%c.width;y+=Math.floor(i/4/c.width);
+      }
+    }
+    return {blue,gold,x:x/gold,y:y/gold,lens:window.__board?.app.moments.lens.slice()};
+  });
+}
+async function checkBranch(p,x,y,minReach){
+  // Sample the actual dry layer outside the blue flower. A plain brush line
+  // or a repeated petal cannot stand in for olive leaves and ochre stems.
+  const area=await p.evaluate(([x,y,minReach])=>{
+    const c=document.querySelector('.ink-page'),s=document.querySelector('.folio-ink').getBoundingClientRect();
+    const px=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    let green=0;
+    for(let i=0;i<px.length;i+=4){
+      const r=px[i],g=px[i+1],b=px[i+2];
+      if(px[i+3]<145||g<r-7||g<b+9||g>175)continue;
+      const dx=(i/4%c.width)*s.width/c.width+s.left-x,dy=Math.floor(i/4/c.width)*s.height/c.height+s.top-y;
+      if(dx*dx+dy*dy>minReach*minReach)green++;
+    }
+    return green*s.width*s.height/(c.width*c.height);
+  },[x,y,minReach]);
+  assert.ok(area>110,'foliage outside the petals at '+[x,y]+', area '+area);
 }
 async function checkDesktop(){
   const p=await visit();
@@ -124,9 +147,9 @@ async function checkDesktop(){
   assert.equal(await p.evaluate(()=>document.querySelector('.folio-pins').innerText.trim()),'');
   const motion=await p.evaluate(()=>window.firstFlight);
   assert.ok(motion.peak>.94&&!motion.overlap,'the swallow has landed before the first feather');
-  const [x,y]=await centre(p,slit);
-  assert.ok(Math.abs(x-720)<52&&Math.abs(y-450)<54,'cut sits between columns');
-  await click(p,slit);
+  const [x,y]=await centre(p,pond);
+  assert.ok(Math.abs(x-720)<52&&Math.abs(y-450)<54,'fish sit between columns');
+  await click(p,pond);
   await showing(p,'sea');
   await p.waitForFunction(()=>document.querySelector('.folio-stage').dataset.whale==='live'&&
     document.querySelector('.folio-whale').style.clipPath==='none');
@@ -148,6 +171,7 @@ async function checkDesktop(){
   assert.ok(await p.evaluate(()=>!document.querySelector('dialog[open]')&&__board.app.moments.ink.trail.box[2]>200));
   await p.mouse.up();
   await paintAt(p,bx+226,by);
+  await checkBranch(p,bx+226,by,201);
   assert.ok(await p.evaluate(n=>__board.app.frameCount>n+8,before),'the original board remains live');
   const line=await coverage(p,[[bx+113,by-108],[bx+226,by],[bx-87,by+174]]);
   assert.ok(line[0]>18&&line[1]>35&&line[2]===0,'ink follows the full drawn arc '+line);
@@ -161,21 +185,22 @@ async function checkDesktop(){
   await p.keyboard.press('Escape');await inkPhase(p,'');
   assert.equal(await p.evaluate(()=>!!document.querySelector('.folio-guide')),false);
   assert.equal(await p.evaluate(()=>document.activeElement?.matches('[data-moment]')),false);
-  const [mx,my]=await centre(p,slit);
+  const [mx,my]=await centre(p,pond);
   await p.mouse.move(mx-174,my);
   await p.waitForTimeout(610);
-  const rest=await seamWidth(p,.36);
-  await p.mouse.move(mx-59,my-36);
-  await p.waitForTimeout(460);
-  const near=await seamWidth(p,.36);
+  const rest=await shoal(p);
+  assert.ok(rest.gold>60&&rest.blue>130&&rest.lens[3]<.04,JSON.stringify(rest));
   await p.mouse.move(mx,my-36);
-  await p.waitForTimeout(460);
-  const parted=await seamWidth(p,.36);
+  await p.waitForFunction(()=>__board.app.moments.lens[3]>.85);
+  await p.waitForTimeout(420);
+  const swimming=await shoal(p);
+  assert.ok(Math.hypot(swimming.x-rest.x,swimming.y-rest.y)>13,'the gold fish turns');
   await p.mouse.move(mx,my+76);
-  await p.waitForTimeout(460);
-  const shifted=await seamWidth(p,.36);
-  assert.ok(rest>60&&near>rest+8&&parted>near+7&&shifted<parted-15,
-    'the oil opens where the pointer approaches '+[rest,near,parted,shifted]);
+  await p.waitForFunction(y=>__board.app.moments.lens[1]>y+48,my);
+  const moved=await shoal(p);
+  assert.ok(moved.lens[1]>swimming.lens[1]+62,'live refraction travels with the pointer');
+  await p.mouse.move(mx-192,my);
+  await p.waitForFunction(()=>__board.app.moments.lens[3]===0);
   const changes=await p.evaluate(()=>{
     const {app}=__board,dirty=app.dirty,changed=[];
     app.dirty=layer=>{changed.push(layer?.id||'all');dirty(layer)};
@@ -191,7 +216,7 @@ async function checkDesktop(){
   await p.locator('.mapbox .node[data-id="ad"]').focus();
   await p.keyboard.press('Enter');
   await p.waitForFunction(()=>location.hash==='#paper/autodesign');
-  await p.keyboard.press('Escape');await p.waitForSelector(slit);
+  await p.keyboard.press('Escape');await p.waitForSelector(pond);
   await click(p,'.top [data-portfolio]');await p.waitForSelector('.folio-menu[open]');
   assert.match(await p.locator('.folio-menu button').first().textContent(),/3D 学院/);
   await p.keyboard.press('Escape');
@@ -200,29 +225,30 @@ async function checkDesktop(){
   await p.waitForFunction(()=>location.hash==='#section/games');
   await p.waitForSelector('.folio-pins[hidden]',{state:'attached'});
   await p.keyboard.press('Escape');
-  await p.waitForSelector(slit);
+  await p.waitForSelector(pond);
   await click(p,'.top .nav [data-id=publications]');
   await p.waitForFunction(()=>location.hash==='#section/publications');
   assert.ok(await p.locator('#page-content [data-action=paper]').count());
-  await p.keyboard.press('Escape');await p.waitForSelector(slit);
+  await p.keyboard.press('Escape');await p.waitForSelector(pond);
   await click(p,'.top [data-action=language][lang=en]');
   await p.waitForFunction(()=>document.querySelector('[data-moment=sea]').ariaLabel.includes('A Sea')&&
     __impasto.paintJob.lang==='en'&&__impasto.paintJob.key===__impasto.lay.key);
   await p.waitForTimeout(2800);
   assert.ok(!await p.locator('.folio-guide').count());
   await p.setViewportSize({width:1260,height:600});
-  // Wait for the projected short-screen cut, not a wall-clock estimate
+  // Wait for the projected short-screen school, not a wall-clock estimate
   // of when Chromium will have resized the HIC layers.
   await p.waitForFunction(()=>__board.app.view.W===1260&&__board.app.view.H===600&&
     document.querySelector('[data-moment=sea]').clientHeight===186);
-  const pos=await centre(p,slit);
-  assert.ok(Math.abs(pos[0]-630)<40&&Math.abs(pos[1]-300)<48,'short display cut '+pos.join(', '));
+  const pos=await centre(p,pond);
+  assert.ok(Math.abs(pos[0]-630)<40&&Math.abs(pos[1]-300)<48,'short display school '+pos.join(', '));
   await click(p,brush);await inkPhase(p,'held');
   await p.mouse.click(248,419);await paintAt(p,248,419);
+  await checkBranch(p,248,419,96);
   await click(p,'.xbtn.scrape');await inkPhase(p,'');
   assert.ok(await p.evaluate(()=>__board.app.live&&location.hash.length<2));
   await p.close();
-  console.log('Desktop OK · arrival → tear → drag shut → pen → two distinct flowers → games, papers, language and narrow window');
+  console.log('Desktop OK · arrival → shoal → drag shut → pen → two distinct flowers → games, papers, language and narrow window');
 }
 async function checkShortcuts(){
   const p=await visit();
@@ -234,12 +260,12 @@ async function checkShortcuts(){
     __board.app.clock=true;
     return true;
   });
-  await click(p,slit);await showing(p,'sea');
+  await click(p,pond);await showing(p,'sea');
   await p.keyboard.press('Escape');await closed(p);
   assert.equal(await p.locator('.folio-guide').count(),0);
   await p.evaluate(()=>{__board.app.clock=false});
   await cue(p,'brush');
-  await click(p,slit);await showing(p,'sea');
+  await click(p,pond);await showing(p,'sea');
   await p.keyboard.press('Escape');await closed(p);
   await p.waitForTimeout(230);
   assert.equal(await p.locator('.folio-guide').count(),0,'no repeated invitations');
@@ -248,19 +274,20 @@ async function checkShortcuts(){
 }
 async function checkPhone(){
   const p=await visit({mobile:true,width:390,height:844});
-  await p.locator(slit).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await p.locator(pond).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   await p.waitForFunction(()=>{
     const el=document.querySelector('[data-moment=sea]'),r=el.getBoundingClientRect();
     return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
   });
   await cue(p,'sea');
   const before=await p.evaluate(()=>document.querySelector('.landing').scrollTop);
-  await p.touchscreen.tap(...await centre(p,slit));await showing(p,'sea');
+  await p.touchscreen.tap(...await centre(p,pond));await showing(p,'sea');
   await p.touchscreen.tap(...await centre(p,'.folio-room [data-back]'));await closed(p);
   assert.equal(await p.evaluate(()=>document.querySelector('.landing').scrollTop),before);
   await cue(p,'brush');
   await p.touchscreen.tap(...await centre(p,brush));await inkPhase(p,'held');
   await p.touchscreen.tap(121,293);await paintAt(p,121,293);
+  await checkBranch(p,121,293,66);
   assert.ok((await coverage(p,[[121,293]]))[0]>30);
   assert.equal(await p.evaluate(()=>document.querySelector('.landing').scrollTop),before);
   await p.evaluate(()=>document.querySelector('.landing').scrollBy({top:104,behavior:'instant'}));
@@ -281,12 +308,12 @@ async function checkPhone(){
   assert.ok((await coverage(p,[[112,542]]))[0]>30,'cancelling the new stroke preserves finished paint');
   await session.detach();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  await p.close();console.log('Touch OK · horizontal slit, scroll restoration and brush');
+  await p.close();console.log('Touch OK · horizontal shoal, scroll restoration and brush');
 }
 async function checkStill(){
   const p=await visit({reduced:true,lang:'en',plain:true});
-  const cut=p.locator(slit);
-  await cut.focus();await p.keyboard.press('Enter');await showing(p,'sea');
+  const school=p.locator(pond);
+  await school.focus();await p.keyboard.press('Enter');await showing(p,'sea');
   assert.equal(await p.locator('.folio-stage').getAttribute('data-whale'),'plate');
   await p.keyboard.press('Escape');await closed(p);
   assert.ok(await p.evaluate(()=>document.activeElement.matches('[data-moment=sea]')));

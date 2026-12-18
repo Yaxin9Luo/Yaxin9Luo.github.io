@@ -46,6 +46,8 @@ export function extendFlight(source,{shared=false}={}){
     '      base=over(pressDabC(p,at,(8.2+2.4*hash11(float(i)+2.))*(1.+.21*nearWell),pc,float(i)*3.1+1.4,.43*nearWell),base);');
   before('ground = mix(ground, mix(vec3(.29, .31, .40)', 'guide*=1.-uSun.z;');
   before('float shadowOf(sampler2D s,',read('light.glsl'));
+  before('float written(float when)',read('ripple.glsl'));
+  replace('vec2 geo = vPos;', 'vec2 geo = refractPaper(vPos);');
   before('float written(float when)',read('inscription.glsl')+'\n'+read('tools.glsl'));
   // Dry pigment goes below the real letters and map labels. Wet pigment is
   // immediately beneath the two moving instruments on the annotation sheet.

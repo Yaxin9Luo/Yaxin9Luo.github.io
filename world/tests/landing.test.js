@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {renderLanding, renderExplore, MUSEUM_URL, landingCopy, mapNodes, mapSVG, COMPACT_MAP, cardHTML, splitClaim, site, BOARD_MIN} from '../src/landing/landing.js';
 import {openFrames} from '../src/board-moments/draw.js';
-import {bank,parting} from '../src/board-moments/seam.js';
+import {bearings,waveLine} from '../src/board-moments/swell.js';
+import {course,gridPoints} from '../src/board-moments/shoal.js';
 import {flowerPlan} from '../src/board-moments/stroke.js';
 import {sampleRidge} from '../src/board/ridge.js';
 import {parseContentRoute} from '../src/exhibition-state.js';
@@ -17,18 +18,36 @@ import {WORKS} from '../src/blog/taxonomy.js';
 
 const ACTIONS = new Set(['section', 'paper', 'project', 'games', 'mascot-toggle', 'start', 'travel', 'language', 'theme', 'home']);
 
-test('the moving edges of the two oil strokes remain joined at their tips', () => {
-  for (const end of [0, 1]) {
-    assert.ok(Math.abs(bank(end, -1) - bank(end, 1)) < 1e-8);
-    assert.ok(parting(end, 1, .25) < 1e-8);
+test('the school starts on the projected dot grid, then turns together around the pointer', () => {
+  const snap = p => Math.round((p - 1.5) / 20) * 20 + 1.5;
+  const origins = gridPoints([726, 382], 240, (x, y) => [snap(x), snap(y)]);
+  assert.equal(origins.length, new Set(origins.map(p => p.join(','))).size);
+  for (const [x, y] of origins) {
+    assert.equal((726 + x) % 20, 1.5);
+    assert.equal((382 + y) % 20, 1.5);
   }
-  for (let i = 1; i < 100; i++) {
-    const t = i / 100;
-    assert.ok(bank(t, 1) > bank(t, -1));
-    assert.equal(parting(t, 0, t), 0);
-    assert.ok(parting(t, 1, t) > parting(t, .5, t));
+  for (let i = 0; i < 40; i++) {
+    const at = k => course(k, i / 9, i / 40, 1, 14, -32);
+    const [a, b] = at(0), [c, d] = at(1);
+    assert.ok(Math.hypot(a - c, b - d) > 75);
+    assert.ok(Math.hypot((a + c) / 2 - 14, (b + d) / 2 + 32) < 4);
   }
-  assert.ok(parting(.28, 1, .28) > 2 * parting(.28, 1, .72));
+});
+
+test('the sea grows from the actual touch point and leaves paper above and below it', () => {
+  for (const [w, h] of [[390, 844], [1440, 900], [2400, 720]]) {
+    const grid = bearings(w * .62);
+    const at = [w * .46, h * .41];
+    assert.ok(waveLine(grid, w, h, at, 0).line.every(([x, y]) => x === at[0] && y === at[1]));
+    for (const t of [.1, .35, .77, 1]) {
+      const {line} = waveLine(grid, w, h, at, t);
+      assert.ok(line.every(([x, y]) => Number.isFinite(x + y)));
+      if (t === 1) {
+        assert.ok(line.some(([x]) => x < 0) && line.some(([x]) => x > w));
+        assert.ok(line.every(([, y]) => y > 0 && y < h));
+      }
+    }
+  }
 });
 
 test('the homepage brush plants a flower at release and carries the gesture into its petals', () => {
@@ -42,13 +61,18 @@ test('the homepage brush plants a flower at release and carries the gesture into
   for (const [shape, p] of [[arc, stroke[2]], [loop, stroke[0]], [tap, [6, 14]]]) {
     assert.deepEqual([shape.x, shape.y], p.slice(0, 2));
     assert.ok(shape.dabs.length >= 7 && shape.dabs.length <= 11);
-    for (const dab of [...shape.dabs, ...shape.sprigs]) {
+    assert.ok(shape.branch.bounds.every(Number.isFinite));
+    for (const dab of shape.dabs) {
       assert.ok([dab.x, dab.y, dab.a, dab.len, dab.radius, dab.begin, dab.duration].every(Number.isFinite));
     }
   }
   assert.ok(arc.style.bend > line.style.bend && loop.style.bend > line.style.bend);
-  assert.ok(tap.radius < arc.radius && !tap.sprigs.length);
-  assert.ok(line.sprigs.length >= 2, 'sparse pointer events still produce leaves along the line');
+  assert.ok(tap.radius < arc.radius && !tap.branch.jointed);
+  assert.deepEqual([tap.branch.x, tap.branch.y], [tap.x, tap.y]);
+  assert.ok(line.branch.jointed, 'even two pointer events place a branch on the line');
+  assert.ok(Math.abs((line.branch.x - 55) * 200 - (line.branch.y - 180) * 415) < .001);
+  const short = plan([[704, 364, 0], [716, 368, 16]]);
+  assert.ok(!short.branch.jointed && short.branch.bounds[2] - short.branch.bounds[0] > 2 * short.radius);
   const quick = plan(stroke.map(([x, y, t]) => [x, y, t / 7]));
   assert.ok(quick.style.tempo < arc.style.tempo && quick.style.spread < arc.style.spread);
 });

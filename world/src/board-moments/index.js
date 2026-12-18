@@ -1,13 +1,12 @@
 import './style.css';
-import {clamp,openFrames} from './draw.js';
-import {drawSlit,ridges} from './tear.js';
-import {along,reach} from './seam.js';
+import {clamp} from './draw.js';
+import {createShoal,gridPoints} from './shoal.js';
 import {guide} from './guide.js';
 import {createInk,prepareBrush} from './ink.js';
 import {createRoom} from './room.js';
 import {copy} from './copy.js';
 
-// The annotation and the cut live on different sheets of the real board.
+// The brush and the school live on different sheets of the real board.
 // Only their hit areas are DOM buttons. The long brush is the one drawn by
 // the board itself and can move during one of the Designer's short strokes.
 export function mountMoments({land,experience,lang,still,app}){
@@ -19,95 +18,65 @@ export function mountMoments({land,experience,lang,still,app}){
   pins.innerHTML=`
     <button type="button" data-moment="brush" aria-pressed="false"><i aria-hidden="true"></i></button>
     <button type="button" data-moment="sea" aria-haspopup="dialog"><canvas aria-hidden="true"></canvas></button>`;
-  const [pen,slit]=pins.querySelectorAll('button');
-  const mini=slit.querySelector('canvas');
+  const [pen,pond]=pins.querySelectorAll('button');
+  const mini=pond.querySelector('canvas');
   let targets={},hover=null,cue=null,entered=false,flat=false,blocked=false;
-  let active=false,lastPen='',lastCut='',amount=0,phase=0,shownBrush=false;
-  let flying=false,brushQueued=false;
+  let active=false,lastPen='',lastPond='',shownBrush=false;
+  let flying=false,brushQueued=false,waiting=false;
   const narrow=matchMedia('(max-width:1259px),(max-height:599px)');
   const sideways=()=>flat&&narrow.matches;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const reduced=()=>still()||root.classList.contains('still')||motion.matches;
-  // Pull the two loads of paint apart at the nearest point, with a little
-  // drag as the light moves. Only the tiny seam canvas needs to repaint.
-  let at=.5,aim=.5,near=0,spark=0,sweep=1,velocity=0,swim=0;
-  const repaint=()=>drawSlit(mini,sideways(),amount,phase,at,spark);
-  ridges.addEventListener('load',repaint,{once:true});
-  const ripple=openFrames(dt=>{
-    if(pins.hidden||room.open())return false;
-    const over=hover==='sea',lit=cue==='sea',quiet=reduced();
-    sweep=quiet?1:Math.min(1,sweep+dt*.84);
-    const glint=sweep<1?Math.sin(Math.PI*sweep):0;
-    const next=over||lit?1:Math.max(.62*near,.32*glint);
-    const center=near?aim:(glint>0 ? .14+.7*sweep : .5);
-    const shine=Math.max(next*.65,glint);
-    phase+=dt*3.1;swim=Math.max(0,swim-dt);
-    if(quiet){
-      amount=next;at=center;spark=shine;velocity=0;
-    }else{
-      // Short, damped response on both entry and release.
-      for(let t=dt;t>0;t-=.012){
-        const h=Math.min(t,.012);
-        velocity+=((next-amount)*246-24*velocity)*h;
-        amount+=velocity*h;
-      }
-      at+=(center-at)*(1-Math.exp(-dt*14));
-      spark+=(shine-spark)*(1-Math.exp(-dt*12));
-    }
-    const moving=Math.abs(next-amount)+Math.abs(velocity)*.05+Math.abs(at-center)+Math.abs(shine-spark)>.006;
-    if(!moving){amount=next;velocity=0;at=center;spark=shine}
-    repaint();
-    return !quiet&&(moving||over&&swim>0||lit||sweep<1);
-  },30);
+  const fish=createShoal(mini,land,sideways,reduced);
+  const lens=[0,0,0,0];
+  let tap=null;
+  function bounds(){
+    const r=pond.getBoundingClientRect();
+    const x=r.x+r.width*.5,y=r.y+r.height*.5;
+    return [x,y,Math.max(r.width,r.height)];
+  }
   function origin(){
-    const r=mini.getBoundingClientRect();
-    return [r.x+r.width*.5,r.y+r.height*.5,Math.max(r.width,r.height),sideways(),amount,at];
+    const [x,y,size]=bounds();
+    return {at:[x+(tap?.[0]||0),y+(tap?.[1]||0)],
+      frame:!flat&&app()?.live?app().canvas:null,
+      school:fish.depart(x,y,size)};
   }
   function approach(e){
     if(pins.hidden||room.open()||drawing.busy||reduced()||e.pointerType==='touch'&&e.type!=='pointerdown')return;
     if(!flat&&!targets.sea)return;
-    const [x,y,length,row]=flat?origin():[...targets.sea,parseFloat(slit.style.height),false];
-    const dx=e.clientX-x,dy=e.clientY-y,span=length*reach/along;
-    const u=row?dx:dy,v=row?dy:dx;
-    const d=Math.hypot(v,Math.max(0,Math.abs(u)-span*.46)*1.7);
-    const value=clamp((112-d)/83);
-    if(!near&&!value)return;
-    near=value;aim=clamp(.5+u/span,.09,.91);sweep=1;swim=3.5;
-    if(e.type==='pointerdown'){
-      at=aim;amount=Math.max(.25,amount);spark=1;repaint();
-    }
-    ripple.start();
+    const [x,y,length]=flat?bounds():[...targets.sea,parseFloat(pond.style.height)];
+    fish.approach(e.clientX-x,e.clientY-y,length);
   }
-  function away(){
-    if(!near)return;
-    near=0;ripple.start();
-  }
+  function away(){fish.approach(500,500,240)}
   function reset(){
-    ripple.stop();amount=near=velocity=spark=0;at=aim=.5;sweep=1;repaint();
+    tap=null;lens[3]=0;waiting=false;fish.reset();
   }
   land.addEventListener('pointermove',approach,{passive:true});
-  slit.addEventListener('pointerdown',approach,{passive:true});
+  pond.addEventListener('pointerdown',approach,{passive:true});
   land.addEventListener('pointerleave',away);
-  // A glint under the paint every so often, with no idle frame loop.
+  // One short pass now and then, without a permanent animation loop.
   const tide=setInterval(()=>{
-    if(document.hidden||pins.hidden||near||cue||hover||drawing.busy||room.open()||reduced()||!inView())return;
-    sweep=0;ripple.start();
-  },11700);
+    if(document.hidden||pins.hidden||cue||hover||drawing.busy||room.open()||reduced()||!inView())return;
+    fish.drift();
+  },9300);
   function light(){
     const kind=cue||hover||'';
-    if(kind===pins.dataset.cue)return;
-    if(cue==='sea'&&!near)sweep=0;
-    if(hover==='sea')swim=3.5;
-    pins.dataset.cue=kind;ripple.start();
+    if(kind!==pins.dataset.cue)pins.dataset.cue=kind;
+    fish.focus(hover==='sea');
   }
   function landmarks(){
     if(!flat)return targets;
     const box=pen.getBoundingClientRect();
-    const sea=origin().slice(0,2);
+    const sea=bounds().slice(0,2);
     return {brush:[box.x+box.width*.25,box.y+box.height*.71],sea,
       name:[sea[0]-Math.min(104,sea[0]*.59),sea[1]-94]};
   }
-  const feather=guide(land,landmarks,kind=>{cue=kind;light()});
+  const feather=guide(land,landmarks,kind=>{
+    cue=kind;
+    if(kind==='sea'){waiting=false;fish.invite()}
+    else if(waiting){waiting=false;fish.reset()}
+    light();
+  });
   function painting(){
     shownBrush=true;brushQueued=false;
     hover=null;feather.stop();light();reset();
@@ -117,11 +86,11 @@ export function mountMoments({land,experience,lang,still,app}){
   const room=createRoom({land,lang,origin,still:reduced,
     onOpen(kind){
       if(drawing.busy)drawing.cancel();
-      // Tapping the cut during the swallow must consume its invitation too.
+      // Tapping a fish during the swallow must consume its invitation too.
       if(kind==='sea')entered=true;
       brushQueued=false;
       hover=null;feather.stop();light();
-      if(kind==='sea')ripple.stop();else reset();
+      if(kind==='sea')fish.stop();else reset();
     },
     onReady(){
       pins.classList.add('occupied');
@@ -147,7 +116,7 @@ export function mountMoments({land,experience,lang,still,app}){
     feather.start('brush',sideways());
   }
   function inView(){
-    const box=slit.getBoundingClientRect();
+    const box=pond.getBoundingClientRect();
     return box.width>0&&box.top>=0&&box.bottom<innerHeight;
   }
   // The stacked layout has no GL opening. Let one small feather settle
@@ -155,9 +124,9 @@ export function mountMoments({land,experience,lang,still,app}){
   const inFrame=new IntersectionObserver(([entry])=>{
     if(!entry.isIntersecting||entry.intersectionRatio<.94||!sideways()||entered||
        blocked||room.open()||reduced()||!inView())return;
-    entered=true;feather.start('sea',true);
+    entered=true;fish.pauseAtDots();feather.start('sea',true);
   },{threshold:.95,rootMargin:'-36px 0px -51px'});
-  inFrame.observe(slit);
+  inFrame.observe(pond);
   const onPortfolio=e=>{
     const entry=e.target.closest?.('[data-portfolio]');
     if(!entry)return;
@@ -174,8 +143,12 @@ export function mountMoments({land,experience,lang,still,app}){
     }else if(hover===kind)hover=null;
     light();
   }
-  for(const el of [pen,slit]){
-    if(el===slit)el.addEventListener('click',e=>room.show(el,e.detail===0));
+  for(const el of [pen,pond]){
+    if(el===pond)el.addEventListener('click',e=>{
+      const [x,y]=bounds();
+      tap=e.detail?[e.clientX-x,e.clientY-y]:null;
+      room.show(el,e.detail===0);
+    });
     el.addEventListener('pointerenter',e=>updateHover(e,true));
     el.addEventListener('pointerleave',e=>updateHover(e,false));
     el.addEventListener('focus',e=>{if(el.matches(':focus-visible'))updateHover(e,true)});
@@ -214,12 +187,12 @@ export function mountMoments({land,experience,lang,still,app}){
   function refresh(){
     const t=copy[lang()];
     pen.setAttribute('aria-label',t.brush+' · '+t.penLabel);
-    slit.setAttribute('aria-label',t.sea+' · '+t.seaLabel);
+    pond.setAttribute('aria-label',t.sea+' · '+t.seaLabel);
     if(!reduced()&&app()?.live)feather.prepare();
     room.closeMenu();if(feather.active)feather.stop();
     mode();sync();
   }
-  function place({app,pose,lay,reading,project},liveBrush,arrival,painting=false){
+  function place({app,pose,lay,reading,project,toSheet},liveBrush,arrival,painting=false){
     flying=arrival==='flying';
     active=!reading&&!painting&&pose.target===0&&pose.e<.018&&!!lay.win[2];
     visibility();
@@ -242,19 +215,30 @@ export function mountMoments({land,experience,lang,still,app}){
     }
     // The left edge of the research sheet runs through the middle of the
     // spread. This is the quiet gutter before the first vertex on the map.
-    const cutLength=clamp(.291*app.view.H,186,307);
+    const depth=clamp(.291*app.view.H,186,307);
     // English lines sometimes push the brush label closer to the map.
-    // Measure at rest so the cut stays put as the nib makes its stroke.
-    const gutter=lay.win[0]+(app.view.W>app.view.H*2?8:-4);
+    // Measure at rest so the school stays put as the nib makes its stroke.
+    // On shallow screens the first map caption drops into this band.
+    const gutter=lay.win[0]-(app.view.W>app.view.H*1.95?23:4);
     const sea=project(app,2,gutter,app.view.H*.481);
     if(lay.brush){
       const [tagEnd]=project(app,3,lay.brush[0]+156,lay.brush[1]-24);
-      sea[0]=Math.max(sea[0],Math.min(sea[0]+55,tagEnd+cutLength*.165+5));
+      sea[0]=Math.max(sea[0],Math.min(sea[0]+55,tagEnd+depth*.144+5));
     }
-    const cut=[...sea,cutLength].map(v=>v.toFixed(1)).join(',');
-    if(lastCut!==cut){
-      lastCut=cut;slit.style.height=cutLength+'px';
-      slit.style.transform='translate('+sea[0]+'px,'+sea[1]+'px) translate(-50%,-50%)';
+    const position=[...sea,depth].map(v=>v.toFixed(1)).join(',');
+    if(lastPond!==position){
+      lastPond=position;pond.style.height=depth+'px';
+      pond.style.transform='translate('+sea[0]+'px,'+sea[1]+'px) translate(-50%,-50%)';
+    }
+    const [dx,dy,r,m]=fish.field,k=depth/240;
+    lens[0]=sea[0]+dx*k;lens[1]=sea[1]+dy*k;lens[2]=r*k;lens[3]=m*k;
+    if(toSheet&&!entered&&!waiting&&arrival&&!reduced()){
+      fish.grid(gridPoints(sea,depth,(x,y)=>{
+        const [u,v]=toSheet(app,0,x,y)||[x,y];
+        const dot=a=>Math.round((a-1.5)/20)*20+1.5;
+        return project(app,0,dot(u),dot(v));
+      }));
+      waiting=true;fish.pauseAtDots();
     }
     targets={brush:[x,y],sea,name:project(app,1,nx+nw*.71,ny+nh*.54)};
     if(brushQueued&&!flying)inviteBrush();
@@ -263,12 +247,12 @@ export function mountMoments({land,experience,lang,still,app}){
       if(!room.open())feather.start('sea');
     }
   }
-  return {place,refresh,sync,ink:drawing.ink,get coversBoard(){return room.open()},
+  return {place,refresh,sync,lens,ink:drawing.ink,get overWater(){return hover==='sea'},get coversBoard(){return room.open()},
     destroy(){
       narrow.removeEventListener('change',turn);motion.removeEventListener('change',turn);land.classList.remove('paper-moments');
       inFrame.disconnect();observer.disconnect();land.removeEventListener('click',onPortfolio);
-      clearInterval(tide);ridges.removeEventListener('load',repaint);
+      clearInterval(tide);
       land.removeEventListener('pointermove',approach);land.removeEventListener('pointerleave',away);
-      drawing.destroy();room.destroy();feather.destroy();ripple.destroy();pins.remove();
+      drawing.destroy();room.destroy();feather.destroy();fish.destroy();pins.remove();
     }};
 }

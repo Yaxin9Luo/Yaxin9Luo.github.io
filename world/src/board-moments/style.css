@@ -1,22 +1,25 @@
 /* Paper, paint and sea are controls on the existing page. Nothing else
    in this layer intercepts a selection, a map hover or a CV Tour gesture. */
 .board .folio-pins{position:fixed;inset:0;pointer-events:none;z-index:21;user-select:none}
-.board .folio-pins.occupied [data-moment=sea]{opacity:0;pointer-events:none}
+.board .folio-pins.occupied [data-moment=sea]{opacity:0;pointer-events:none;transition:none}
 /* Opacity alone flashes the former Space hint during its exit transition. */
 .board.paper-moments .enter-hint[data-kind=layers]{display:none}
 .board .folio-pins[hidden],
 .board .folio-room:not([open]),.board .folio-menu:not([open]){display:none}
-/* The brush and cut already have a per-frame projection. A CSS transform
+/* The brush and school already have a per-frame projection. A CSS transform
    transition would keep chasing it and shift both hit areas while resizing. */
 .board .folio-pins button{transition:opacity .2s;pointer-events:auto;position:absolute;padding:0;margin:0;border:0;background:none;color:inherit;cursor:pointer;touch-action:manipulation;box-sizing:border-box}
-.board .folio-pins [data-moment=brush]{bottom:calc(100% - 10px);left:-18px;transform-origin:18px calc(100% - 10px);width:36px;border-radius:50px;touch-action:none;cursor:grab}
+.board .folio-pins [data-moment=brush]{z-index:1;bottom:calc(100% - 10px);left:-18px;transform-origin:18px calc(100% - 10px);width:36px;border-radius:50px;touch-action:none;cursor:grab}
 .board .folio-pins [data-moment=brush]:active{cursor:grabbing}
 .board .folio-pins [data-moment=brush] i{display:none}
 .board .folio-pins [data-moment=brush].mini i,.board .folio-pins.plain [data-moment=brush] i{display:block;position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);aspect-ratio:160/676;background:url('./art/tools.webp') no-repeat left center / auto 100%;filter:drop-shadow(3px 3px 1px #19246238)}
-.board .folio-pins [data-moment=sea]{top:0;left:0;width:76px;border-radius:28px;cursor:zoom-in}
-.board .folio-pins [data-moment=sea] canvas{position:absolute;left:50%;top:50%;width:auto;height:100%;max-width:none;transform:translate(-50%,-50%);pointer-events:none}
+.board .folio-pins [data-moment=sea]{top:0;left:0;width:84px;border-radius:37px;cursor:zoom-in;overflow:visible}
+@media (hover:hover) and (pointer:fine){
+  .board .folio-pins:not(.plain) [data-moment=sea]:hover::after{content:'';position:absolute;inset:8% -22px;border-radius:50%}
+}
+.board .folio-pins [data-moment=sea] canvas{position:absolute;left:50%;top:50%;width:auto;height:166.667%;max-height:none;max-width:none;transform:translate(-50%,-50%);pointer-events:none}
 .board .folio-pins [data-moment=sea] canvas,.board .folio-pins .mini i{transition:filter .3s}
-.board .folio-pins[data-cue=sea] canvas{filter:drop-shadow(0 3px 6px #007eaa45)}
+.board .folio-pins[data-cue=sea] canvas{filter:drop-shadow(0 3px 4px #007eaa39)}
 .board .folio-pins[data-cue=brush] .mini i{filter:drop-shadow(3px 3px 6px #1e3db18a)}
 .board .folio-guide{pointer-events:none;position:fixed;z-index:22;max-width:none}
 
@@ -26,7 +29,7 @@
   .board .folio-pins.plain{position:relative;inset:auto;width:calc(100% - 2 * var(--gx));height:84px;order:1;margin:6px var(--gx) 0;flex:none}
   .board .folio-pins.plain [data-moment=brush]{left:auto;right:min(22vw,128px);bottom:24px;width:42px;height:clamp(75px,20vw,99px)!important;transform:rotate(52deg)!important}
   .board .folio-pins.plain [data-moment=sea]{left:42%;width:clamp(135px,52vw,256px);height:55px!important}
-  .board .folio-pins.plain [data-moment=sea] canvas{width:100%;height:auto}
+  .board .folio-pins.plain [data-moment=sea] canvas{width:166.667%;height:auto}
 }
 .board .folio-room,.board .folio-menu{position:fixed;border:0;padding:0;margin:0;overscroll-behavior:contain;color:var(--ink);font-family:var(--sans);outline:none}
 .board .folio-menu{inset:auto;width:min(345px,calc(100vw - 20px));padding:9px;max-height:calc(100dvh - 20px);background:var(--paper);border-radius:12px;box-shadow:var(--shadow-lg)}
@@ -34,7 +37,7 @@
 .board .folio-menu button{width:100%;border-radius:6px;display:grid;grid-template-columns:94px 1fr 17px;gap:15px;align-items:center;padding:9px;text-align:left;color:inherit}
 .board .folio-menu button:where(:hover,:focus-visible){background:var(--accent-soft)}
 .board .folio-menu button+button{border-top:1px solid var(--line)}
-.board .folio-menu img{width:100%;aspect-ratio:1.5;object-fit:cover;border-radius:5px}
+.board .folio-menu img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:5px}
 .board .folio-menu button span{display:block}
 .board .folio-menu button strong{display:block;font:600 18px/1.25 var(--serif)}
 .board .folio-menu button small{display:block;white-space:pre-wrap;color:var(--pencil);font:500 11px/1.4 var(--mono);margin-bottom:6px}

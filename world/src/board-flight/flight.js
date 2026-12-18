@@ -76,6 +76,21 @@ export function makeFlight(plate){
   function printed(app,job){
     if(flock?.active){job.start=app.time-4;job.wroteLang=print.lang}
   }
+  const dry=[0,0,0,0];
+  let lens=dry,wetBox;
+  function refract(next){
+    // The orbital marker already schedules small repaints. Include the
+    // moving ring and its old extent, never the whole canvas for the fish.
+    wetBox=null;
+    if(next[3]===lens[3]&&(!next[3]||next.every((v,i)=>v===lens[i])))return;
+    wetBox=[Infinity,Infinity,-Infinity,-Infinity];
+    for(const [x,y,,power] of [lens,next]){
+      if(power<=0)continue;
+      wetBox[0]=Math.min(wetBox[0],x-203);wetBox[1]=Math.min(wetBox[1],y-154);
+      wetBox[2]=Math.max(wetBox[2],x+203);wetBox[3]=Math.max(wetBox[3],y+154);
+    }
+    lens=next.slice();
+  }
   function step(app,pose,lay,job,paint,active,reading,project,toSheet,noise){
     const mark=marksOnPaper.update(app.moments?.ink);
     live=enabled&&active;
@@ -102,10 +117,12 @@ export function makeFlight(plate){
     const nib=tips.step(context,input.dragging||paint.down);
     const arrival=openingFlight?(flock.active?'flying':'settled'):null;
     app.moments?.place(context,tips.brush,arrival,input.dragging||paint.down);
+    refract(app.moments?.lens||dry);
     if(!flock.active)openingFlight=false;
     return [mark,light.key,nib,wingKey,glimpse.step(context,hover),wash.step(context),oil.step(),hover.toFixed(2)].join('|');
   }
   function sheet(i,u){
+    u.uRipple=live?lens:dry;
     marksOnPaper.sheet(i,u);
     if(i===1)u.uTextMask=u.uName;
     u.uSun=live?light.sun:[0,0,0,0];
@@ -135,7 +152,11 @@ export function makeFlight(plate){
   function finishFrame(){if(live)wash.finish(light,knife)}
   function tool(el,run,period){return live&&tips.start(context,el,run,period)}
   return {init,enter,hit,tool,marks,autograph,ready,print:impression,printed,step,sheet,overlay,above,finishFrame,
-    extend:clip=>live&&tips.extend(clip),
+    extend(clip){
+      if(!live)return;
+      tips.extend(clip);
+      if(wetBox)for(let i=0;i<4;i++)clip[i]=(i<2?Math.min:Math.max)(clip[i],wetBox[i]);
+    },
     artwork:(name,c)=>enabled&&input.artwork(name,c),
     canNudge:(lay,a,b)=>!live||input.canNudge(lay,a,b),handling:e=>enabled&&input.owns(e)};
 }

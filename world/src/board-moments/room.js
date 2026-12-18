@@ -14,7 +14,7 @@ export function createRoom({land,lang,still,origin,onOpen,onReady,onReturn}){
     <button type="button" data-action="start"><img alt="" src="${academy}"><span><small></small><strong></strong></span><i aria-hidden="true">↗</i></button>
     <button type="button" data-ocean><img alt="" src="${ocean}"><span><small></small><strong></strong></span><i aria-hidden="true">↗</i></button>`;
   room.innerHTML=`<div class="folio-stage"></div>
-    <header><button type="button" data-back autofocus><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M17 10H3m6.5 6.25L3 10l6.5-6.25"/></svg></button>
+    <header><button type="button" data-back><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M17 10H3m6.5 6.25L3 10l6.5-6.25"/></svg></button>
     <button type="button" data-retry><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.8 7M4 4v6h6"/></svg></button></header>
     <span class="folio-hint" role="status"></span>`;
   land.append(room,menu);

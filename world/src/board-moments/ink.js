@@ -127,8 +127,12 @@ export function createInk({land,stage,pen,still,lang,start,available}){
   function sketch(){
     const {width:w,height:h}=space;
     const unit=clamp(Math.min(w,h)/800,.54,1.18);
-    const pad=art?art.radius*.64+22:25;
+    const pad=25;
     const xs=path.map(p=>p[0]),ys=path.map(p=>p[1]);
+    if(art){
+      const [x0,y0,x1,y1]=art.branch.bounds;
+      xs.push(x0,x1);ys.push(y0,y1);
+    }
     // Round the crop out to 64px so one pointer move rarely reallocates it.
     const lo=a=>Math.max(0,64*Math.floor((Math.min(...a)-pad)/64));
     const hi=a=>64*Math.ceil((Math.max(...a)+pad)/64);
@@ -137,7 +141,7 @@ export function createInk({land,stage,pen,still,lang,start,available}){
     trail.fit([l,top,width,height],Math.ceil(width*d),Math.ceil(height*d));
     const {c}=trail;
     c.setTransform(d,0,0,d,-l*d,-top*d);c.clearRect(l,top,width,height);
-    bristles(c,path,unit);
+    bristles(c,path,unit,art?.branch.jointed?t:0);
     bloom?.foliage(c,t);
     trail.rev++;ink.rev++;
   }
@@ -157,7 +161,9 @@ export function createInk({land,stage,pen,still,lang,start,available}){
   }
   async function release(p){
     advance(p);frames.stop();phase('bloom');
-    const plan=art=flowerPlan(path,space.width,space.height);
+    const {width,height,left,top}=space;
+    const plan=art=flowerPlan(path,width,height,[Math.max(0,-left),Math.max(0,-top),
+      Math.min(width,innerWidth-left),Math.min(height,innerHeight-top)]);
     t=leavesAt=0;sketch();controls([plan.x,plan.y,.16,1,3],null);
     try{
       const {grow,knife}=await prepareBrush();
@@ -184,9 +190,8 @@ export function createInk({land,stage,pen,still,lang,start,available}){
     waiting=target>bloom.next;
     if(waiting&&still())return false;
     const before=t;t=Math.min(target,bloom.next);
-    // The stem may span the whole screen. Only its leaves change after
-    // release, and all of them are finished by the first pair of petals.
-    if(art.sprigs.length&&leavesAt<.78&&t>=.055&&(t>=.78||t-leavesAt>.031)){
+    // Once the smallest bud is drawn this texture stays on the GPU.
+    if(leavesAt<bloom.leafEnd&&t>=.03&&(t>=bloom.leafEnd||t-leavesAt>.031)){
       sketch();leavesAt=t;
     }
     if(before<=end+.88){

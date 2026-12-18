@@ -44,7 +44,7 @@ export function makeStudy(){
     live=run;
     const open=live?clamp(pose.e):0;
     let over=0,tx=mx,ty=my;
-    if(!reading&&pointer&&app.ptr.in&&w&&h){
+    if(!reading&&pointer&&app.ptr.in&&w&&h&&!app.moments?.overWater){
       const px=(pointer[0]-x)/w,py=(pointer[1]-y)/h;
       if(px>=0&&px<=1&&py>.21&&py<=1){
         over=1;tx=px;ty=py;
