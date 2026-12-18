@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {renderLanding, renderExplore, MUSEUM_URL, landingCopy, mapNodes, mapSVG, COMPACT_MAP, cardHTML, splitClaim, site, BOARD_MIN} from '../src/landing/landing.js';
+import {openFrames} from '../src/board-moments/draw.js';
+import {sampleRidge} from '../src/board/ridge.js';
 import {parseContentRoute} from '../src/exhibition-state.js';
 import {PHASES as phases} from '../src/blog/taxonomy.js';
 import {profile, publications} from '../src/content.js';
@@ -12,6 +14,31 @@ import {selectedPublications} from '../src/content.js';
 import {WORKS} from '../src/blog/taxonomy.js';
 
 const ACTIONS = new Set(['section', 'paper', 'project', 'games', 'mascot-toggle', 'start', 'travel', 'language', 'theme', 'home']);
+
+test('art animations keep their cadence on fractional refresh intervals and pause offscreen', () => {
+  for (const hz of [30, 60, 75, 90, 120, 144]) for (const target of [30, 60]) {
+    let tick, count = 0, elapsed = 0;
+    const document = new EventTarget();
+    const job = openFrames(dt => { count++; elapsed += dt; }, target, {
+      document,
+      requestAnimationFrame(fn) { tick = fn; return 1; },
+      cancelAnimationFrame() { tick = null; },
+    });
+    job.start();
+    for (let i = 0; i <= hz * 2; i++) tick(i * 1000 / hz);
+    assert.equal(count, 1 + 2 * Math.min(target, hz), target + ' fps on ' + hz + ' Hz');
+    assert.ok(Math.abs(elapsed - 2) < .001);
+    document.hidden = true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(tick, null);
+    document.hidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    tick(12000);
+    assert.ok(Math.abs(elapsed - 2) < .001, 'time in the background is excluded');
+    job.destroy();
+    assert.equal(tick, null);
+  }
+});
 
 test('landing copy is complete in both languages and the facts come from content.js', () => {
   assert.deepEqual(Object.keys(landingCopy.en).sort(), Object.keys(landingCopy.zh).sort());
@@ -61,6 +88,23 @@ test('research map follows the profile map: three phases, AutoDesign on the curv
     const start = svg.match(/class="trk" d="M([\d.]+) ([\d.]+)/);
     assert.ok(+start[2] <= H && +start[1] >= 0, 'curve lead-in stays inside the first column');
     assert.ok(!svg.includes('animateMotion'));
+  }
+});
+
+test('on a short desktop the map labels clear the phase text and pencil line', () => {
+  for (const [w, h] of [[552, 345], [628, 383], [805, 414]]) {
+    for (const lang of ['zh', 'en']) {
+      const {svg, loop, pts} = mapSVG(w, h, lang, {motion: false});
+      const note = +svg.match(/class="note" x="[^"]+" y="([^"]+)"/)[1];
+      for (const id of ['gmod', 'ngc']) {
+        const label = +svg.split('data-id="' + id + '"')[1].match(/class="nm" x="[^"]+" y="([^"]+)"/)[1];
+        assert.ok(label - note >= 17);
+        assert.ok(label < pts.find(p => p[2] === id)[1]);
+      }
+      const loopLabel = +svg.match(/class="nm lp" x="[^"]+" y="([^"]+)"/)[1];
+      const subtitle = +[...svg.matchAll(/class="phs" x="[^"]+" y="([^"]+)"/g)].at(-1)[1];
+      assert.ok(loopLabel - subtitle >= 18 && loopLabel < loop.y - loop.R);
+    }
   }
 });
 
@@ -142,6 +186,34 @@ test('phases that are still running say so, on the map and in the blog', () => {
   assert.equal(phases.eval.years, '2025 → present');
   assert.equal(phases['post-training'].years, '2026 → present');
   assert.ok(!mapNodes.some(n => /llmsurgeon/i.test(n.id + (n.pub || '') + n.name)), 'LLMSurgeon stays off the research map');
+});
+
+test('the painted ribbon follows the same lead, cubic segments and end as the research links', () => {
+  for (const [w, h] of [[390, 0], [546, 350], [657, 574], [1140, 1080]]) {
+    const map = mapSVG(w, h, 'en', {motion: false});
+    const {total, pointAt} = sampleRidge(map);
+    let distance = 0, previous = map.start;
+    const verify = point => {
+      distance += Math.hypot(point[0] - previous[0], point[1] - previous[1]);
+      const {x, y} = pointAt(distance);
+      assert.ok(Math.hypot(x - point[0], y - point[1]) < .12, 'within a fraction of a CSS pixel');
+      previous = point;
+    };
+    verify(map.start);
+    verify(map.segments[0][0]);
+    for (const [p, a, b, q] of map.segments) {
+      // Independent finer integration, using the de Casteljau construction.
+      for (let i = 1; i <= 512; i++) {
+        const t = i / 512;
+        const mix = (x, y) => x + t * (y - x);
+        verify([0, 1].map(k => {
+          const mid = mix(a[k], b[k]);
+          return mix(mix(mix(p[k], a[k]), mid), mix(mid, mix(b[k], q[k])));
+        }));
+      }
+    }
+    assert.ok(Math.abs(distance - total) < .12);
+  }
 });
 
 test('the map hands the board its geometry: node centres in curve order and the loop', () => {

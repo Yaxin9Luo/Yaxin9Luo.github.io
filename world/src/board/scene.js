@@ -17,6 +17,11 @@
  *
  * Lengths are CSS px. Stack space: origin at the window's centre, x right, y down, z towards the viewer.
  */
+import './vendor/paintsim.js';
+import './vendor/paintsim.recipes.js';
+import './paintname.js';
+import {sampleRidge} from './ridge.js';
+
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -181,7 +186,12 @@ function reserveBloom(tighter = 0) {
 }
 // measure the layout; where the bloom then comes out smaller than the room asked for it, ask for a little more
 // (buttons closer, the bio's last lines shorter, the hero's gaps tighter) and measure again
+let scheduledMeasure = 0;
+function scheduleMeasure() {
+  if (!scheduledMeasure) scheduledMeasure = requestAnimationFrame(measure);
+}
 function measure() {
+  if (scheduledMeasure) { cancelAnimationFrame(scheduledMeasure); scheduledMeasure = 0; }
   if (!textSite || !mapSite) return;
   const run = () => {
     for (let tighter = 0; tighter < 4; tighter++) {
@@ -334,6 +344,14 @@ function measureOnce(tighter) {
   if (app && app.dirty) app.dirty();
 }
 function sync(why) {
+  if (why === 'card' && mapSite) {
+    // A note is absolutely positioned. Reading its sheet-local offsets
+    // doesn't need to flatten the stack or reflow the bio around the peony.
+    const card = els.map.querySelector('.pcard.show');
+    lay.card = card ? mapSite.box(card) : [0, 0, 0, 0];
+    if (app?.live) app.dirty(app.layers[2]);
+    return;
+  }
   if (why === 'language') {
     const lang = langNow();
     fillSheets();
@@ -342,8 +360,7 @@ function sync(why) {
     if (mapSite && mapSite.lang !== lang) mapSite.setLanguage(lang);
     if (groundSite && groundSite.lang !== lang) groundSite.setLanguage(lang);
   }
-  measure();
-  requestAnimationFrame(measure);   // the name's box follows the lettering (--nw, --nh): measure again once that has laid out
+  scheduleMeasure();    // A language change rebuilds several sheets together.
 }
 // In Chinese the painted name is 罗亚鑫 itself. The study sheet keeps the map's markup; CSS drops its window chrome.
 // The real <h1> stays for selection, find-in-page and screen readers; in canvas mode it is transparent and sized to
@@ -354,8 +371,8 @@ groundSite = SITE.mount(els.ground, { lang: LANG0, page: lang => emptyRow + empt
 mapSite = SITE.mount(els.map, { lang: LANG0, page: lang => emptyRow + `<div class="main">${emptyRow}${SITE.mapWindow(lang)}</div>` + emptyRow, onChange: sync, motion: false });
 textSite = SITE.mount(els.text, { lang: LANG0, page: lang => SITE.top(lang) + `<main class="main">${SITE.hero(lang)}${emptyRow}</main>` + emptyRow, onChange: sync });
 measure();
-addEventListener('resize', () => requestAnimationFrame(measure));
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => requestAnimationFrame(measure));
+addEventListener('resize', scheduleMeasure);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleMeasure);
 
 
 /* ---------------------------------------------------------------- the section sheets
@@ -369,7 +386,6 @@ const TOP_BAR = 64;
 const hashParts = () => location.hash.slice(1).split(/[&,]/).filter(Boolean);
 const sectionIn = text => { const m = /#?section\/([a-z]+)/.exec(text || ''); return m && sheets.find(sheet => sheet.id === m[1]) || null; };
 const opener = { el: null };
-let painted = false;
 function setHash(id) {
   if (EXTERNAL) return;
   const parts = hashParts().filter(part => !part.startsWith('section/'));
@@ -388,15 +404,6 @@ function fillSheets() {
     if (had) sheet.el.querySelector('.pclose').focus({ preventScroll: true });
   }
   markNav();
-}
-function paintSheets() {
-  if (painted || !window.PaintSim) return;
-  painted = true;
-  try {
-    const pictures = SECTIONS.paint(PaintSim, 2), root = document.documentElement;
-    for (const name in pictures) root.style.setProperty('--' + name, `url(${pictures[name]})`);
-    root.classList.add('painted');
-  } catch (error) { console.warn('sheet paint', error); }
 }
 // the nav item of the open sheet is marked (the canvas gives it the brushed underline)
 function markNav() {
@@ -417,7 +424,6 @@ function openSheet(id, from) {
   const sheet = sheets.find(s => s.id === id);
   if (!sheet || sheet === current) return;
   fillSheets();
-  paintSheets();
   const old = current;
   if (old) { old.open = false; old.swap = true; old.el.inert = true; old.el.classList.remove('on'); if (!app || !app.live) old.el.classList.add('shut'); }
   else opener.el = from || document.activeElement;
@@ -1080,27 +1086,32 @@ void main() {
     vec2 toLamp = normalize(uLamp.xy + 1e-4);
     float near = texture(uPaint, puv + toLamp * 4.5 / uView).a * onSheet * keep, far = texture(uPaint, puv + toLamp * 11. / uView).a * onSheet * keep;      // past the sheet's edge there is no paint to shade the board
     float flat_ = 1. - .75 * quiet;
-    vec2 ex = vec2(1.1 / uView.x, 0.), ey = vec2(0., 1.1 / uView.y);
-    vec2 slope = vec2(texture(uPaint, puv + ex).a - texture(uPaint, puv - ex).a, texture(uPaint, puv + ey).a - texture(uPaint, puv - ey).a) * keep;
-    vec3 body = pv.rgb / max(clamp(ph * 8., 0., 1.), .001);
-    body = pow(max(body, 0.), vec3(1. + .34 * smoothstep(.35, 1.2, ph)));             // thick paint is deeper and richer
-    body *= mix(1., 1.16, uDark);
-    float occ = max(0., near - ph) + .6 * max(0., far - ph);
-    float shade = 1. - .5 * smoothstep(.02, .5, occ);                                 // furrows fall into soft shadow
-    float inBloom = 1. - smoothstep(uBloom.z + 2., uBloom.z + 12., length(p - uBloom.xy));
-    float dim = uDark * inBloom;                                                       // on the dark board the bloom's cream would glare: it is lit lower and cooler, under the name's letters
-    body = mix(body, body * vec3(.66, .74, .92), dim);
-    vec3 paintC = lit(body, slope * 3.4 * flat_ * (1. - .25 * dim), .9 * flat_ * (1. - .55 * dim), shade);
-    vec3 nP = normalize(vec3(-slope * 3.4 * flat_, 1.)), hP = normalize(normalize(vec3(toPtr, 150.)) + vec3(0., 0., 1.));
-    paintC += vec3(1., .985, .95) * pow(max(dot(nP, hP), 0.), 40.) * .7 * nearPtr * flat_ + body * .16 * nearPtr;
-    vec2 mat = texture(uMatTex, puv).rg * onSheet * keep;
-    if (mat.r + mat.g > .02) {
-      vec3 nM = normalize(vec3(-slope * 3.4 * flat_, 1.));
-      float relief = clamp(length(slope) * 5., 0., 1.);
-      if (mat.r > .02) paintC = mix(paintC, mineral(p, nM, relief) * (.55 + .45 * shade), clamp(mat.r, 0., 1.));
-      if (mat.g > .02) {
-        paintC = mix(paintC, goldLeaf(p, nM) * (.6 + .4 * shade), clamp(mat.g, 0., 1.));
-        cover *= 1. - mat.g * smoothstep(.56, .74, tn(p * .33 + 5.).r) * thin;                // leaf breaks where it is thin: the ground shows
+    // Bare linen still receives the shadow of nearby paint, but needs
+    // neither a surface normal nor a specular or metallic paint pass.
+    vec3 paintC = vec3(0.);
+    if (cover > 0.) {
+      vec2 ex = vec2(1.1 / uView.x, 0.), ey = vec2(0., 1.1 / uView.y);
+      vec2 slope = vec2(texture(uPaint, puv + ex).a - texture(uPaint, puv - ex).a, texture(uPaint, puv + ey).a - texture(uPaint, puv - ey).a) * keep;
+      vec3 body = pv.rgb / max(clamp(ph * 8., 0., 1.), .001);
+      body = pow(max(body, 0.), vec3(1. + .34 * smoothstep(.35, 1.2, ph)));             // thick paint is deeper and richer
+      body *= mix(1., 1.16, uDark);
+      float occ = max(0., near - ph) + .6 * max(0., far - ph);
+      float shade = 1. - .5 * smoothstep(.02, .5, occ);                                 // furrows fall into soft shadow
+      float inBloom = 1. - smoothstep(uBloom.z + 2., uBloom.z + 12., length(p - uBloom.xy));
+      float dim = uDark * inBloom;                                                       // on the dark board the bloom's cream would glare: it is lit lower and cooler, under the name's letters
+      body = mix(body, body * vec3(.66, .74, .92), dim);
+      paintC = lit(body, slope * 3.4 * flat_ * (1. - .25 * dim), .9 * flat_ * (1. - .55 * dim), shade);
+      vec3 nP = normalize(vec3(-slope * 3.4 * flat_, 1.)), hP = normalize(normalize(vec3(toPtr, 150.)) + vec3(0., 0., 1.));
+      paintC += vec3(1., .985, .95) * pow(max(dot(nP, hP), 0.), 40.) * .7 * nearPtr * flat_ + body * .16 * nearPtr;
+      vec2 mat = texture(uMatTex, puv).rg * onSheet * keep;
+      if (mat.r + mat.g > .02) {
+        vec3 nM = normalize(vec3(-slope * 3.4 * flat_, 1.));
+        float relief = clamp(length(slope) * 5., 0., 1.);
+        if (mat.r > .02) paintC = mix(paintC, mineral(p, nM, relief) * (.55 + .45 * shade), clamp(mat.r, 0., 1.));
+        if (mat.g > .02) {
+          paintC = mix(paintC, goldLeaf(p, nM) * (.6 + .4 * shade), clamp(mat.g, 0., 1.));
+          cover *= 1. - mat.g * smoothstep(.56, .74, tn(p * .33 + 5.).r) * thin;                // leaf breaks where it is thin: the ground shows
+        }
       }
     }
     float contact = (.6 * smoothstep(.03, .45, near) + .4 * smoothstep(.05, .6, far)) * (1. - cover);   // and the paint's edge shadows the canvas
@@ -1113,6 +1124,7 @@ void main() {
     guide = max(guide, pencil(p, abs(p.x - (uGuides.z + 12.)), .4) * step(uGuides.x - 9., p.y) * step(p.y, uGuides.y + 9.));
     ground = mix(ground, mix(vec3(.29, .31, .40), vec3(.52, .56, .74), uDark), guide);
     vec4 base = vec4(ground, 1.);
+    if (abs(p.y - uPal.y) < 42. && p.x > uPal.x - 40. && p.x < uPal.x + 4. * uPal.z + 40.)
     for (int i = 0; i < 5; i++) {
       vec3 pc = i == 0 ? ULTRA * 1.1 : i == 1 ? vec3(.13, .24, .80) : i == 2 ? ORANGE : i == 3 ? vec3(.04, .46, .34) : vec3(.97, .94, .85);
       vec2 at = uPal.xy + vec2(uPal.z * float(i), 2.2 * sin(float(i) * 2.3));
@@ -1389,10 +1401,12 @@ function placeSlots() {
 /* ---- the curve: a ribbon along the map's own path ---- */
 function buildStroke(app) {
   const g = app.g, gl = g.gl, path = els.map.querySelector('.mapbox .crv');
+  if (!path || !mapSite?.map?.segments?.length) return;
+  const {total, pointAt} = sampleRidge(mapSite.map);
   lay.ridge.fill(-1);
   if (path && lay.mapbox[2] > 1) {      // the curve's height across the sheet, for the washes that fall from it
-    const total = path.getTotalLength(), W = lay.mapbox[2];
-    for (let d = 0; d <= total; d += 2) { const pt = path.getPointAtLength(d), k = Math.round(pt.x / W * 47); if (k >= 0 && k < 48) { const y = lay.mapbox[1] + pt.y; lay.ridge[k] = lay.ridge[k] < 0 ? y : Math.min(lay.ridge[k], y); } }
+    const W = lay.mapbox[2];
+    for (let d = 0; d <= total; d += 2) { const pt = pointAt(d), k = Math.round(pt.x / W * 47); if (k >= 0 && k < 48) { const y = lay.mapbox[1] + pt.y; lay.ridge[k] = lay.ridge[k] < 0 ? y : Math.min(lay.ridge[k], y); } }
     for (let k = 1; k < 47; k++) if (lay.ridge[k] < 0 && lay.ridge[k - 1] > 0 && lay.ridge[k + 1] > 0) lay.ridge[k] = (lay.ridge[k - 1] + lay.ridge[k + 1]) / 2;
     // past the curve's end the third mountain is not drawn yet: its slope (mapSVG's ext) carries the wash on, fainter
     const ext = mapSite && mapSite.map && mapSite.map.ext;
@@ -1405,8 +1419,6 @@ function buildStroke(app) {
       }
     }
   }
-  if (!path || !path.getTotalLength) return;
-  const total = path.getTotalLength();
   if (!(total > 10)) return;
   const N = Math.max(120, Math.round(total / 3)), ox = lay.mapbox[0], oy = lay.mapbox[1];
   const data = new Float32Array((N + 1) * 2 * 5);
@@ -1418,7 +1430,7 @@ function buildStroke(app) {
   // leaves the heavy dot), and lifted into a flick at the end. Only a little irregularity is added.
   const pts = [], press = new Float32Array(N + 1);
   for (let i = 0; i <= N; i++) {
-    const sAt = total * i / N, a = path.getPointAtLength(Math.max(0, sAt - 1.5)), b = path.getPointAtLength(Math.min(total, sAt + 1.5)), c = path.getPointAtLength(sAt);
+    const sAt = total * i / N, a = pointAt(Math.max(0, sAt - 1.5)), b = pointAt(Math.min(total, sAt + 1.5)), c = pointAt(sAt);
     let tx = b.x - a.x, ty = b.y - a.y;
     const tl = Math.hypot(tx, ty) || 1;
     tx /= tl; ty /= tl;
@@ -1582,7 +1594,7 @@ function loadBaked(app) {
 function placeBaked() {
   lay.baked = {};
   lay.bloom = null;
-  if (!textSite || !groundSite || !lay.win || lay.win[2] < 2 || !lay.slots.length) return;
+  if (!textSite || !groundSite || !lay.win || lay.win[2] < 2 || !lay.slots.length || !document.documentElement.classList.contains('gl')) return;
   const W = innerWidth, H = innerHeight, CLEAR = 12;
   const status = groundSite.box('.status .now'), top = textSite.box('.top');
   const btns = lay.slots.slice(0, 4).map(sl => sl.box), btnBottom = Math.max(...btns.map(b => b[1] + b[3]));
@@ -1604,7 +1616,23 @@ function placeBaked() {
   walls.push([lay.win[0] - 8, lay.win[1] + lay.win[3], lay.win[0] + lay.win[2] + 22, lay.win[1] + lay.win[3] + 22]);      // the shadow under it
   if (lay.pal[0] > 0) add([lay.pal[0] - 14, lay.pal[1] - 14, 4 * lay.pal[2] + 28, 28]);
   if (lay.brush) add([lay.brush[0] - 12, lay.brush[1] - 196, 176, 214]);  // the Designer's brush, its stroke and its tag
-  const room = (x, y) => { let d = 1e9; for (const w of walls) { const dx = Math.max(w[0] - x, 0, x - w[2]), dy = Math.max(w[1] - y, 0, y - w[3]); d = Math.min(d, Math.hypot(dx, dy)); if (d <= CLEAR) return 0; } return d - CLEAR; };
+  // The search below only needs radii in [30, 100]. Sweep each row
+  // once, ignoring walls outside that range. Distance stays squared until
+  // we have a candidate. The original 4px grid and tie order are unchanged.
+  const row = new Float64Array(Math.ceil(W / 4));
+  const roomAt = y => {
+    const reach = 100 + CLEAR;
+    row.fill(reach * reach);
+    for (const [left, top, right, bottom] of walls) {
+      const dy = Math.max(top - y, 0, y - bottom);
+      if (dy >= reach) continue;
+      const end = Math.min(row.length, Math.ceil((right + reach) / 4));
+      for (let i = Math.max(3, Math.ceil((left - reach) / 4)); i < end; i++) {
+        const dx = Math.max(left - i * 4, 0, i * 4 - right);
+        row[i] = Math.min(row[i], dx * dx + dy * dy);
+      }
+    }
+  };
   const hits = (box, grow) => walls.some(w => box[0] < w[2] + grow && box[2] > w[0] - grow && box[1] < w[3] + grow && box[3] > w[1] - grow);
   // the branch for a bloom of radius r at (x, y): its join, and the box its paint fills (x from 29 of 960, y 9 to 83 of 90)
   const branchOf = (x, y, r) => { const s = r / 100, jx = x - 68 * s, jy = y + 140 * s; return { s, jx, jy, paint: [jx - 931 * s, jy - 6 * s, jx, jy + 68 * s] }; };
@@ -1615,24 +1643,27 @@ function placeBaked() {
   const covers = lay.slots.map(sl => [sl.box[0] + lift[0], sl.box[1] + lift[1], sl.box[0] + sl.box[2] + lift[0], sl.box[1] + sl.box[3] + lift[1]]);
   const hidden = (x, y, r) => covers.some(w => Math.hypot(Math.max(w[0] - x, 0, x - w[2]), Math.max(w[1] - y, 0, y - w[3])) < r);
   let withBranch = null, alone = null, cut = null;
-  for (let y = 60; y < H - 20; y += 4) for (let x = 12; x < W - 12; x += 4) {
-    let r = Math.min(100, room(x, y));
-    if (r < 30) continue;
-    if (!alone || r > alone.r) alone = { x, y, r };
-    { // with only the branch's right end, where it rises to the bloom beside the buttons (for a strip too shallow)
-      const br = branchOf(x, y, r), x0 = Math.max(btnRight + 8, br.jx - 330 * br.s);
-      if (br.paint[3] <= yBot && br.jx - x0 > 40 * br.s && !hits([x0, br.paint[1], br.jx + 8 * br.s, br.paint[3]], 2) && (!cut || r > cut.r)) cut = { x, y, r, from: x0 };
-    }
-    // with its branch in the strip: the stem and leaves under the flower need room too, so the radius may have to give
-    for (let pass = 0; pass < 3 && r >= 30; pass++) {
-      const br = branchOf(x, y, r);
-      if (br.paint[1] < yTop) break;                                      // too high for the strip at any size
-      if (br.paint[3] > yBot) { r = Math.min(r - 2, (yBot - y) / 2.08); continue; }
-      // the right third of the branch (bud, leaves, the rising stem) uses its whole height: it must clear the buttons
-      if (hits([br.jx - 330 * br.s, br.paint[1], br.jx + 8 * br.s, br.paint[3]], 2)) { r -= 4; continue; }      // (a branch longer than the hero is wide loses its far end: see `from`)
-      const score = hidden(x, y, r) ? r * .93 : r;
-      if (!withBranch || score > withBranch.score) withBranch = { x, y, r, score };
-      break;
+  for (let y = 60; y < H - 20; y += 4) {
+    roomAt(y);
+    for (let x = 12; x < W - 12; x += 4) {
+      if (row[x / 4] < (30 + CLEAR) ** 2) continue;
+      let r = Math.sqrt(row[x / 4]) - CLEAR;
+      if (!alone || r > alone.r) alone = { x, y, r };
+      { // with only the branch's right end, where it rises to the bloom beside the buttons (for a strip too shallow)
+        const br = branchOf(x, y, r), x0 = Math.max(btnRight + 8, br.jx - 330 * br.s);
+        if (br.paint[3] <= yBot && br.jx - x0 > 40 * br.s && !hits([x0, br.paint[1], br.jx + 8 * br.s, br.paint[3]], 2) && (!cut || r > cut.r)) cut = { x, y, r, from: x0 };
+      }
+      // with its branch in the strip: the stem and leaves under the flower need room too, so the radius may have to give
+      for (let pass = 0; pass < 3 && r >= 30; pass++) {
+        const br = branchOf(x, y, r);
+        if (br.paint[1] < yTop) break;                                      // too high for the strip at any size
+        if (br.paint[3] > yBot) { r = Math.min(r - 2, (yBot - y) / 2.08); continue; }
+        // the right third of the branch (bud, leaves, the rising stem) uses its whole height: it must clear the buttons
+        if (hits([br.jx - 330 * br.s, br.paint[1], br.jx + 8 * br.s, br.paint[3]], 2)) { r -= 4; continue; }      // (a branch longer than the hero is wide loses its far end: see `from`)
+        const score = hidden(x, y, r) ? r * .93 : r;
+        if (!withBranch || score > withBranch.score) withBranch = { x, y, r, score };
+        break;
+      }
     }
   }
   // a bloom that carries its branch into the strip comes first; where the strip is too shallow for one (a small
@@ -1802,7 +1833,7 @@ const scene = {
     dimProgram = g.prog(DIM_FS, 'dim');
     quadPanel = g.geometry(panelProgram, [{ name: 'aUV', size: 2, data: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]) }]);
   },
-  resize() { dirty.fill(true); requestAnimationFrame(measure); },
+  resize() { dirty.fill(true); scheduleMeasure(); },
   picture(app, layer) { dirty[layer.index] = true; },
   press(app, event) {
     if (!app.live || event.button) return;
@@ -1846,11 +1877,14 @@ const scene = {
   rest(layer, app) { return layer.index >= 4 ? fit(app, layer.index, (x, y) => sheetIn(app, sheets[layer.index - 4], x, y)) : fit(app, layer.index); },
   frame(app, force) {
     const g = app.g, gl = g.gl, view = app.view, layers = app.layers, ptr = app.ptr;
+    // A resize event can arrive after this frame was queued. Project the
+    // controls against the same viewport as the layers on the very first draw.
+    if (scheduledMeasure) measure();
     updatePose(app);
     sizePaint(app);
     // repaint when the lettering's size, the language or a stroke's size changed; while a window is being dragged, wait
     if (paintJob.key !== lay.key && (!paintJob.key || performance.now() - lay.changedAt > 220)) paintAll(app);
-    if (!paintJob.tex.nameC) return;
+    if (!paintJob.tex.nameC || !g.compiled(sheetProgram)) return;
     placeSlots();
     const writeFor = paintJob.wroteLang === 'zh' ? 2.5 : 1.8, wt = HIC.clamp((app.time - paintJob.start) / writeFor, 0, 1);
     const write = STILL ? 1.01 : wt >= 1 ? 1.01 : wt;
@@ -1922,7 +1956,17 @@ const scene = {
       if (i === 0) Object.assign(uniforms, { uPaint: paint.rt, uMatTex: paint.mat, uHero: lay.quiet || lay.hero, uPal: lay.pal, uGuides: lay.guides, uBloom: lay.bloom ? [lay.bloom.x, lay.bloom.y, lay.bloom.d / 2] : [-1e4, 0, 1], uBakedHide: bakedHide, uBakedBox: bakedBoxes() });
       if (i === 1) Object.assign(uniforms, { uInk: lay.ink, uCrest: lay.crest || [-1e4, 0, 1, 1], uSwell: swell,  uNameC: paintJob.tex.nameC, uNameG: paintJob.tex.nameG, uNameD: paintJob.tex.nameD, uAtlasC: paintJob.tex.atlasC || paintJob.tex.nameC, uAtlasD: paintJob.tex.atlasD || paintJob.tex.nameD, uSlotBox: paintJob.slotBox, uSlotUV: paintJob.slotUV, uWrite: write, uName: paintJob.box, uBtns: lay.btns, uBtnHover: btnHover, uNavHover: navHover, uChipA: lay.chipA, uChipB: lay.chipB, uWells: lay.wells, uDots: lay.dots, uLangA: lay.langA, uLangB: lay.langB });
       if (i === 2 && stroke.rt) Object.assign(uniforms, { uStroke: stroke.rt, uMapBox: lay.mapbox, uRidge: lay.ridge, uRidgeEnd: lay.ridgeEnd || 2, uFoot: lay.foot || 1e4, uNodes: lay.nodes, uPhases: lay.phases, uLoop: lay.loop, uLen: stroke.len, uProgress: eased, uCard: lay.card, uHover: hover, uOrbit: orbit, uMount: baked.tex.mountains ? baked.tex.mountains.c : noiseTex, uMountR: baked.tex.mountains ? baked.tex.mountains.r : noiseTex, uMountOn: baked.tex.mountains ? 1 : 0, uLabels: lay.labels, uSelf: covers[2] });
+      if (i === 2 && e === 0 && !clip && lay.win[2] > 0) {
+        // At rest this sheet is transparent outside the map, including
+        // its tape, turning card and contact shadow. Clip the empty margins.
+        const [x, y, w, h] = lay.win;
+        const corners = [x - 72, x + w + 72].flatMap(u =>
+          [y - 72, y + h + 72].map(v => project(app, 2, ...spin(u, v, -SPIN))));
+        const xs = corners.map(p => p[0]), ys = corners.map(p => p[1]);
+        g.clip = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      }
       g.draw(sheetProgram, null, { vao: quad.vao, mode: gl.TRIANGLE_STRIP, count: 4 }, uniforms, { blend: true });
+      g.clip = clip;
     }
     if (lifted > .003) {
       g.screen(dimProgram, { uA: .34 * lifted * (1 - .8 * e) }, { blend: true });      // the board dims; its pigment keeps moving
@@ -2020,11 +2064,10 @@ document.querySelector('.xbtn.save').addEventListener('click', event => {
 });
 fillSheets();
 if (!EXTERNAL) { const sheet = sectionIn(hashParts().find(part => part.startsWith('section/'))); if (sheet) openSheet(sheet.id, null); }
-setTimeout(paintSheets, 1500);      // the sheets' bits of paint, ahead of the first opening
 let sheetKey = '';
 window.__board = { app, measure, markNav,
-  // the first picture is whole: sheets painted, the opening strokes laid, every baked painting in (or given up on)
-  ready: () => painted && paint.seeded && bakedLeft === 0,
+  // The first picture has its opening strokes and all available baked paintings.
+  ready: () => paint.seeded && bakedLeft === 0,
   sheet(open, label, key) {
     if (!sheets.length) return;
     if (!open) { sheetKey = ''; closeSheet(); return; }

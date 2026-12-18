@@ -1,13 +1,14 @@
-// The board's entry: loads the engine, the hand lettering, the paint simulator and the scene, in that order (they
-// share a few globals, as in lab/html-in-canvas/05-impasto, where this was built), and hands back a small controller.
-// landing.js imports this lazily, and only where the browser can draw HTML into a canvas.
+// Loaded only for the wide, canvas-capable landing. Start mixing the
+// signature in parallel with the lazy renderer and its shader compilation.
+import './hic.js';
+import './hand.js';
+import {prime} from '../board-flight/autographs.js';
+import {imprint} from '../board-moments/plate.js';
 
 /**
  * Start the painter's board on the landing's sheets (#ground, #text, #mapl, #notes inside #stage).
  * site: landing.js's `site`; min: the smallest window the effect runs in; onMode(mode, why): 'live' | 'flat'.
  */
-let sheetPaint = null;
-
 export async function startBoard({site, min, lang = 'en', still = false, intro = false, copy, onMode} = {}) {
   window.SITE = site;
   window.__boardLang = lang;
@@ -23,19 +24,18 @@ export async function startBoard({site, min, lang = 'en', still = false, intro =
     ids: panel ? ['panel'] : [], external: true, html: () => '',
     el: () => panel, home: () => document.querySelector('.modal-backdrop'),
     onDismiss: () => document.querySelector('.grimoire .close-button')?.click(),
-    paint: (P, scale) => sheetPaint ? sheetPaint(P, scale) : {},
   };
   const boot = (f, key) => window.__boot?.step(f, key);
   boot(.3, 'canvas');
-  await import('./hic.js');
-  await import('./hand.js');
   if (window.HIC.supported()) {
     boot(.42, 'brushes');
-    await import('./vendor/paintsim.js');
-    await import('./vendor/paintsim.recipes.js');
+    if (import.meta.env.MODE !== 'reference' && new URLSearchParams(location.search).get('flight') !== 'off') {
+      imprint().catch(() => {}); // The scene awaits the same promise and handles failure.
+      const scale = Math.min(devicePixelRatio, Math.sqrt(window.HIC.defaultPixelBudget / (innerWidth * innerHeight)));
+      prime(lang, Math.max(1.5, Math.round(Math.min(2, scale) * innerWidth) / innerWidth));
+    }
     boot(.56, 'name');
-    await import('./paintname.js');
-    sheetPaint = (await import('./sheetpaint.js')).paint;
+    document.documentElement.classList.add('painted');
   }
   boot(.68, 'mix');
   await import('./scene.js');

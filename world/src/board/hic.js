@@ -61,6 +61,7 @@ HIC.features = function () {
   } catch (error) { /* an exotic browser: treat as unsupported */ }
   return f;
 };
+HIC.defaultPixelBudget = 5.2e6;
 HIC.supported = function () {
   const f = HIC.features();
   return !!(f.markup && f.paint && f.webgl);
@@ -124,7 +125,7 @@ HIC.start = function (options) {
   const stage = options.stage || document.getElementById('stage');
   const minWidth = options.minWidth || 900;
   const minHeight = options.minHeight || 560;
-  const pixelBudget = options.pixelBudget || 5.2e6;
+  const pixelBudget = options.pixelBudget || HIC.defaultPixelBudget;
   const reduced = !!window.__boardStill || matchMedia('(prefers-reduced-motion: reduce)').matches || flag('still');
 
   const layers = (options.layers || []).map((entry, index) => {
@@ -256,6 +257,13 @@ HIC.start = function (options) {
       powerPreference: 'high-performance', preserveDrawingBuffer: !!options.preserve,
     });
   } catch (error) { note('webgl: ' + error); }
+  // A software compositor can expose the full API but take hundreds of
+  // milliseconds per frame. The regular page has its own two art controls.
+  const rendererInfo = gl?.getExtension('WEBGL_debug_renderer_info');
+  if (rendererInfo && /SwiftShader|llvmpipe|Software Rasterizer/i.test(gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL))) {
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    gl = null;
+  }
   const currentApi = gl && typeof gl.texElementSubImage2D === 'function' && typeof canvas.updateElementGeometry === 'function';
   const earlierApi = gl && typeof gl.texElementImage2D === 'function';
   if (!gl || !(currentApi || earlierApi) || typeof canvas.requestPaint !== 'function') {
@@ -273,6 +281,7 @@ HIC.start = function (options) {
   gl.getExtension('EXT_color_buffer_half_float');
   gl.getExtension('OES_texture_float_linear');
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+  const parallel = gl.getExtension('KHR_parallel_shader_compile');
 
   /* ---------------------------------------------------------------- GL helpers: the `g` object scenes use */
 
@@ -287,8 +296,12 @@ HIC.start = function (options) {
       gl.attachShader(program, shader);
       return shader;
     });
+    // Every sheet quad uses this location. Its VAO can be prepared
+    // immediately without waiting for the fragment shader to compile.
+    const uv = vertexSource.includes('in vec2 aUV;');
+    if (uv) gl.bindAttribLocation(program, 0, 'aUV');
     gl.linkProgram(program);
-    return { p: program, shaders, u: null, ok: null, name: name || '', unit: 0 };
+    return { p: program, shaders, uv, u: null, ok: null, name: name || '', unit: 0 };
   }
 
   // Checks a program on first use and reads its uniforms. Throws with the compiler's message if it failed.
@@ -402,6 +415,7 @@ HIC.start = function (options) {
     gl,
     LIB,
     ready,
+    compiled: P => P.ok !== null || !parallel || gl.getProgramParameter(P.p, parallel.COMPLETION_STATUS_KHR),
     aniso,
 
     /* a fragment program for full-target passes; the library is put in front */
@@ -521,7 +535,7 @@ HIC.start = function (options) {
     /* a vertex array. attributes: [{name, size, data (Float32Array) | buffer, stride, offset, divisor}] bound to the
        locations of program P; index: Uint16Array. Returns {vao, buffers}. */
     geometry(P, attributes, index) {
-      ready(P);
+      if (!P.uv || attributes.some(a => a.name !== 'aUV')) ready(P);
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
       const buffers = [];
@@ -533,7 +547,7 @@ HIC.start = function (options) {
           gl.bufferData(gl.ARRAY_BUFFER, a.data, a.dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
         } else gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         buffers.push(buffer);
-        const location = gl.getAttribLocation(P.p, a.name);
+        const location = P.uv && a.name === 'aUV' ? 0 : gl.getAttribLocation(P.p, a.name);
         if (location < 0) continue;
         gl.enableVertexAttribArray(location);
         gl.vertexAttribPointer(location, a.size, gl.FLOAT, false, a.stride || 0, a.offset || 0);
@@ -595,12 +609,13 @@ void main() {
       const next = size ? [size.inlineSize, size.blockSize] : null;
       const changed = !next !== !devicePx || (next && (next[0] !== devicePx[0] || next[1] !== devicePx[1]));
       devicePx = next;
-      if (changed && diag.mode === 'live') { sizeCanvas(); canvas.requestPaint(); }
+      if (changed && diag.mode === 'live' && sizeCanvas(true)) canvas.requestPaint();
     });
     try { observer.observe(canvas, boxed ? { box: 'device-pixel-content-box' } : {}); } catch (error) { observer.observe(canvas); }
   }
 
-  function sizeCanvas() {
+  function sizeCanvas(onlyIfChanged = false) {
+    const oldW = view.W, oldH = view.H, oldDpr = view.dpr;
     view.W = root.clientWidth || innerWidth;
     view.H = innerHeight;
     view.dpr = Math.min(2, Math.max(1, devicePixelRatio || 1));
@@ -612,6 +627,10 @@ void main() {
     const exact = devicePx && scale >= real - 1e-3 && Math.abs(devicePx[0] - view.W * real) <= 2 && Math.abs(devicePx[1] - view.H * real) <= 2;
     const w = exact ? devicePx[0] : Math.max(2, Math.round(view.W * scale));
     const h = exact ? devicePx[1] : Math.max(2, Math.round(view.H * scale));
+    // The window resize handler usually sized the buffer already. Only a
+    // different physical grid needs a second upload from ResizeObserver.
+    if (onlyIfChanged && oldW === view.W && oldH === view.H && oldDpr === view.dpr &&
+        view.pw === w && view.ph === h) return false;
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -621,6 +640,7 @@ void main() {
     view.k = w / view.W;
     for (const layer of layers) { layer.need = true; layer.lastM = ''; }
     if (app.live && scene.resize) guard('resize', () => scene.resize(app));
+    return true;
   }
 
   /* ---------------------------------------------------------------- pictures of the layers */
@@ -719,13 +739,16 @@ void main() {
   }
 
   // The browser tells us which layers changed; this is the only moment their pictures can be taken.
+  let deferredPaint = false;
   function onPaint(event) {
     diag.paints++;
     if (diag.mode !== 'live') return;
     const changed = event.changedElements ? new Set(event.changedElements) : null;
+    const covered = app.moments?.coversBoard;
+    if (covered) deferredPaint = true;
     for (const layer of layers) {
       if (!changed || changed.has(layer.el)) layer.need = true;
-      if (layer.need) {
+      if (layer.need && !covered) {
         upload(layer);
         if (!layer.need && scene.picture) guard('picture', () => scene.picture(app, layer));
       }
@@ -874,7 +897,10 @@ void main() {
     rafId = 0;
     if (diag.mode !== 'live') return;
     rafId = requestAnimationFrame(tick);
-    if (document.hidden) { lastNow = 0; return; }
+    // The preserved page stays visible above and below a tear in the paper.
+    // No second full-size GL render while an interactive scene has the screen.
+    if (document.hidden || app.moments?.coversBoard) { lastNow = 0; return; }
+    if (deferredPaint) { deferredPaint = false; canvas.requestPaint(); }
     const dt = lastNow ? Math.min(.05, (now - lastNow) / 1000) : 1 / 60;
     lastNow = now;
     app.dt = dt;

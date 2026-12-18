@@ -1,0 +1,137 @@
+import {followMap} from './hover.js';
+import {firstTouch} from './glimpse.js';
+import {timeline} from './time.js';
+import {signatures} from './autographs.js';
+import {instruments} from './tools.js';
+import {tide} from './tide.js';
+import {murmuration} from './flock.js';
+import {wetPaint} from './wet.js';
+import {gestures} from './gestures.js';
+import {sunshine} from './sun.js';
+
+function uploadKnife(g,plate){
+  const pixels=plate.pixels??Uint8Array.from(atob(plate.rgba),v=>v.charCodeAt(0));
+  return {texture:g.texture(pixels,plate.w,plate.h,{wrap:'clamp'}),w:plate.w,h:plate.h,pixels};
+}
+
+export function makeFlight(plate){
+  const enabled=new URLSearchParams(location.search).get('flight')!=='off';
+  const clock=timeline();
+  const autograph=(lang,size,scale)=>enabled?signatures.take(lang,size,scale):
+    NAMEPAINT.paint(PaintSim,lang,size,scale);
+  const marks=(slots,scale)=>enabled?signatures.strokes(slots,scale):
+    NAMEPAINT.strokes(PaintSim,slots,scale);
+  function ready(app,lang,lay,job){
+    // Debounce resizing, but don't delay an explicit language change.
+    if(job.key&&lang===job.lang&&performance.now()-lay.changedAt<=220)return false;
+    return !enabled||signatures.ready(lang,lay,Math.max(1.5,Math.min(2,app.view.k)));
+  }
+  let glimpse,tips,wash,flock,sky,knife,light,context,live=false,print,oil,hover=0;
+  // The board calls enter only for the first departure from its opening
+  // stack. Later Space toggles and returning from a paper never arm it.
+  let arriving=false,openingFlight=false;
+  const liftAt=.22;
+  function enter(){arriving=enabled}
+  const syncMap=followMap();
+  function hit(app,pose,site,reading){if(live)syncMap(app,pose,site,reading)}
+  const input=enabled&&gestures(()=>live&&!context?.app.moments?.coversBoard?context:null,launch);
+  if(enabled)addEventListener('click',e=>{
+    if(!live||!context||!context.app.live||context.reading||context.pose.e>.01)return;
+    const button=e.target?.closest?.('.top [data-action="theme"]');
+    if(!button)return;
+    const box=button.getBoundingClientRect();
+    arriving=false;
+    input.cancel();oil.clear();flock.clear();
+    wash.start(context,[box.x+box.width/2,box.y+box.height/2]);
+  },true);
+  function launch(){
+    if(!live||!context||flock.active||context.reading||!print)return;
+    oil.clear();flock.start(context,print,print);
+    printed(context.app,context.job);
+  }
+  function init(app,vs,palette){
+    context=null;live=false;
+    if(!enabled)return;
+    glimpse=firstTouch(app.g);
+    tips=instruments();
+    wash=tide(app.g);
+    sky=sunshine(app.g);
+    const imprint=uploadKnife(app.g,plate);
+    knife=imprint.texture;
+    oil=wetPaint(app.g,vs,palette,imprint);
+    flock=murmuration(app.g);
+  }
+  function impression(app,lay,N,lang,job){
+    if(!enabled)return;
+    input.cancel();oil?.clear();
+    const next={N,lang,box:lay.name.slice(0,2).concat([N.W,N.H])};
+    if(print?.lang!==lang)wash.clear();
+    if(live&&context&&print&&print.lang!==lang&&!context.reading&&context.pose.e<.01){
+      flock.start(context,print,next,true);
+    }else flock.clear();
+    print=next;
+  }
+  function printed(app,job){
+    if(flock?.active){job.start=app.time-4;job.wroteLang=print.lang}
+  }
+  function step(app,pose,lay,job,paint,active,reading,project,toSheet,noise){
+    live=enabled&&active;
+    if(!live){
+      app.moments?.place({app,pose,lay,reading,project});
+      arriving=openingFlight=false;
+      if(context){input.cancel();oil.clear();flock.clear();wash.clear();context=null}
+      return '';
+    }
+    clock.step(app);
+    context={app,clock,pose,lay,job,paint,reading,project,toSheet,print,knife,oil,noise};
+    if(reading||pose.target>0){
+      arriving=false;
+      input.cancel();oil.clear();flock.clear();
+      openingFlight=false;
+    }else if(arriving&&pose.e<=liftAt&&print&&job.key===lay.key){
+      arriving=false;
+      if(!wash.active&&!paint.down){launch();openingFlight=flock.active}
+    }
+    context.busy=arriving||flock.active||wash.active;
+    hover=input.step();
+    const wingKey=flock.step(context);
+    light=sky.step(app,clock,reading,flock.gust);
+    const nib=tips.step(context,input.dragging||paint.down);
+    const arrival=openingFlight?(flock.active?'flying':'settled'):null;
+    app.moments?.place(context,tips.brush,arrival,input.dragging||paint.down);
+    if(!flock.active)openingFlight=false;
+    return [light.key,nib,wingKey,glimpse.step(context,hover),wash.step(context),oil.step(),hover.toFixed(2)].join('|');
+  }
+  function sheet(i,u){
+    if(i===1)u.uTextMask=u.uName;
+    u.uSun=live?light.sun:[0,0,0,0];
+    u.uFlight=[-1,hover,0,0];
+    if(!live)return;
+    u.uLamp=light.lamp;
+    tips.sheet(i,u,knife);
+    if(i===2&&u.uViewRay){
+      // The little topographic cuts cast their shadows away from the
+      // same window as the ridges in the oil. Keep the original viewpoint.
+      const ray=u.uViewRay,reach=Math.hypot(ray[2],ray[3])*.96;
+      const norm=Math.hypot(light.lamp[0],light.lamp[1]);
+      u.uViewRay=[ray[0],ray[1],-light.lamp[0]*reach/norm,-light.lamp[1]*reach/norm];
+    }
+    if(i===1){
+      // A fast entry can catch the initial signature mid-stroke. Finish
+      // the remaining ink with the closing sheets before it takes flight.
+      if(arriving){
+        const t=Math.min(1,Math.max(0,(1-context.pose.e)/(1-liftAt)));
+        u.uWrite+=(1.01-u.uWrite)*t*t*(3-2*t);
+      }
+      u.uMatTex=light.atlas;u.uPaint=knife;flock.sheet(u);glimpse.sheet(u);
+    }else u.uAtlasD=light.atlas;
+  }
+  function overlay(u){if(live)oil.draw(u,light)}
+  function above(){if(live){flock.draw();glimpse.draw()}}
+  function finishFrame(){if(live)wash.finish(light,knife)}
+  function tool(el,run,period){return live&&tips.start(context,el,run,period)}
+  return {init,enter,hit,tool,marks,autograph,ready,print:impression,printed,step,sheet,overlay,above,finishFrame,
+    extend:clip=>live&&tips.extend(clip),
+    artwork:(name,c)=>enabled&&input.artwork(name,c),
+    canNudge:(lay,a,b)=>!live||input.canNudge(lay,a,b),handling:e=>enabled&&input.owns(e)};
+}

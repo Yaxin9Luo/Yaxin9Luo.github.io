@@ -1,0 +1,245 @@
+// Run against the real bilingual landing and its HIC renderer. Only the
+// homepage is exercised. Never launch a game, a 3D world or an external URL.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+
+const browser=await chromium.launch({channel:'chrome'});
+const built=process.argv.includes('--built');
+const home=built?'http://landing.test/':new URL('../../local/board-moments.html',import.meta.url).href;
+const issues=[];
+const slit='[data-moment=sea]',brush='[data-moment=brush]';
+async function visit({width=1440,height=900,mobile=false,reduced=false,lang='zh',plain=false}={}){
+  const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,
+    colorScheme:'light',reducedMotion:reduced?'reduce':'no-preference'});
+  p.setDefaultTimeout(26000);
+  p.on('pageerror',e=>issues.push(e.message.slice(0,164)));
+  p.on('console',e=>{if(e.type()==='error'||/GL_INVALID|Interactive paper|homepage art/.test(e.text()))issues.push(e.text().slice(0,164))});
+  if(built){
+    // Map same-origin requests to the assembled files directly, with no server.
+    await p.route('**/*',async r=>{
+      const u=new URL(r.request().url());
+      if(u.hostname!=='landing.test')return r.abort();
+      const key=u.pathname==='/'?'index.html':u.pathname.slice(1);
+      const file=fileURLToPath(new URL('../dist/'+key,import.meta.url));
+      const fallback=fileURLToPath(new URL('../../'+key,import.meta.url));
+      if(existsSync(file))return r.fulfill({path:file});
+      if((key.startsWith('images/')||key.startsWith('files/'))&&existsSync(fallback))return r.fulfill({path:fallback});
+      issues.push('Missing '+key);return r.fulfill({status:404});
+    });
+  }
+  await p.goto(home+'?lang='+lang+(plain?'&fx=off':''));
+  await p.waitForSelector('.folio-pins',{state:'attached'});
+  await p.waitForSelector('#boot:not(.out)',{state:'hidden'});
+  await p.evaluate(()=>document.fonts.ready.then(()=>true));
+  if(!mobile&&!plain)await p.waitForFunction(()=>window.__board?.ready()&&__board.app.live);
+  return p;
+}
+const centre=(p,s)=>p.evaluate(sel=>{
+  const r=document.querySelector(sel)?.getBoundingClientRect();
+  if(!r?.width||!r.height)throw Error('No hit area for '+sel);
+  return [r.x+.5*r.width,r.y+.5*r.height];
+},s);
+async function aim(p,s){
+  await p.mouse.move(...await centre(p,s));
+  // Let HTML-in-Canvas fit its inverse projection at the pointer.
+  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+  return centre(p,s);
+}
+async function click(p,s){await p.mouse.click(...await aim(p,s))}
+const closed=p=>p.waitForFunction(()=>!document.querySelector('.folio-room').open);
+const showing=(p,what)=>p.waitForFunction(k=>document.querySelector('.folio-room.ready[open]')?.dataset.kind===k,what);
+const cue=(p,kind)=>p.waitForFunction(k=>document.querySelector('.folio-guide')&&document.querySelector('.folio-pins').dataset.cue===k,kind);
+async function checkDesktop(){
+  const p=await visit();
+  assert.equal(await p.evaluate(()=>__impasto.intro),true);
+  await p.evaluate(()=>{
+    const g=__board.app.g,draw=g.draw;
+    const order=window.firstFlight={peak:-1,overlap:false,sawSea:false};
+    // Keep evidence of the brief highlight even if the test process is
+    // busy when Chrome paints it. Do not make the page wait for the test.
+    const pins=document.querySelector('.folio-pins');
+    const result=new MutationObserver(()=>{
+      if(pins.dataset.cue==='sea'&&document.querySelector('.folio-guide')){
+        order.sawSea=true;result.disconnect();
+      }
+    });
+    result.observe(pins,{attributes:true,attributeFilter:['data-cue']});
+    g.draw=function(...args){
+      const uniform=args[3],t=uniform?.uFlight?.[0];
+      if(uniform?.uKind===1&&t>=0){
+        order.peak=Math.max(order.peak,t);
+        if(document.querySelector('.folio-guide'))order.overlap=true;
+      }
+      return draw.apply(this,args);
+    };
+  });
+  await p.keyboard.press('Space');
+  assert.equal(await p.locator('.enter-hint[data-kind=layers]').isVisible(),false,'no layer tip flashes before the bird');
+  await p.waitForFunction(()=>window.firstFlight.sawSea).catch(async error=>{
+    console.error('Flight state',await p.evaluate(()=>({
+      ...window.firstFlight,mode:document.documentElement.className,frames:__board.app.frameCount,
+      intro:__impasto.intro,spread:__impasto.pose.e,pins:!document.querySelector('.folio-pins').hidden,
+      hidden:document.hidden,live:__board.app.live,time:__board.app.time
+    })));
+    throw error;
+  });
+  assert.equal(await p.evaluate(()=>document.querySelector('.folio-pins').innerText.trim()),'');
+  const motion=await p.evaluate(()=>window.firstFlight);
+  assert.ok(motion.peak>.94&&!motion.overlap,'the swallow has landed before the first feather');
+  const [x,y]=await centre(p,slit);
+  assert.ok(Math.abs(x-720)<52&&Math.abs(y-450)<54,'cut sits between columns');
+  await click(p,slit);
+  await showing(p,'sea');
+  await p.waitForFunction(()=>document.querySelector('.folio-stage').dataset.whale==='live'&&
+    document.querySelector('.folio-whale').style.clipPath==='none');
+  assert.equal(await p.locator('.folio-guide').count(),0);
+  assert.ok(await p.locator('.folio-hint').evaluate(el=>el.getBoundingClientRect().width<=1));
+  const paused=await p.evaluate(()=>[__board.app.frameCount,__board.app.diag.uploads]);
+  await p.mouse.move(800,540);
+  await p.waitForTimeout(180);
+  assert.deepEqual(await p.evaluate(()=>[__board.app.frameCount,__board.app.diag.uploads]),paused);
+  await p.mouse.move(748,829);await p.mouse.down();
+  await p.mouse.move(741,592,{steps:12});await p.mouse.up();
+  await closed(p);
+  await cue(p,'brush');
+  const [bx,by]=await aim(p,brush);
+  await p.mouse.down();
+  for(let j=1;j<=26;j++)await p.mouse.move(bx+226*j/26,by-108*Math.sin(Math.PI*j/26));
+  await showing(p,'brush');
+  assert.equal(await p.locator('.folio-hint').getAttribute('data-key'),'release');
+  await p.mouse.up();
+  await p.waitForSelector('[data-key=again]');
+  const signature=()=>p.evaluate(()=>{
+    const c=document.querySelector('.folio-painting');
+    const bytes=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    let code=0,blue=0;
+    for(let i=0;i<bytes.length;i+=68){
+      if(bytes[i+2]>bytes[i]*1.4)blue++;
+      code=(Math.imul(code,31)+bytes[i])>>>0;
+    }
+    return [code,blue];
+  });
+  const first=await signature();assert.ok(first[1]>1500);
+  console.log('Feathers OK · the swallow settles before the sea cue and the pen waits for the sea to close');
+  await p.mouse.move(328,517);await p.mouse.down();await p.mouse.move(887,390,{steps:22});await p.mouse.up();
+  await p.waitForSelector('[data-key=again]');
+  const second=await signature();
+  assert.ok(second[1]>1500&&second[0]!==first[0],'different strokes produce different blooms');
+  await p.keyboard.press('Escape');await closed(p);
+  assert.equal(await p.evaluate(()=>!!document.querySelector('.folio-guide')),false);
+  assert.equal(await p.evaluate(()=>document.activeElement?.matches('[data-moment]')),false);
+  const changes=await p.evaluate(()=>{
+    const {app}=__board,dirty=app.dirty,changed=[];
+    app.dirty=layer=>{changed.push(layer?.id||'all');dirty(layer)};
+    try{
+      for(const node of document.querySelectorAll('.mapbox .node')){
+        node.focus({preventScroll:true});
+        if(!node.classList.contains('on')||!__impasto.lay.card[2])throw Error('Missing research note');
+      }
+    }finally{app.dirty=dirty}
+    return changed;
+  });
+  assert.deepEqual(changes,Array(8).fill('mapl'),'a note should only refresh the map');
+  await p.locator('.mapbox .node[data-id="ad"]').focus();
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(()=>location.hash==='#paper/autodesign');
+  await p.keyboard.press('Escape');await p.waitForSelector(slit);
+  await click(p,'.top [data-portfolio]');await p.waitForSelector('.folio-menu[open]');
+  assert.match(await p.locator('.folio-menu button').first().textContent(),/3D 学院/);
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(()=>!document.querySelector('.folio-menu').open);
+  await click(p,'.top [data-action=games]');
+  await p.waitForFunction(()=>location.hash==='#section/games');
+  await p.waitForSelector('.folio-pins[hidden]',{state:'attached'});
+  await p.keyboard.press('Escape');
+  await p.waitForSelector(slit);
+  await click(p,'.top .nav [data-id=publications]');
+  await p.waitForFunction(()=>location.hash==='#section/publications');
+  assert.ok(await p.locator('#page-content [data-action=paper]').count());
+  await p.keyboard.press('Escape');await p.waitForSelector(slit);
+  await click(p,'.top [data-action=language][lang=en]');
+  await p.waitForFunction(()=>document.querySelector('[data-moment=sea]').ariaLabel.includes('A Sea')&&
+    __impasto.paintJob.lang==='en'&&__impasto.paintJob.key===__impasto.lay.key);
+  await p.waitForTimeout(2800);
+  assert.ok(!await p.locator('.folio-guide').count());
+  await p.setViewportSize({width:1260,height:600});
+  // Wait for the projected short-screen cut, not a wall-clock estimate
+  // of when Chromium will have resized the HIC layers.
+  await p.waitForFunction(()=>__board.app.view.W===1260&&__board.app.view.H===600&&
+    document.querySelector('[data-moment=sea]').clientHeight===186);
+  const pos=await centre(p,slit);
+  assert.ok(Math.abs(pos[0]-630)<40&&Math.abs(pos[1]-300)<48,'short display cut '+pos.join(', '));
+  await click(p,brush);await showing(p,'brush');
+  await click(p,'.folio-room [data-back]');await closed(p);
+  assert.ok(await p.evaluate(()=>__board.app.live&&location.hash.length<2));
+  await p.close();
+  console.log('Desktop OK · arrival → tear → drag shut → pen → two distinct flowers → games, papers, language and narrow window');
+}
+async function checkShortcuts(){
+  const p=await visit();
+  // Hold the board's own animation clock mid-flight. Entering the sea early
+  // should consume the first invitation and defer the second until landing.
+  await p.keyboard.press('Space');
+  await p.waitForFunction(()=>{
+    if(!document.querySelector('.folio-pins:not([hidden])'))return false;
+    __board.app.clock=true;
+    return true;
+  });
+  await click(p,slit);await showing(p,'sea');
+  await p.keyboard.press('Escape');await closed(p);
+  assert.equal(await p.locator('.folio-guide').count(),0);
+  await p.evaluate(()=>{__board.app.clock=false});
+  await cue(p,'brush');
+  await click(p,slit);await showing(p,'sea');
+  await p.keyboard.press('Escape');await closed(p);
+  await p.waitForTimeout(230);
+  assert.equal(await p.locator('.folio-guide').count(),0,'no repeated invitations');
+  await p.close();
+  console.log('Shortcuts OK · early click during the swallow and repeated visit');
+}
+async function checkPhone(){
+  const p=await visit({mobile:true,width:390,height:844});
+  await p.locator(slit).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await p.waitForFunction(()=>{
+    const el=document.querySelector('[data-moment=sea]'),r=el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+  });
+  await cue(p,'sea');
+  const before=await p.evaluate(()=>document.querySelector('.landing').scrollTop);
+  await p.touchscreen.tap(...await centre(p,slit));await showing(p,'sea');
+  await p.touchscreen.tap(...await centre(p,'.folio-room [data-back]'));await closed(p);
+  assert.equal(await p.evaluate(()=>document.querySelector('.landing').scrollTop),before);
+  await cue(p,'brush');
+  await p.touchscreen.tap(...await centre(p,brush));await showing(p,'brush');
+  await p.touchscreen.tap(...await centre(p,'.folio-room [data-back]'));await closed(p);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await p.close();console.log('Touch OK · horizontal slit, scroll restoration and brush');
+}
+async function checkStill(){
+  const p=await visit({reduced:true,lang:'en',plain:true});
+  const cut=p.locator(slit);
+  await cut.focus();await p.keyboard.press('Enter');await showing(p,'sea');
+  assert.equal(await p.locator('.folio-stage').getAttribute('data-whale'),'plate');
+  await p.keyboard.press('Escape');await closed(p);
+  assert.ok(await p.evaluate(()=>document.activeElement.matches('[data-moment=sea]')));
+  await p.locator(brush).focus();await p.keyboard.press('Space');await showing(p,'brush');
+  await p.waitForSelector('[data-key=again]');
+  await p.keyboard.press('Escape');await closed(p);
+  assert.equal(await p.locator('.folio-guide').count(),0);
+  await p.close();console.log('Keyboard and reduced motion OK · direct still views and focus return');
+}
+try{
+  console.log('Chrome',browser.version(),built?'site build':'standalone');
+  await checkPhone();await checkStill();await checkShortcuts();await checkDesktop();
+  assert.deepEqual(issues,[]);
+}catch(error){
+  console.error(error);process.exitCode=1;
+}finally{
+  if(issues.length)console.error(issues.slice(0,12));
+  // On macOS, Chrome's crash reporter and updater can inherit stderr and
+  // keep Node alive after the tested pages and the browser have exited.
+  await Promise.race([browser.close(),new Promise(resolve=>setTimeout(resolve,3500))]);
+}
+process.exit(process.exitCode||0);

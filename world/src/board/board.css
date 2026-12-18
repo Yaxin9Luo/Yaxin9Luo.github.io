@@ -220,6 +220,9 @@ html.gl .board .mapbox .phase{opacity:0}
 .board .mapbox .nm{font:500 calc(13.5px*var(--mk)) var(--mono);fill:var(--ink);letter-spacing:-.02em}
 .board .mapbox .vn{fill:var(--pencil)}
 .board .mapbox .loopt{fill:var(--ink);font-weight:700}
+/* The shader paints the active dot. Animating the invisible SVG radius
+   would re-upload the entire research sheet on every transition frame. */
+html.gl .board .mapbox .node .o{transition:none}
 html.gl .board .mapbox .crv,html.gl .board .mapbox .trk,html.gl .board .mapbox .node .o,html.gl .board .mapbox .loopm,html.gl .board .mapbox .looph,html.gl .board .mapbox .tok{opacity:0}
 .board .mapwin .legend{color:var(--pencil)}
 .board .mapwin .legend i{width:16px;height:8px;border-radius:2px;border:0;background:var(--ultra)}
@@ -414,7 +417,20 @@ html.gl .board .grimoire{position:absolute;left:0;top:0;width:min(940px,calc(100
 .experience:not(.playing) .grimoire-pages{flex:1;width:100%;border-radius:3px;overflow:hidden}
 .experience:not(.playing) .page-header>span::before{content:"yaxin-luo / "}
 .experience.playing .modal-journey,.experience.playing .modal-quests{display:none}
-/* the title: white serif over one loaded stroke (a PaintSim picture once it has been painted) */
+/* These PaintSim strokes never change. CSS fetches each when its
+   panel first uses it, without simulating and encoding it at startup. */
+html.painted{
+  --swash:url(./baked/sheets/swash.webp);
+  --under:url(./baked/sheets/under.webp);
+  --mm:url(./baked/sheets/mm.webp);
+  --ev:url(./baked/sheets/ev.webp);
+  --pt:url(./baked/sheets/pt.webp);
+  --stroke:url(./baked/sheets/stroke.webp);
+  --wash-mm:url(./baked/sheets/wash-mm.webp);
+  --wash-ev:url(./baked/sheets/wash-ev.webp);
+  --wash-pt:url(./baked/sheets/wash-pt.webp);
+  --mix:url(./baked/sheets/mix.webp);
+}
 .experience:not(.playing) .journal-heading h2{display:inline-block;margin-left:-.7em;padding:10px 1.05em 13px .95em;color:#fff;background:#1B2A9E;border-radius:4px;text-shadow:none}
 html.painted .experience:not(.playing) .journal-heading h2{background:var(--swash) center/100% 100% no-repeat;border-radius:0}
 .experience:not(.playing) .journal-heading h2 *{color:inherit}
@@ -603,7 +619,7 @@ html.board-intro .experience>.mascot-guide.ec-docked[data-state=idle]{opacity:0;
 .board .brand .crumb{font:500 12.5px var(--mono);letter-spacing:.01em;color:var(--pencil)}
 @keyframes crest-press{0%{opacity:0;scale:1.45;rotate:-9deg}45%{opacity:1;scale:.9;rotate:1deg}62%{scale:.95}100%{opacity:1;scale:1;rotate:0deg}}
 @keyframes crest-again{0%{scale:1}40%{scale:.88;rotate:2deg}100%{scale:1;rotate:0deg}}
-html:not(.still) .board .brand .crest{animation:crest-press .42s cubic-bezier(.3,.9,.3,1) .5s backwards}
+html.flat:not(.still) .board .brand .crest{animation:crest-press .42s cubic-bezier(.3,.9,.3,1) .5s backwards}
 html:not(.still) .board .brand:is(:hover,:focus-visible) .crest{animation:crest-again .32s cubic-bezier(.3,.9,.3,1)}
 .board .nav a{font-size:16.5px;font-weight:600;letter-spacing:.006em;padding:8px 12px 10px;color:var(--ink)}
 /* plain rendering: a brush stroke drawn in under the word (with the effect on, the board lays real paint there) */

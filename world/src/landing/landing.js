@@ -10,6 +10,8 @@ import {notesHTML} from '../board/notes.js';
 export const MUSEUM_URL = lang => `/yuanmingyuan.html?composition=xianfaqiao&planting=western&court=garden-r4&yangquelong=refined-r1&lang=${lang}`;
 
 
+// Only the archived comparison builds use the original, direct Academy entry.
+const artwork = import.meta.env?.MODE !== 'reference';
 export const landingCopy = {
   en: {
     nav: {about: 'About Me', research: 'Research', publications: 'Publications', projects: 'Projects', blog: 'Blog', cv: 'CV'}, heroName: 'Yaxin Luo',
@@ -19,7 +21,7 @@ export const landingCopy = {
     email: 'Email', cv: 'CV', tour: 'CV Tour',
     mapTitle: 'one question · three phases', mapHint: 'hover a node', lgPaper: 'paper / project', lgLoop: 'model ⟲ harness loop', lgAll: 'all publications →',
     now: 'Now', nowT: 'research intern at Meituan M17 LongCat · open to research collaboration',
-    explore: 'Explore', academy: '3D Academy', games: 'Games', ymy: 'Yuanmingyuan',
+    explore: 'Explore', academy: '3D Academy', art: 'Art Portfolio', games: 'Games', ymy: 'Yuanmingyuan',
     paper: 'paper', code: 'code', open: 'details', map: 'Research map', name: 'Yaxin Luo',
   },
   zh: {
@@ -30,7 +32,7 @@ export const landingCopy = {
     email: '邮件', cv: '简历', tour: 'CV 导览',
     mapTitle: '一个问题 · 三个阶段', mapHint: '悬停节点', lgPaper: '论文 / 项目', lgLoop: '模型 ⟲ harness 循环', lgAll: '全部论文 →',
     now: '现在', nowT: '美团 M17 LongCat 研究实习 · 欢迎研究合作',
-    explore: '探索', academy: '3D 学院', games: '游戏作品集', ymy: '圆明园',
+    explore: '探索', academy: '3D 学院', art: '美术作品集', games: '游戏作品集', ymy: '圆明园',
     paper: '论文', code: '代码', open: '详情', map: '研究地图', name: 'Yaxin Luo',
   },
 };
@@ -105,7 +107,7 @@ function top(lang = 'en') {
       <span class="lang" role="group" aria-label="${t.langSwitch}"><button type="button" data-action="language" aria-pressed="${lang !== 'zh'}" lang="en">EN</button><button type="button" data-action="language" aria-pressed="${lang === 'zh'}" lang="zh-CN">中</button></span>
       <button type="button" class="theme-button" data-action="theme" aria-label="${t.themeToggle}">${themeIcon()}</button>
       <button type="button" class="tour-chip" data-action="mascot-toggle" aria-controls="mascot-guide">${t.tour}</button>
-      <span class="explore" role="group" aria-label="${esc(t.explore)}"><a href="#" data-action="start">${ec.cube}<span>${t.academy}</span></a><a href="#section/games" data-action="games">${ec.game}<span>${t.games}</span></a><a data-museum-entry href="${MUSEUM_URL(lang)}">${ec.pavilion}<span>${t.ymy}</span></a></span>
+      <span class="explore" role="group" aria-label="${esc(t.explore)}"><a href="#" data-action="start"${artwork ? ' data-portfolio aria-haspopup="dialog"' : ''}>${ec.cube}<span>${artwork ? t.art : t.academy}</span></a><a href="#section/games" data-action="games">${ec.game}<span>${t.games}</span></a><a data-museum-entry href="${MUSEUM_URL(lang)}">${ec.pavilion}<span>${t.ymy}</span></a></span>
     </div>
   </header>`;
 }
@@ -194,13 +196,18 @@ export function renderExplore(lang = 'en') {
     + `</span>`;
 }
 
-function catmull(pts) {
-  let d = '';
+// Share the exact SVG control points with the board's painted ribbon.
+function catmull(start, pts) {
+  const segments = [];
+  let path = `M${start[0]} ${start[1]} L${pts[0][0]} ${pts[0][1]}`;
   for (let i = 0; i < pts.length - 1; i++) {
     const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2, k = 1 / 6;
-    d += ` C ${(p1[0] + (p2[0] - p0[0]) * k).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) * k).toFixed(1)}, ${(p2[0] - (p3[0] - p1[0]) * k).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) * k).toFixed(1)}, ${p2[0]} ${p2[1]}`;
+    const a = p1.map((v, j) => (v + (p2[j] - p0[j]) * k).toFixed(1));
+    const b = p2.map((v, j) => (v - (p3[j] - p1[j]) * k).toFixed(1));
+    path += ` C ${a.join(' ')}, ${b.join(' ')}, ${p2.join(' ')}`;
+    segments.push([p1, a.map(Number), b.map(Number), p2]);
   }
-  return d;
+  return {path, start, segments};
 }
 
 /** Below this map width the three columns no longer hold their words (the widest line clears its column by 8px at 546): the map switches to its compact layout. */
@@ -217,7 +224,11 @@ export function mapSVG(W, H, lang = 'en', {motion = true} = {}) {
   const zh = lang === 'zh';
   const gap = 12, colW = (W - gap * 2) / 3, mk = Math.max(.82, Math.min(1.12, colW / 230, H / 560));
   const head = 128 * mk, bottom = 64 * mk;
-  const cx = (c, f) => c * (colW + gap) + colW * f, cy = f => head + (H - head - bottom) * f;
+  const cx = (c, f) => c * (colW + gap) + colW * f;
+  // On short desktop windows leave a line between the pencilled question
+  // (+22) and the names above the two peaks (-36). Move the anchors and
+  // the painted curve together, keeping the link targets on the nodes.
+  const cy = f => head + Math.max((H - head - bottom) * f, 58 * mk + 18);
   let s = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${zh ? '研究地图：多模态、评测、后训练' : 'Research map: Multimodal, Eval, Post-training'}">`;
   mapPhases[zh ? 'zh' : 'en'].forEach((p, i) => {
     const x = i * (colW + gap), ix = x + 18 * mk;
@@ -231,13 +242,14 @@ export function mapSVG(W, H, lang = 'en', {motion = true} = {}) {
   s += `<g class="study" aria-hidden="true"><path class="rule" d="M8 ${base}H${W - 8}"/>${edges.map(x => `<path class="cons" d="M${x} ${head - 4}V${base + 5}"/>`).join('')}`;
   s += [8, ...edges].map((x, i) => `<path class="rule" d="M${x} ${base - 4}V${base + 4}"/><text class="tick" x="${x + 6}" y="${base + 15 * mk}">${years[i]}</text>`).join('');
   s += `<text class="note" x="${16 * mk}" y="${head + 22 * mk}">${zh ? 'harness 做的事，模型能自己做多少？' : 'how much can the model carry on its own?'}</text></g>`;
-  const L = mapNodes.find(n => n.lab === 'loop'), lx = cx(2, L.fx), ly = cy(L.fy), R = Math.min(colW * .34, 72 * mk);
+  const L = mapNodes.find(n => n.lab === 'loop'), lx = cx(2, L.fx), R = Math.min(colW * .34, 72 * mk);
+  const ly = Math.max(cy(L.fy), head + R + 26 * mk + 12);
   const nodes = mapNodes.filter(n => n !== L), pts = [...nodes.map(n => [Math.round(cx(n.col, n.fx)), Math.round(cy(n.fy))]), [Math.round(lx - R * .7), Math.round(ly + R * .72)]];
   // Straight lead-in, tangent to the first segment and clipped to the first column card (never below it).
   const [a, b] = pts, dx = b[0] - a[0], dy = b[1] - a[1];
   const k = Math.max(0, Math.min((H - 14 * mk - a[1]) / Math.max(1, -dy), (a[0] - 14 * mk) / Math.max(1, dx), .28));
   const start = [+(a[0] - dx * k).toFixed(1), +(a[1] - dy * k).toFixed(1)];
-  const d = `M${start[0]} ${start[1]} L${a[0]} ${a[1]}${catmull(pts)}`;
+  const ridge = catmull(start, pts), d = ridge.path;
   s += `<path class="trk" d="${d}"/><path class="crv" d="${d}"/>`;
   // Past the loop the ridge is not drawn yet: a dotted pencil line goes on up to the sheet's right edge, with an
   // arrow and a note. It starts clear of the loop and of the loop's two names. ext: the undrawn slope from the
@@ -265,7 +277,7 @@ export function mapSVG(W, H, lang = 'en', {motion = true} = {}) {
     s += `<circle cx="${x}" cy="${y}" r="22" fill="transparent"/></g>`;
   });
   // pts: node centres [x, y, id] in curve order, the loop's centre last; curve: the points the path runs through
-  return {svg: s + '</svg>', mk, path: d, ext, pts: [...nodes.map((n, i) => [pts[i][0], pts[i][1], n.id]), [lx, ly, L.id]], curve: [start, ...pts], loop: {x: lx, y: ly, R}};
+  return {svg: s + '</svg>', mk, ...ridge, ext, pts: [...nodes.map((n, i) => [pts[i][0], pts[i][1], n.id]), [lx, ly, L.id]], curve: [start, ...pts], loop: {x: lx, y: ly, R}};
 }
 
 /**
@@ -289,7 +301,7 @@ function compactMapSVG(W, lang, {motion}) {
     y0 += h + gap;
   });
   const H = y0 - gap, first = pts[0];
-  const d = `M${first.x} ${first.y - 104} L${first.x} ${first.y}${catmull([...pts.map(q => [q.x, q.y]), [Math.round(lx - R * .7), Math.round(ly - R * .72)]])}`;
+  const ridge = catmull([first.x, first.y - 104], [...pts.map(q => [q.x, q.y]), [Math.round(lx - R * .7), Math.round(ly - R * .72)]]), d = ridge.path;
   let out = `<svg class="compact" viewBox="0 0 ${W} ${H}" role="group" aria-label="${zh ? '研究地图：多模态、评测、后训练' : 'Research map: Multimodal, Eval, Post-training'}">${s}`;
   out += `<path class="trk" d="${d}"/><path class="crv" d="${d}"/>`;
   pts.forEach(({n, x, y}, i) => {
@@ -303,7 +315,7 @@ function compactMapSVG(W, lang, {motion}) {
   out += `<text class="loopt" x="${lx - r * .95}" y="${ly + 4}" text-anchor="middle" fill="var(--ec-accent)">${zh ? '模型' : 'model'}</text><text class="loopt" x="${lx + r * .95}" y="${ly + 4}" text-anchor="middle" fill="var(--ec-green)">harness</text>`;
   out += `<circle class="tok" r="4" cx="${lx + R}" cy="${ly}">${motion ? `<animateMotion dur="9s" repeatCount="indefinite" path="M0 0 a${R} ${R} 0 1 1 -${2 * R} 0 a${R} ${R} 0 1 1 ${2 * R} 0"/>` : ''}</circle>`;
   out += `<text class="nm lp" x="${col}" y="${ly - 1}">${L.name}</text><text class="vn" x="${col}" y="${ly + 14}">${esc(venue(L))}</text></g>`;
-  return {svg: out + '</svg>', mk, h: H, path: d, pts: [...pts.map(q => [q.x, q.y, q.n.id]), [lx, ly, L.id]], curve: pts.map(q => [q.x, q.y]), loop: {x: lx, y: ly, R}};
+  return {svg: out + '</svg>', mk, h: H, ...ridge, pts: [...pts.map(q => [q.x, q.y, q.n.id]), [lx, ly, L.id]], curve: pts.map(q => [q.x, q.y]), loop: {x: lx, y: ly, R}};
 }
 
 /** Hover-card markup for one map node. Links are real; the title opens the paper / project panel. */
@@ -341,12 +353,15 @@ function mountSheet(root, {lang = 'en', page, onChange, motion = true} = {}) {
     map = mapSVG(W, H, lang, {motion});
     if (compact) box.style.height = map.h + 'px';
     box.style.setProperty('--mk', map.mk.toFixed(3)); box.innerHTML = map.svg; box.appendChild(card);
-    if (pinned) showCard(pinned);
+    if (pinned) showCard(pinned, true);
     changed('map');
   }
-  function showCard(id) {
+  function showCard(id, reposition = false) {
     const box = root.querySelector('.mapbox'); if (!box || !map) return;
-    clearTimeout(hideTimer); pinned = id;
+    clearTimeout(hideTimer);
+    // Crossing the dot, text and transparent hit circle is still one hover.
+    if (pinned === id && !reposition) return;
+    pinned = id;
     box.querySelectorAll('.node').forEach(g => g.classList.toggle('on', g.dataset.id === id));
     card.innerHTML = cardHTML(id, lang); card.classList.add('show');
     const point = map.pts.find(p => p[2] === id), r = id === 'lc' ? map.loop.R : 8;
@@ -409,12 +424,19 @@ export function mountLanding(host, {lang = 'en', reducedMotion = false, getGuide
   // The site's panel (a section, a paper, a project, the map, settings) is the board's fifth sheet while the effect
   // runs: ui.js opens and fills it (.experience.reading); here the board is told to lift it or put it away.
   const experience = host.querySelector('.experience'), pageContent = host.querySelector('#page-content');
-  let panelKey = '';
+  let panelKey = '', moments;
+  if (artwork) import('../board-moments/index.js').then(({mountMoments}) => {
+    if (disposed) return;
+    moments = mountMoments({land, experience, lang: () => LANG, still: () => still, app: () => board?.app});
+    if (board?.app) board.app.moments = moments;
+    moments.refresh();
+  }).catch(error => console.warn('homepage art', error));
   function syncPanel() {
     const open = experience.classList.contains('reading') && !experience.classList.contains('playing');
     const route = /^#(section|paper|project)\/([\w-]+)/.exec(location.hash), id = route ? route[2] : '';
     const key = route ? route[1] + '/' + id : 'panel', turned = open && panelKey && key !== panelKey;
     panelKey = open ? key : '';
+    moments?.sync();
     if (!board?.app?.effects?.()) {      // the plain sheet: one element, so it settles again as the next page
       const sheet = turned && host.querySelector('.grimoire');
       if (sheet) { sheet.classList.remove('turn'); void sheet.offsetWidth; sheet.classList.add('turn'); }
@@ -447,6 +469,7 @@ export function mountLanding(host, {lang = 'en', reducedMotion = false, getGuide
   const big = () => innerWidth >= BOARD_MIN.width && innerHeight >= BOARD_MIN.height;
   const start = () => import('../board/index.js').then(m => m.startBoard({site, min: BOARD_MIN, lang: LANG, still, intro: opening(), copy: () => landingCopy[LANG], onMode: () => { land.classList.toggle('fx', !!board?.app?.effects?.()); dock(); }})).then(started => {
     board = started;
+    if (board.app) board.app.moments = moments;
     if (disposed) { board.app?.setEffects?.(false); return; }
     if (board.lang() !== LANG) board.setLanguage(LANG);
     applyMode(); dock();
@@ -478,12 +501,12 @@ export function mountLanding(host, {lang = 'en', reducedMotion = false, getGuide
       for (const [selector, key] of [['.xbtn:not(.save):not(.scrape) span', land.querySelector('.xbtn')?.getAttribute('aria-pressed') === 'true' ? 'collapse' : 'explode'], ['.xbtn kbd', 'hold'], ['.xbtn.save span', 'save'], ['.xbtn.scrape span', 'scrape']]) { const el = land.querySelector(selector); if (el) el.textContent = landingCopy[LANG][key]; }
       land.querySelector('.xbtn')?.setAttribute('data-tip', landingCopy[LANG].layersTip);
       { const hint = land.querySelector('.enter-hint'); if (hint) { const fresh = document.createElement('div'); fresh.innerHTML = enterHintHTML(LANG); hint.innerHTML = fresh.firstChild.innerHTML; } }
-      dock();
+      dock(); moments?.refresh();
     },
-    setReducedMotion(value) { still = !!value || matchMedia('(prefers-reduced-motion: reduce)').matches; root.classList.toggle('still', still); sheets?.map.setMotion(!still); },
+    setReducedMotion(value) { still = !!value || matchMedia('(prefers-reduced-motion: reduce)').matches; root.classList.toggle('still', still); sheets?.map.setMotion(!still); moments?.refresh(); },
     refresh() { window.__board?.measure?.(); sheets?.map.buildMap(); dock(); },
     pause() { paused = true; applyMode(); },
     resume() { if (!paused) return; paused = false; applyMode(); requestAnimationFrame(() => { window.__board?.measure?.(); dock(); }); },
-    destroy() { disposed = true; panelObserver.disconnect(); themeObserver.disconnect(); schemeQuery.removeEventListener?.('change', onScheme); board?.app?.setEffects?.(false); },
+    destroy() { disposed = true; moments?.destroy(); if (board?.app) board.app.moments = null; panelObserver.disconnect(); themeObserver.disconnect(); schemeQuery.removeEventListener?.('change', onScheme); board?.app?.setEffects?.(false); },
   };
 }
