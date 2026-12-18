@@ -15,17 +15,17 @@ export const profile = {
   role: bilingual('Machine Learning PhD Student', '机器学习博士生'),
   // One-line positioning and the author's own research statement (shared by the landing, About and _data/portfolio.json).
   positioning: bilingual(
-    'I study post-training for AI agents. I want models to spot and fix flaws in their own designs.',
-    '我研究智能体后训练，关注模型如何在反复改稿中学会判断设计的好坏。',
+    'I study post-training for AI agents. My focus is design taste and craftsmanship.',
+    'AI 能学会审美吗？我想让模型既有眼光，也有手艺。',
   ),
   intro: bilingual(
-    'Which result deserves the most space on a research poster? Is the main plot legible from across the room? At Meituan, I design evaluations and rewards to help LongCat 2.5 learn to make decisions like these.',
-    '把一篇论文做成海报，哪个结果最值得突出？站远几步，还能看清主图吗？我在美团参与 LongCat 2.5 的后训练，做评测、设计奖励，让模型学会这些取舍。',
+    'My research on artifact design spans websites, interactive art, and game art. At Meituan, I work on LongCat 2.5, exploring how models learn to choose a creative direction and carry it through to the smallest detail.',
+    '从网页设计到交互艺术、游戏美术，我偏爱风格鲜明、细节经得起推敲的作品。我在美团参与 LongCat 2.5 的后训练，想弄清楚模型怎样才能练出这样的本领。',
   ),
   affiliation: bilingual('MBZUAI · VILA Lab', 'MBZUAI · VILA 实验室'),
   bio: bilingual(
-    'I’m a PhD student in machine learning at MBZUAI’s VILA Lab, advised by Prof. Zhiqiang Shen. I started out studying how models connect language to images. These days I’m interested in what happens after a model understands a request and has to see it through.',
-    '我在 MBZUAI 的 VILA 实验室读机器学习博士，导师是 Zhiqiang Shen 教授。最早做视觉定位时，我关心的是模型能不能听懂一句话，在图里找对东西。现在我更好奇，听懂要求以后，它能不能把整件事做完、做好？',
+    'I’m a PhD student in machine learning at MBZUAI’s VILA Lab, advised by Prof. Zhiqiang Shen. I started out studying how models connect words to images. Now I’m interested in how they make creative decisions, from the overall feel of a piece to the details that bring it to life.',
+    '我在 MBZUAI 的 VILA 实验室读机器学习博士，导师是 Zhiqiang Shen 教授。最早做视觉定位时，我关心的是模型能不能根据一句话，在图里找对东西。现在，轮到模型自己创作了，我更好奇它为什么会这样设计，又怎么判断作品已经足够好。',
   ),
   portrait: '/images/Yaxin.JPG',
 };
@@ -47,8 +47,8 @@ export const research = [
       {title: bilingual('Iteration', '跟着模型调整训练'), text: bilingual('As the model improves, I look for tasks that still challenge it and check whether the rewards still distinguish good work from bad.', '模型进步后，哪些任务还值得练？原来的评分标准，还能分出两份设计的高下吗？')},
     ],
     next: bilingual(
-      'I want to test how well these skills transfer to more open-ended tasks.',
-      '接下来，我想看看这些能力能否迁移到更开放的任务上。',
+      'Can a model carry what it learns about composition and visual hierarchy from web design into game art?',
+      '模型在网页设计中学到的构图和主次关系，换到游戏美术里还能用得上吗？',
     ),
   },
 ];

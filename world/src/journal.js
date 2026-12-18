@@ -142,7 +142,7 @@ function researchQuestions(item, lang) {
 function researchView(lang) {
   return `${head(copy(lang, 'RESEARCH INTERESTS', '研究兴趣'), copy(lang, 'Research', '研究方向'), local(profile.positioning, lang), lang)}
   ${phaseWashes(lang)}
-  <div class="journal-research-opening">${loopMix(lang)}<span aria-hidden="true">${icon('orbit')}</span><p>${escape(copy(lang, 'Suppose an agent fixes an unreadable chart after a reminder. When it designs the next poster, will it notice the problem on its own?', '一张海报上的图例太小，提醒一句，模型就能改。可下次再做海报，它能自己发现这个问题吗？'))}</p></div>
+  <div class="journal-research-opening">${loopMix(lang)}<span aria-hidden="true">${icon('orbit')}</span><p>${escape(copy(lang, 'A designer decides what deserves attention and how to draw the eye there. How can we train models to make those choices across different media?', '做网页也好，设计游戏场景也好，创作者都得想清楚，第一眼想让人看到什么，又该怎样把目光引过去。这样的判断，模型能从哪些经验中学到？'))}</p></div>
   <div class="journal-research-list">${research.map((item, index) => `<article class="journal-research-item"><span class="journal-research-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span><div><p class="journal-eyebrow">${escape(copy(lang, 'LONG-HORIZON DESIGN', '多轮设计'))}</p><h3>${escape(local(item.title, lang))}</h3><p>${escape(local(item.description, lang))}</p>${researchQuestions(item, lang)}</div></article>`).join('')}</div>
   <div class="journal-next"><div><p>${escape(copy(lang, 'Related papers on training and evaluating agents.', '智能体训练与评测的相关论文'))}</p></div>${sectionButton('publications', copy(lang, 'Read publications', '阅读论文'))}</div>`;
 }

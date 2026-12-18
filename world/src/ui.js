@@ -46,7 +46,7 @@ const copy={
 
   portfolio:['Portfolio','个人资料'],academy:['3D Academy','3D 学院'],art:['Art Portfolio','美术作品集'],home:['Home','首页'],themeLight:['Switch to light theme','切换到浅色主题'],themeDark:['Switch to dark theme','切换到深色主题'],map:['World map','世界地图'],settings:['Settings','设置'],lang:['Language','语言'],sound:['Sound','声音'],
   eyebrow:['PERSONAL WEBSITE','个人网站'],hero:['Yaxin Luo','Yaxin Luo'],
-  intro:['I’m a PhD student at MBZUAI. I study how AI agents learn to plan, evaluate and revise their own designs.','我在 MBZUAI 读博士，研究怎样让智能体自己规划设计、检查效果，再动手修改。'],
+  intro:['I’m a PhD student at MBZUAI. I study how AI agents develop design taste and craftsmanship.','我在 MBZUAI 读博士，关心的是 AI 如何学会欣赏和创作好作品。'],
   primary:['View portfolio','查看个人资料'],explore:['Explore the academy','探索学院'],papers:['Publications','学术论文'],projects:['Projects','研究项目'],blog:['Yaxin\'s Blog','Yaxin 的博客'],blogShort:['Blog','博客'],cvShort:['CV','简历'],cv:['Download CV','下载简历'],garden:['Yuanmingyuan','圆明园'],
   name:['Yaxin Luo','Yaxin Luo'],role:['ML PHD STUDENT · MBZUAI','机器学习博士生 · MBZUAI'],
   footnote:['ARTIFACT DESIGN · AGENTIC TASKS','制品设计 · 智能体任务'],hint:['No quests required. All my work is one click away.','无需完成任务，所有资料一点即达。'],

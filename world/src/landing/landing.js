@@ -40,8 +40,8 @@ export const landingCopy = {
 };
 
 export const mapPhases = {
-  en: [['01', '2024–25', 'Multimodal', 'visual grounding and', 'efficient inference'], ['02', '2025 → present', 'Eval', 'testing how agents', 'handle multistep tasks'], ['03', '2026 → present', 'Post-training', 'training agents to', 'revise their designs']],
-  zh: [['01', '2024–25', '多模态', '图文定位与', '高效推理'], ['02', '2025 → 至今', '评测', '智能体能否完成', '多步交互任务？'], ['03', '2026 → 至今', '后训练', '让模型学会判断', '设计该怎么改']],
+  en: [['01', '2024–25', 'Multimodal', 'visual grounding and', 'efficient inference'], ['02', '2025 → present', 'Eval', 'testing how agents', 'handle multistep tasks'], ['03', '2026 → present', 'Post-training', 'design taste and', 'craftsmanship']],
+  zh: [['01', '2024–25', '多模态', '图文定位与', '高效推理'], ['02', '2025 → 至今', '评测', '智能体能否完成', '多步交互任务？'], ['03', '2026 → 至今', '后训练', '模型如何学会', '审美与创作？']],
 };
 
 /* Research map nodes: same order and credits as the GitHub profile map. `pub` links into content.js. */
@@ -82,7 +82,7 @@ const pick = (v, lang) => Array.isArray(v) ? v[lang === 'zh' ? 1 : 0] : v && typ
 
 /** Split the positioning line at the first sentence or dash, so the claim reads bold and the rest muted. */
 export function splitClaim(text) {
-  const m = String(text).match(/^(.*?(?:—+|。|，|\.(?=\s)))\s*(.*)$/);
+  const m = String(text).match(/^(.*?(?:—+|。|？|，|\.(?=\s)))\s*(.*)$/);
   return m ? [m[1], m[2]] : [String(text), ''];
 }
 

@@ -6,7 +6,7 @@ export const cameraViews={
 };
 
 export const tourStops=[
-  {id:'about',position:[54,52,62],title:{en:'Hi, I’m Yaxin.',zh:'你好，我是罗亚鑫。'},description:{en:'I’m a PhD student at MBZUAI. I study how AI agents learn to evaluate and revise their own designs.',zh:'我在 MBZUAI 读博士，研究怎样让智能体学会检查和修改自己的设计。'}},
+  {id:'about',position:[54,52,62],title:{en:'Hi, I’m Yaxin.',zh:'你好，我是罗亚鑫。'},description:{en:'I’m a PhD student at MBZUAI. I study how AI agents develop design taste and craftsmanship.',zh:'我在 MBZUAI 读博士，关心的是 AI 如何学会欣赏和创作好作品。'}},
   {id:'publications',position:[-49,25,48],title:{en:'Selected papers',zh:'代表论文'},description:{en:'My papers cover visual grounding, agent evaluation and design.',zh:'这里收录了我在视觉定位、智能体评测和设计方面的部分论文。'}},
   {id:'projects',position:[88,26,78],title:{en:'Research projects',zh:'研究项目'},description:{en:'AutoDesign creates posters, slides and websites. FigMirror turns data into editable scientific figures.',zh:'AutoDesign 能制作海报、幻灯片和网页。FigMirror 能参照论文里的插图，用新数据绘图。'}},
   {id:'research',position:[-55,34,-40],title:{en:'My research',zh:'研究方向'},description:{en:'What can an agent learn from feedback on one design that helps it with the next?',zh:'这一稿收到的反馈，模型下次设计时还能用上吗？'}},
