@@ -166,7 +166,7 @@ async function checkDesktop(){
   assert.equal(await p.evaluate(()=>__impasto.intro),true);
   await p.evaluate(()=>{
     const g=__board.app.g,draw=g.draw;
-    const order=window.firstFlight={peak:-1,overlap:false,sawSea:false};
+    const order=window.firstFlight={peak:-1,overlap:false,sawSea:false,crossed:false,shortFlight:false};
     // Keep evidence of the brief highlight even if the test process is
     // busy when Chrome paints it. Do not make the page wait for the test.
     const pins=document.querySelector('.folio-pins');
@@ -178,6 +178,8 @@ async function checkDesktop(){
     result.observe(pins,{attributes:true,attributeFilter:['data-cue']});
     g.draw=function(...args){
       const uniform=args[3],t=uniform?.uFlight?.[0];
+      if(uniform?.uJourney>.48&&uniform.uJourney<.56)order.crossed=true;
+      if(uniform?.uJourney===-1)order.shortFlight=true;
       if(uniform?.uKind===1&&t>=0){
         order.peak=Math.max(order.peak,t);
         if(document.querySelector('.folio-guide'))order.overlap=true;
@@ -197,6 +199,7 @@ async function checkDesktop(){
   });
   assert.equal(await p.evaluate(()=>document.querySelector('.folio-pins').innerText.trim()),'');
   const motion=await p.evaluate(()=>window.firstFlight);
+  assert.ok(motion.crossed,'the opening flight reaches the far bank');
   assert.ok(motion.peak>.94&&!motion.overlap,'the swallow has landed before the first feather');
   const [x,y]=await centre(p,pond);
   assert.ok(Math.abs(x-720)<52&&Math.abs(y-450)<54,'fish sit between columns');
@@ -284,6 +287,7 @@ async function checkDesktop(){
   await click(p,'.top [data-action=language][lang=en]');
   await p.waitForFunction(()=>document.querySelector('[data-moment=sea]').ariaLabel.includes('A Sea')&&
     __impasto.paintJob.lang==='en'&&__impasto.paintJob.key===__impasto.lay.key);
+  await p.waitForFunction(()=>window.firstFlight.shortFlight);
   await p.waitForTimeout(2800);
   assert.ok(!await p.locator('.folio-guide').count());
   await p.setViewportSize({width:1260,height:600});

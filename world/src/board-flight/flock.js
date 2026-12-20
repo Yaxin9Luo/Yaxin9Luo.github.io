@@ -40,16 +40,19 @@ export function murmuration(g){
   }
   function step(ctx){
     if(!trip)return '';
-    clock=Math.min(1,(ctx.clock.time-trip.time)/2.58);
+    clock=Math.min(1,(ctx.clock.time-trip.time)/(trip.old?2.58:4.2));
     if(clock>=1){clear();return ''}
     return 'flight'+clock.toFixed(5);
   }
   function sheet(u){
     if(!trip)return;
-    u.uFlight[0]=clock;
+    // Keep the short language transition. On entry and replay the middle
+    // of the ink timeline stretches to fit the crossing and the turn.
+    const ink=trip.old?clock:Math.min(.43,clock*2)+Math.max(0,clock-.55)*(.57/.45);
+    u.uFlight[0]=ink;
     // The original shader writes the new pearl strokes over a continuous
     // blue coat. Removing individual letter pixels would leave white holes.
-    u.uWrite=clock<.43?1.01:Math.max(-.01,Math.min(1.01,(clock-.796)/.175));
+    u.uWrite=ink<.43?1.01:Math.max(-.01,Math.min(1.01,(ink-.796)/.175));
     if(clock<.43&&trip.old){
       u.uName=trip.from;
       const [x,y,w,h]=trip.from;
@@ -61,7 +64,7 @@ export function murmuration(g){
       u.uNameD=trip.old.nameD;u.uNameC=trip.old.nameC;u.uNameG=trip.old.nameG;
     }
     const {uRot,uPose,uEye}=u;
-    trip.uniforms={uFrom:trip.from,uTo:trip.to,uProgress:clock,uRot,uPose,uEye};
+    trip.uniforms={uFrom:trip.from,uTo:trip.to,uProgress:ink,uJourney:trip.old?-1:clock,uRot,uPose,uEye};
   }
   function draw(){
     if(!trip||clock<=0)return;
