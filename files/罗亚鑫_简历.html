@@ -26,8 +26,8 @@
       padding: 72px 18px 40px;
       color: var(--ink);
       font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", Arial, sans-serif;
-      font-size: 9.65pt;
-      line-height: 1.34;
+      font-size: 10.15pt;
+      line-height: 1.46;
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
     }
@@ -246,7 +246,7 @@
     }
 
     .lead { margin: 0 0 .6mm; color: #26333c; text-align: justify; }
-    .sub { margin: 1.5mm 0 0; color: var(--accent); font-size: 8.6pt; font-weight: 700; letter-spacing: .02em; }
+    .sub { margin: 2.3mm 0 0; color: var(--accent); font-size: 9.6pt; font-weight: 700; letter-spacing: .02em; }
     .sub + .bullets li:first-child { margin-top: .5mm; }
     .section-title .en a { color: inherit; text-decoration: underline; }
     .edu-grid {
@@ -349,7 +349,7 @@
       a { color: var(--accent); }
     }
 
-    @media (max-width: 860px) {
+    @media screen and (max-width: 860px) {
       body { padding: 68px 8px 20px; }
       .sheet { transform-origin: top left; }
       .toolbar-title { display: none; }
@@ -381,7 +381,7 @@
       <header class="header">
         <div>
           <h1 class="name">罗亚鑫</h1>
-          <p class="focus">后训练 · 强化学习 · 长程智能体</p>
+          <p class="focus">智能体评测 · 中期训练与后训练 · 艺术与设计</p>
         </div>
         <div class="contact">
           <span>+86 150 1025 8639</span><span>+971 58 569 9266</span>
@@ -402,8 +402,8 @@
       </section>
 
       <section class="section compact">
-        <h2 class="section-title">研究方向 <span class="en">Research Interest</span></h2>
-        <p class="summary">我研究面向长程专家级任务的智能体<strong>后训练</strong>与<strong>强化学习</strong>。今天靠 Harness 已能让模型完成长程任务，我要做的是把这种能力训进权重，并搭建完整的流程：产出训练级轨迹的 Harness、RL 环境、评测基准与奖励设计，再到 Mid-Training、SFT 与 RL。长期目标是能在数字环境中完成任意复杂、长程专家工作的智能体，并延伸到真实世界任务；当前的试验场是 Agentic Design 与游戏开发这两类长程、产物可自动评测的创作任务。</p>
+        <h2 class="section-title">研究方向 <span class="en">Research Interests</span></h2>
+        <p class="summary">一件作品做得好，哪些判断来自模型自己？我关注智能体在艺术创作和设计中的<strong>审美判断与创作技艺</strong>。我希望通过评测区分模型独立创作、自主修改和根据反馈改稿的能力，再从创作轨迹中找出值得学习的决策，用于模型训练。</p>
       </section>
 
       <section class="section">
@@ -413,21 +413,18 @@
             <div class="entry-title"><strong class="org">美团 · M17 龙猫</strong><span class="role">北斗计划研究实习生</span></div>
             <span class="date">2026.09–至今</span>
           </div>
-          <p class="lead">搭建 <strong>LongCat 2.5</strong> Agentic Design 后训练所基于的 Harness 底座，并主导其中的 Harness 优化与 Harness 内化研究：先在任务上进化 Harness，再把它教会的东西训进权重。</p>
-          <div class="sub">Evolvarium：后训练的 Harness 底座</div>
+          <p class="lead">负责 <strong>LongCat 2.5</strong> 设计任务中的 Harness 内化研究，检验模型在撤去额外提示和专用脚本后，能否独立运用训练中学到的设计原则。</p>
+          <div class="sub">Harness 内化</div>
           <ul class="bullets">
-            <li>主导设计并搭建开源的 <a href="https://evolvarium.designanything.ai/"><strong>Evolvarium</strong></a>，团队后续在 <strong>3D 建模、幻灯片、网页、海报设计</strong>等任务上的后训练迭代都基于这一底座，大幅提升了 LongCat 2.5 的审美与设计能力。每次运行都在沙箱中执行并完整记录（输入、Harness 版本、轨迹、评分），可直接导出为 LongCat SFT 数据。</li>
-            <li><strong>MoH（元优化 Harness）</strong>：由 Meta Agent 修改系统提示、skills、hooks 与工具，按实测噪声设定的保留门槛决定保留或回退每次修改。在我们的幻灯片评测上，进化后的 Harness 把 Kimi K3 从 <strong>57.6 提到 74.7</strong>（设计 +9.2，动效 +9.5），把 Qwen3.8-27B 从 <strong>52.6 提到 65.0</strong>，不改任何权重。</li>
-            <li>发现优化器学到的其实是评分器：换成更严格的评分器后，每个实测增益缩水三分之一到 70%；看到失败评分项的 9 个保留版本中有 8 个照抄了评分标准原文（只看结果的 11 个中为 0）。<a href="https://yaxin9luo.github.io/blog/harness-optimization/zh/">文章与 12 条公开 lineage</a>。</li>
-          </ul>
-          <div class="sub">Harness 内化：先 SFT，再 RL</div>
-          <ul class="bullets">
-            <li>目标：学生模型在朴素 Harness（Claude Code、Pi）中达到教师模型在进化 Harness 中的水平，把 Harness 里的偏好、设计原则与可复用脚本训进权重。基于 2 万条合成幻灯片任务比较多种 SFT 数据构造：朴素蒸馏、进化 Harness 轨迹、离线逐 turn <strong>改写</strong>、在线<strong>教师介入</strong>学生每一轮（内化工具与 middleware）、<strong>runbook + hint</strong> 蒸馏加泄漏审计。</li>
-            <li>参与设计<strong>分级 RL 奖励</strong>：有效性 → 像素级可用性检查 → 按每题冻结清单检查内容 → 盲评 Agent 审美打分。先定档、档内再比审美，坏掉的 deck 永远排在能用的之后；审美评委在 60 对校准样本中排对 59 对。发现并修复 GRPO 的零优势问题：坏档按坏页数而非失败条目计分。</li>
+            <li><strong>轨迹与数据。</strong>从多轮设计中筛选用于中期训练和监督微调（SFT）的轨迹，结合任务要求、工具调用、历次修改和评测结果，追踪模型在哪一步发现问题、怎样修改，以及哪次修改真正改善了作品。</li>
+            <li><strong>监督微调。</strong>基于 2 万条合成幻灯片任务，比较直接蒸馏、优化后的 Harness 生成的轨迹、离线逐轮改写和在线教师指导等数据构造方法。让学生模型只用基础工具，与配备完整 Harness 的教师模型对比，评估学生学到了哪些设计策略。</li>
+            <li><strong>评测与强化学习。</strong>参与设计分级奖励，先检查文件能否打开、页面是否可用、内容是否符合要求，再对同档作品做审美盲评。评审模型在 60 对校准样本中有 59 对排序与参考结果一致。按出错页数计分，解决了 GRPO 训练中部分样本组优势值全为零的问题。</li>
           </ul>
           <div class="sub">现在与下一步</div>
           <ul class="bullets">
-            <li>正在用各套 SFT 数据训练 Qwen3.8-27B，随后用分级奖励做 RL。下一步搭建面向<strong>游戏开发</strong>的后训练全流程：Harness、RL 环境、评测基准与 RL 奖励设计。</li>
+            <li><strong>模型训练。</strong>在 Qwen3.8-27B 上比较不同轨迹数据的微调效果，下一步用分级奖励做强化学习，检验模型能否在新任务中独立发现并修正问题。</li>
+            <li><strong>艺术创作评测。</strong>正在构建艺术创作评测基准，分别考察创作技艺和审美判断。例如，模型能创作出一件出色的作品，能否也从自己的多份草稿中选出这一件？</li>
+            <li><strong>设计 Harness 自动迭代。</strong>继续用评测反馈自动调整设计指令、工具和工作流程。在模型权重不变的条件下比较各版本，再用新任务检验改进是否有效。</li>
           </ul>
         </article>
         <article class="entry">
@@ -436,7 +433,7 @@
             <span class="date">2026.04–2026.09</span>
           </div>
           <ul class="bullets">
-            <li>主导 <strong>AutoDesign</strong>，探索长程设计 Agent 与 Harness 方法，验证可复用 DesignHarness、Designer–Critic 迭代、评测协议与真实交付物（从一篇论文生成海报、幻灯片、网页与视频）的研究闭环，为上面的后训练工作打下系统基础。</li>
+            <li>主导 <strong>AutoDesign</strong>，让设计智能体根据反馈反复修改作品。在覆盖 100 篇论文的海报评测基准 <strong>PosterBench</strong> 上，对比不同模型和工作流程生成的海报。</li>
           </ul>
         </article>
         <article class="entry">
@@ -445,7 +442,7 @@
             <span class="date">2025.01–2025.08</span>
           </div>
           <ul class="bullets">
-            <li>研究语言预训练参数通过无标注随机标签桥接训练向纯视觉任务的迁移；构建多模态浏览器 Agent 交互评测 Open CaptchaWorld（NeurIPS 2025）。</li>
+            <li>搭建浏览器智能体评测平台 <strong>Open CaptchaWorld</strong>（NeurIPS 2025），用交互式验证码考察模型能否根据页面变化调整操作。另研究如何利用随机标签，将语言模型的预训练知识迁移到视觉任务。</li>
           </ul>
         </article>
       </section>
@@ -505,7 +502,7 @@
       const fontSelect = document.getElementById('fontSelect');
       const accentInput = document.getElementById('accentInput');
       const status = document.getElementById('toolbarStatus');
-      const storageKey = 'yaxin-luo-resume-zh-20261110-v3';
+      const storageKey = 'yaxin-luo-resume-zh-20261221-v1';
       let saveTimer;
       let savedRange = null;
 

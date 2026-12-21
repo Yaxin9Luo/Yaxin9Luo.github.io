@@ -26,8 +26,8 @@
       padding: 72px 18px 40px;
       color: var(--ink);
       font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
-      font-size: 9.65pt;
-      line-height: 1.34;
+      font-size: 10.15pt;
+      line-height: 1.46;
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
     }
@@ -223,10 +223,6 @@
 
     .bullets.tight li { margin: .65mm 0; }
 
-    .sheet:first-child .section { margin-top: 3mm; }
-    .sheet:first-child .entry:not(:last-child) { margin-bottom: 2mm; }
-    .sheet:first-child .bullets { line-height: 1.30; }
-    .sheet:first-child .bullets:not(.tight) li { margin: .65mm 0; }
 
     .evidence {
       display: inline-block;
@@ -247,7 +243,7 @@
     }
 
     .lead { margin: 0 0 .6mm; color: #26333c; text-align: justify; }
-    .sub { margin: 1.5mm 0 0; color: var(--accent); font-size: 8.6pt; font-weight: 700; letter-spacing: .02em; }
+    .sub { margin: 2.3mm 0 0; color: var(--accent); font-size: 9.6pt; font-weight: 700; letter-spacing: .02em; }
     .sub + .bullets li:first-child { margin-top: .5mm; }
     .section-title .en a { color: inherit; text-decoration: underline; }
     .edu-grid {
@@ -350,7 +346,7 @@
       a { color: var(--accent); }
     }
 
-    @media (max-width: 860px) {
+    @media screen and (max-width: 860px) {
       body { padding: 68px 8px 20px; }
       .sheet { transform-origin: top left; }
       .toolbar-title { display: none; }
@@ -381,7 +377,7 @@
       <header class="header">
         <div>
           <h1 class="name">Yaxin Luo</h1>
-          <p class="focus">Post-Training · Reinforcement Learning · Long-Horizon Agents</p>
+          <p class="focus">Agent Evaluation · Mid-Training · Post-Training</p>
         </div>
         <div class="contact">
           <span>+86 150 1025 8639</span><span>+971 58 569 9266</span>
@@ -402,8 +398,8 @@
       </section>
 
       <section class="section compact">
-        <h2 class="section-title">Research Interest</h2>
-        <p class="summary">I work on <strong>post-training</strong> and <strong>reinforcement learning</strong> for agents that do long, expert work. A harness can make a model carry out long-horizon tasks today; I move that ability into the weights, building the whole pipeline: harnesses that produce training-grade trajectories, RL environments, evaluation benchmarks and reward design, then mid-training, SFT and RL. My long-term goal is agents that carry out arbitrarily complex, long-horizon expert work in digital environments, with a path toward real-world tasks; my current testbeds are agentic design and game development.</p>
+        <h2 class="section-title">Research Interests</h2>
+        <p class="summary">I study how AI agents develop <strong>design taste and craftsmanship</strong>. How much of a strong result comes from the model itself? I’m developing benchmarks to compare first drafts, independent revisions and revisions guided by feedback. I also study which decisions in a creative process are worth training on and whether they transfer to new work.</p>
       </section>
 
       <section class="section">
@@ -413,21 +409,18 @@
             <div class="entry-title"><strong class="org">Meituan · M17 LongCat</strong><span class="role">Research Intern, Northern Dipper Talent Program</span></div>
             <span class="date">Sep 2026-Present</span>
           </div>
-          <p class="lead">Built the harness base that <strong>LongCat 2.5</strong>'s Agentic Design post-training runs on, and lead its harness-optimization and harness-internalization research: evolve the harness on a task, then train what it teaches into the weights.</p>
-          <div class="sub">Evolvarium: the harness base for post-training</div>
+          <p class="lead">I lead work on <strong>LongCat 2.5</strong> to train design agents to make decisions independently, even when we remove the instructions and scripts that guided them during training.</p>
+          <div class="sub">Harness internalization</div>
           <ul class="bullets">
-            <li>Designed and built <a href="https://evolvarium.designanything.ai/"><strong>Evolvarium</strong></a> (open source), the base the team's post-training iterates on across <strong>3D modeling, slides, web and poster design</strong>, lifting LongCat 2.5's aesthetic and design ability substantially. Every run is sandboxed and recorded (inputs, harness revision, trace, grade) and exported as LongCat SFT data.</li>
-            <li><strong>Meta-optimized harness (MoH)</strong>: a Meta Agent edits instructions, skills, hooks and tools; a keep rule calibrated to measured noise keeps or reverts each edit. On our slides benchmark, the evolved harness lifts Kimi K3 from <strong>57.6 to 74.7</strong> (design +9.2, motion +9.5) and Qwen3.8-27B from <strong>52.6 to 65.0</strong>, with no weight change.</li>
-            <li>Showed the grader is what the optimizer learns: a stricter grader cut every gain by a third to 70%; 8 of 9 harnesses kept after seeing failed rubric items copied it (0 of 11 with outcome-only feedback); <a href="https://yaxin9luo.github.io/blog/harness-optimization/">write-up and 12 lineages</a>.</li>
-          </ul>
-          <div class="sub">Internalizing the harness: SFT, then RL</div>
-          <ul class="bullets">
-            <li>Goal: a student model in a plain harness (Claude Code, Pi) matching a teacher in the evolved one, with the harness's preferences, design principles and reusable scripts in its weights. Compared SFT recipes from a 20k synthesized slides pool: naive distillation, evolved-harness trajectories, offline turn-by-turn <strong>rewriting</strong>, online <strong>teacher intervention</strong> on student turns (to internalize tools and middleware), and <strong>runbook + hint</strong> distillation with leak audits.</li>
-            <li>Co-designed the <strong>tiered RL reward</strong>: validity, pixel-level usability, content against frozen per-query checklists, then a blind agentic aesthetics judge. Tier first, taste within tier, so a broken deck never outranks a usable one; the judge orders 59 of 60 calibration pairs. Fixed a GRPO zero-advantage failure by scoring broken tiers on bad pages.</li>
+            <li><strong>Training data.</strong> I curate multi-turn design trajectories for mid-training and supervised fine-tuning (SFT). I trace tool calls and revisions back to the task brief and evaluation results to identify when an agent spotted a problem and which edits improved the work.</li>
+            <li><strong>Distillation.</strong> Using 20,000 synthetic slide tasks, I compare direct distillation, traces from optimized harnesses, offline rewrites of individual turns and online teacher guidance. I evaluate the student with a basic toolset against the teacher with its full harness to test which strategies transfer.</li>
+            <li><strong>Evaluation and RL.</strong> I co-designed a reward that checks file validity, visual usability and content before a blind comparison of aesthetics within each tier. The judge matched the reference ranking on 59 of 60 calibration pairs. Scoring by the number of faulty slides resolved a zero-advantage issue in GRPO.</li>
           </ul>
           <div class="sub">Now and next</div>
           <ul class="bullets">
-            <li>Running SFT on Qwen3.8-27B for each recipe, then RL with the tiered reward. Next, building the full post-training pipeline for <strong>game development</strong>: the harness, RL environments, evaluation benchmarks and RL reward design.</li>
+            <li><strong>Model training.</strong> I’m comparing these SFT data strategies on Qwen3.8-27B. Next I’ll use the tiered reward for RL and test whether the model spots and fixes problems on new tasks without prompting.</li>
+            <li><strong>Art evaluation.</strong> I’m developing benchmarks for artistic technique and aesthetic judgment. When a model produces an exceptional piece, can it pick that piece out of its own drafts?</li>
+            <li><strong>Automated harness optimization.</strong> I use evaluation feedback to refine design instructions, tools and workflows automatically. I compare revisions with model weights fixed and test whether the gains carry over to new tasks.</li>
           </ul>
         </article>
         <article class="entry">
@@ -436,7 +429,7 @@
             <span class="date">Apr 2026-Sep 2026</span>
           </div>
           <ul class="bullets">
-            <li>Led <strong>AutoDesign</strong> to explore long-horizon design agents and harness methods, validating an end-to-end loop of reusable DesignHarnesses, Designer-Critic iteration, evaluation protocols and real deliverables (posters, slides, webpages and videos from a single paper), the systems foundation for the post-training work above.</li>
+            <li>Led <strong>AutoDesign</strong>, where a design agent revises its work in response to critique. Evaluated poster quality across models and workflows on <strong>PosterBench</strong>, a benchmark built from 100 research papers.</li>
           </ul>
         </article>
         <article class="entry">
@@ -445,7 +438,7 @@
             <span class="date">Jan-Aug 2025</span>
           </div>
           <ul class="bullets">
-            <li>Studied how language-pretrained parameters transfer to vision-only tasks through label-free random-label bridge training; built Open CaptchaWorld, an interactive benchmark for multimodal browser agents (NeurIPS 2025).</li>
+            <li>Built <strong>Open CaptchaWorld</strong> (NeurIPS 2025), a benchmark that tests how browser agents adapt to visual feedback in interactive CAPTCHAs. Also studied how random labels help transfer language pretraining to vision tasks.</li>
           </ul>
         </article>
       </section>
@@ -505,7 +498,7 @@
       const fontSelect = document.getElementById('fontSelect');
       const accentInput = document.getElementById('accentInput');
       const status = document.getElementById('toolbarStatus');
-      const storageKey = 'yaxin-luo-resume-en-20261110-v3';
+      const storageKey = 'yaxin-luo-resume-en-20261221-v1';
       let saveTimer;
       let savedRange = null;
 

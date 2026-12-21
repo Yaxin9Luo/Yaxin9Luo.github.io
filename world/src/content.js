@@ -161,8 +161,8 @@ export const experience = [
     ),
     period: bilingual('Sep 2026 – Present · Beijing, China', '2026 年 9 月至今 · 中国北京'),
     description: bilingual(
-      'I lead research on improving the harness for LongCat 2.5 and training the model to rely on it less. I designed and built Evolvarium, the open-source system our team uses for slides, posters, websites and 3D modeling. On our slides benchmark, changing only the harness raised Kimi K3’s score from 57.6 to 74.7 and Qwen3.8-27B’s from 52.6 to 65.0. I also co-designed an RL reward that checks usability before a blind review of visual quality.',
-      '我负责 LongCat 2.5 设计任务中的两项研究，先改进智能体的工作流程，再把其中有效的做法教给模型。我主导开发了开源项目 Evolvarium，团队用它训练模型制作幻灯片、海报、网页和 3D 模型。仅调整工作流程，Kimi K3 在幻灯片评测中的得分就从 57.6 提高到 74.7，Qwen3.8-27B 从 52.6 提高到 65.0。我也参与设计了强化学习的奖励机制，先检查作品能否正常使用，再通过盲评判断设计好坏。',
+      'I lead work on harness internalization for LongCat 2.5. I curate design trajectories for mid-training and supervised fine-tuning, and co-designed a reward that checks usability and content before comparing aesthetics. I’m also developing benchmarks for artistic judgment and using evaluation feedback to improve design harnesses automatically.',
+      '在 LongCat 2.5 团队，我负责研究模型如何内化设计流程中的判断和策略。我从多轮设计轨迹中筛选中期训练和监督微调数据，并参与设计强化学习奖励，先检查可用性和内容，再盲评审美。目前也在做艺术创作评测、构建评测基准，并用评测反馈自动迭代设计 Harness。',
     ),
   },
   {
