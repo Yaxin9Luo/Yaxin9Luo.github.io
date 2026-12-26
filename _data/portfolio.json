@@ -316,37 +316,6 @@
       ]
     },
     {
-      "id": "llmsurgeon",
-      "title": {
-        "en": "LLMSurgeon: Diagnosing Data Mixture of Large Language Models",
-        "zh": "LLMSurgeon：诊断大语言模型的训练数据配比"
-      },
-      "venue": "ACL",
-      "year": 2026,
-      "authors": "Yaxin Luo*, Jiacheng Cui*, Xiaohan Zhao, Xinyi Shang, Jiacheng Liu, Xinyue Bi, Zhaoyi Li, Zhiqiang Shen",
-      "summary": {
-        "en": "What can a model’s writing tell us about its training data? LLMSurgeon estimates the share of each predefined domain from generated text under a label shift assumption. We built LLMScan to test those estimates.",
-        "zh": "只看模型写出的文字，能反推出它的训练数据中各类材料占多少吗？我们在预先给定领域分类和标签偏移假设下估算这一比例，并用 LLMScan 检验估算结果。"
-      },
-      "image": "",
-      "links": [
-        {
-          "label": {
-            "en": "Paper",
-            "zh": "论文"
-          },
-          "url": "https://aclanthology.org/2026.acl-long.1964/"
-        },
-        {
-          "label": {
-            "en": "Code",
-            "zh": "代码"
-          },
-          "url": "https://github.com/Yaxin9Luo/LLMSurgeon"
-        }
-      ]
-    },
-    {
       "id": "nextgen-captchas",
       "title": {
         "en": "Next-Gen CAPTCHAs: Leveraging the Cognitive Gap for Scalable and Diverse GUI-Agent Defense",

@@ -144,7 +144,6 @@ export const publications = [
 // Keep the full source collection above for project detail pages and cross-links.
 export const selectedPublications = publications.filter(({ id }) => [
   'autodesign',
-  'llmsurgeon',
   'nextgen-captchas',
   'opencaptchaworld',
   'gamma-mod',
